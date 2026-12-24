@@ -1,13 +1,7 @@
 // AnalogMeter — ScrollDial: 횡스크롤 + 1/3 스탑 스냅 다이얼.
 // ISO/EC/Focal 다이얼이 모두 이 컴포넌트를 래핑한다.
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import styles from './Dials.module.css'
 
 export interface ScrollDialProps<T extends number> {
@@ -40,9 +34,7 @@ export function ScrollDial<T extends number>({
   ariaLabel,
 }: ScrollDialProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  const lastEmittedIndex = useRef<number>(-1)
-  const isProgrammaticScroll = useRef<boolean>(false)
-  const rafHandle = useRef<number | null>(null)
+  const scrollingTo = useRef<number | null>(null)
 
   const currentIndex = useMemo(() => {
     // 정확 일치 우선. 실패 시 가장 가까운 값으로 fallback.
@@ -64,44 +56,19 @@ export function ScrollDial<T extends number>({
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const target = currentIndex * cellWidth
-    if (Math.abs(el.scrollLeft - target) > 1) {
-      isProgrammaticScroll.current = true
-      el.scrollTo({ left: target, behavior: 'auto' })
-      // 스크롤 이벤트가 한두 번 발생할 수 있으므로 잠시 후 플래그 해제.
-      window.setTimeout(() => {
-        isProgrammaticScroll.current = false
-      }, 50)
-    }
+    if (scrollingTo.current !== currentIndex) el.scrollLeft = currentIndex * cellWidth
+    scrollingTo.current = null
   }, [currentIndex, cellWidth])
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
-    if (isProgrammaticScroll.current) return
-    if (rafHandle.current !== null) cancelAnimationFrame(rafHandle.current)
-    rafHandle.current = requestAnimationFrame(() => {
-      const idx = Math.round(el.scrollLeft / cellWidth)
-      const clamped = Math.max(0, Math.min(stops.length - 1, idx))
-      if (clamped !== lastEmittedIndex.current) {
-        lastEmittedIndex.current = clamped
-        const next = stops[clamped]
-        if (next !== value) {
-          onChange(next)
-        }
-      }
-    })
-  }, [cellWidth, onChange, stops, value])
-
-  useEffect(() => {
-    return () => {
-      if (rafHandle.current !== null) cancelAnimationFrame(rafHandle.current)
+    const index = Math.max(0, Math.min(stops.length - 1, Math.round(el.scrollLeft / cellWidth)))
+    if (index !== currentIndex) {
+      scrollingTo.current = index
+      onChange(stops[index])
     }
-  }, [])
-
-  // 양쪽 padding — 선택된 셀이 중앙에 위치하도록.
-  // (실제 padding 은 ResizeObserver 가 아닌 단순 % 로 처리하면 너무 크므로
-  //  내부 spacer div 로 처리한다.)
+  }, [cellWidth, currentIndex, onChange, stops])
 
   return (
     <div className={styles.dialWrapper} aria-label={ariaLabel}>
@@ -111,6 +78,21 @@ export function ScrollDial<T extends number>({
         className={styles.dialScroll}
         onScroll={handleScroll}
         role="slider"
+        aria-label={ariaLabel}
+        aria-valuetext={formatLabel(value)}
+        onKeyDown={(event) => {
+          const keys: Record<string, number> = {
+            ArrowLeft: currentIndex - 1,
+            ArrowDown: currentIndex - 1,
+            ArrowRight: currentIndex + 1,
+            ArrowUp: currentIndex + 1,
+            Home: 0,
+            End: stops.length - 1,
+          }
+          if (!Object.keys(keys).includes(event.key)) return
+          event.preventDefault()
+          onChange(stops[Math.max(0, Math.min(stops.length - 1, keys[event.key]))])
+        }}
         aria-valuemin={Number(stops[0])}
         aria-valuemax={Number(stops[stops.length - 1])}
         aria-valuenow={Number(value)}
@@ -123,6 +105,7 @@ export function ScrollDial<T extends number>({
             <button
               key={`${idx}-${stop}`}
               type="button"
+              tabIndex={-1}
               className={`${styles.dialItem} ${active ? styles.dialItemActive : ''}`}
               style={{ minWidth: cellWidth, width: cellWidth }}
               onClick={() => onChange(stop)}
@@ -145,21 +128,5 @@ export function ScrollDial<T extends number>({
  * 컨테이너 너비 - cellWidth 의 절반 만큼 채워서 첫 셀이 중앙에 올 수 있게 한다.
  */
 function Spacer({ cellWidth }: { cellWidth: number }) {
-  const ref = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const update = () => {
-      const parent = el.parentElement
-      if (!parent) return
-      const width = (parent.clientWidth - cellWidth) / 2
-      el.style.minWidth = `${Math.max(0, width)}px`
-      el.style.width = `${Math.max(0, width)}px`
-    }
-    update()
-    const ro = new ResizeObserver(update)
-    if (el.parentElement) ro.observe(el.parentElement)
-    return () => ro.disconnect()
-  }, [cellWidth])
-  return <div ref={ref} aria-hidden="true" style={{ flexShrink: 0 }} />
+  return <div aria-hidden="true" style={{ flex: '0 0 calc(50% - ' + cellWidth / 2 + 'px)' }} />
 }

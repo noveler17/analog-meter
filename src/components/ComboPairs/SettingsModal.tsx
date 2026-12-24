@@ -1,13 +1,10 @@
 // AnalogMeter — Settings Modal (Priority 범위 + Theme + GitHub 링크).
 // 기존 PrioritySettingsModal에서 확장: 테마 선택과 GitHub 이슈 링크 추가.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useRef, useMemo, useState } from 'react'
 import { F_STOP_VALUES, SHUTTER_VALUES } from '../../tokens'
 import type { FRange, FStop, SSRange, ShutterSpeed } from '../../types'
-import {
-  formatAperture,
-  formatShutter,
-} from '../../lib/exposure-engine'
+import { formatAperture, formatShutter } from '../../lib/exposure-engine'
 import type { Theme } from '../../state/appState'
 import styles from './ComboPairs.module.css'
 
@@ -30,6 +27,11 @@ export function SettingsModal({
   onThemeChange,
   onClose,
 }: SettingsModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  const [draftTheme, setDraftTheme] = useState(theme)
   const [fEnabled, setFEnabled] = useState<boolean>(priorityF !== null)
   const [fLow, setFLow] = useState<FStop>(priorityF?.[0] ?? F_STOP_VALUES[3])
   const [fHigh, setFHigh] = useState<FStop>(priorityF?.[1] ?? F_STOP_VALUES[10])
@@ -42,10 +44,7 @@ export function SettingsModal({
   )
 
   const fOptions = useMemo(() => F_STOP_VALUES.map((v) => ({ v, label: formatAperture(v) })), [])
-  const ssOptions = useMemo(
-    () => SHUTTER_VALUES.map((v) => ({ v, label: formatShutter(v) })),
-    [],
-  )
+  const ssOptions = useMemo(() => SHUTTER_VALUES.map((v) => ({ v, label: formatShutter(v) })), [])
 
   const apply = () => {
     const fRange: FRange | null = fEnabled
@@ -54,11 +53,14 @@ export function SettingsModal({
     const ssRange: SSRange | null = ssEnabled
       ? ([Math.min(ssLow, ssHigh), Math.max(ssLow, ssHigh)] as SSRange)
       : null
+    onThemeChange(draftTheme)
     onApply(fRange, ssRange)
   }
 
   return (
-    <div
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
       className={styles.modalBackdrop}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose()
@@ -70,12 +72,7 @@ export function SettingsModal({
       <div className={styles.modalCard}>
         <header className={styles.modalHeader}>
           <h2 className={styles.modalTitle}>SETTINGS</h2>
-          <button
-            type="button"
-            className={styles.modalClose}
-            onClick={onClose}
-            aria-label="Close"
-          >
+          <button type="button" className={styles.modalClose} onClick={onClose} aria-label="Close">
             ✕
           </button>
         </header>
@@ -92,8 +89,8 @@ export function SettingsModal({
                   type="radio"
                   name="theme"
                   value={t}
-                  checked={theme === t}
-                  onChange={() => onThemeChange(t)}
+                  checked={draftTheme === t}
+                  onChange={() => setDraftTheme(t)}
                 />
                 <span className={styles.themeLabel}>
                   {t === 'system' ? 'SYSTEM' : t === 'dark' ? 'DARK' : 'LIGHT'}
@@ -187,7 +184,7 @@ export function SettingsModal({
           </button>
         </footer>
       </div>
-    </div>
+    </dialog>
   )
 }
 

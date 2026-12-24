@@ -2,12 +2,7 @@
 // 모든 입력값은 토큰(`src/tokens.ts`) 기준의 1/3 스탑 시리즈를 가정한다.
 // 이 파일은 사이드 이펙트 없는 순수 함수만 포함한다 (Worker · main 양쪽 import 가능).
 
-import {
-  F_STOP_VALUES,
-  ISO_VALUES,
-  EC_VALUES,
-  SHUTTER_VALUES,
-} from '../tokens'
+import { F_STOP_VALUES, ISO_VALUES, EC_VALUES, SHUTTER_VALUES } from '../tokens.ts'
 import type {
   ComboPair,
   ComboPairHighlighted,
@@ -22,50 +17,17 @@ import type {
 } from '../types'
 
 // ---------------------------------------------------------------------------
-// 1. EV 공식 — 루미넌스 → EV
-// ---------------------------------------------------------------------------
-
-/**
- * 반사식 노출계 보정 상수 (ISO 2720 표준).
- * EV100 = log2(L * S / K), S = 100 (ISO).
- */
-const K_REFLECTED = 12.5
-
-/**
- * 카메라 센서 출력은 자동 화이트밸런스/감마 등으로 인해 절대 휘도가 아니다.
- * 정규화된 0~1 픽셀값을 실제 cd/m² 기반 EV에 매핑하기 위한 스케일.
- *
- * 검증 노트(_workspace/02_engine/notes.md 참조):
- *   18% 그레이(L=0.18) · ISO 100 · EC 0 일 때 EV ≈ 9.4 (전형적 실내 조명) 가 되도록
- *   CALIBRATION = 100 으로 설정. 기기별 추후 튜닝 가능.
- *
- *   EV100 = log2(0.18 * 100 * 100 / 12.5) = log2(144) ≈ 7.17  (CALIBRATION=100)
- *   --> Sunny f/16 (EV15) 시나리오에서는 sensor 가 클리핑되므로 spot/auto-expose 보정 별도 필요.
- *
- *   비고: 이 값은 단일 진실 소스이므로 절대 중복 정의하지 않는다.
- */
-const CALIBRATION = 100
-
-/** 0-1 정규화 luminance → EV100 (ISO 100, EC 0 기준). */
-export function luminanceToEV100(luminance: number): EV {
-  // 매우 어두운 영역에서 -Infinity 방지 — 임계 미만은 EV0 으로 클램프.
-  if (luminance <= 1e-6) return 0
-  return Math.log2((luminance * CALIBRATION * 100) / K_REFLECTED)
+// Encoded preview pixels are not scene luminance. Keep the legacy scale only
+// as a starting estimate, and allow a reference reading for this session.
+export function estimateEV100(linear: number): EV {
+  return Math.log2(linear * 800)
 }
 
-/**
- * ISO + EC 보정이 반영된 최종 EV (콤보 생성에 그대로 투입).
- *   ISO 200 → +1 EV (감도 ↑ → 동일 장면에서 더 빠른 셔터/좁은 조리개 추천).
- *   EC +1   → -1 EV (사용자가 "1스톱 더 밝게" 의도 → 더 많은 노출 = 더 낮은 EV).
- *   `generateCombos(ev)` 가 t = N²/2^EV 를 사용하므로 EV ↓ 일수록 셔터 ↓(느려짐) = 더 밝은 사진.
- */
-export function luminanceToEV(luminance: number, iso: ISO, ec: EC): EV {
-  const ev100 = luminanceToEV100(luminance)
-  const isoAdj = Math.log2(iso / 100)
-  return ev100 + isoAdj - ec
+export function exposureEV(ev100: EV, iso: ISO, ec: EC, zone?: ZoneIndex): EV {
+  const correction = zone === undefined ? Math.round(ec * 3) / 3 : zone - 5
+  return ev100 + Math.log2(iso / 100) - correction
 }
 
-// ---------------------------------------------------------------------------
 // 2. Zone 분류기
 // ---------------------------------------------------------------------------
 
@@ -104,10 +66,7 @@ function clampZone(z: number): ZoneIndex {
 // ---------------------------------------------------------------------------
 
 /** 임의 값을 시리즈 중 가장 가까운 값으로 스냅. */
-export function snapToStop<T extends number>(
-  value: number,
-  stops: readonly T[],
-): T {
+export function snapToStop<T extends number>(value: number, stops: readonly T[]): T {
   let best = stops[0]
   let bestDist = Math.abs(value - best)
   for (let i = 1; i < stops.length; i++) {
@@ -124,7 +83,10 @@ export const snapISO = (v: number): ISO => snapToStop(v, ISO_VALUES)
 export const snapEC = (v: number): EC => snapToStop(v, EC_VALUES)
 export const snapFStop = (v: number): FStop => snapToStop(v, F_STOP_VALUES)
 export const snapShutter = (v: number): ShutterSpeed =>
-  snapToStop(v, SHUTTER_VALUES)
+  SHUTTER_VALUES.reduce<number>(
+    (best, t) => (Math.abs(Math.log2(t / v)) < Math.abs(Math.log2(best / v)) ? t : best),
+    SHUTTER_VALUES[0],
+  )
 
 // ---------------------------------------------------------------------------
 // 4. 포맷터
@@ -137,8 +99,8 @@ export function formatAperture(f: FStop): string {
 }
 
 export function formatShutter(t: ShutterSpeed): string {
-  if (t >= 1) {
-    // 1초 이상 → '2"', '0.6"' 표기
+  if (t > 0.25) {
+    // 1/4초 초과 → '2"', '0.6"' 표기
     if (Number.isInteger(t)) return `${t.toFixed(0)}"`
     return `${t.toFixed(1)}"`
   }
@@ -161,6 +123,7 @@ export function formatShutter(t: ShutterSpeed): string {
  *   결과 정렬: aperture ascending (작은 f/no 부터).
  */
 export function generateCombos(ev: EV): ComboPair[] {
+  if (!Number.isFinite(ev)) return []
   const pairs: ComboPair[] = []
   const denom = Math.pow(2, ev)
   const SS_MAX = SHUTTER_VALUES[0] // 30s
@@ -224,72 +187,21 @@ function priorityScore(p: ComboPairHighlighted): number {
   return 0
 }
 
-export function sortByPriority(
-  pairs: ComboPairHighlighted[],
-): ComboPairHighlighted[] {
-  return [...pairs].sort(
-    (a, b) => priorityScore(b) - priorityScore(a) || a.aperture - b.aperture,
-  )
+export function sortByPriority(pairs: ComboPairHighlighted[]): ComboPairHighlighted[] {
+  return [...pairs].sort((a, b) => priorityScore(b) - priorityScore(a) || a.aperture - b.aperture)
 }
 
 // ---------------------------------------------------------------------------
-// 7. Average luminance — Worker가 직접 호출
-// ---------------------------------------------------------------------------
+// Convert each channel before averaging. Canvas uses sRGB by default.
+const linear = Float64Array.from({ length: 256 }, (_, i) => {
+  const c = i / 255
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+})
 
-/**
- * RGBA 픽셀 버퍼에서 평균 sRGB 휘도를 계산.
- *   - 4×4 픽셀 간격 서브샘플링으로 성능 확보 (60fps 보장).
- *   - sRGB Rec.709 luma coefficients (0.2126/0.7152/0.0722).
- *   - 결과는 0-1 정규화.
- */
-export function averageLuminance(
-  data: Uint8ClampedArray,
-  options: { stride?: number } = {},
-): number {
-  const stride = options.stride ?? 4 * 4 // 4 channels × 4 pixel skip
+export function averageLuminance(data: Uint8ClampedArray): number {
   let sum = 0
-  let count = 0
-  for (let i = 0; i < data.length; i += stride) {
-    const r = data[i] / 255
-    const g = data[i + 1] / 255
-    const b = data[i + 2] / 255
-    sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
-    count++
+  for (let i = 0; i < data.length; i += 4) {
+    sum += 0.2126 * linear[data[i]] + 0.7152 * linear[data[i + 1]] + 0.0722 * linear[data[i + 2]]
   }
-  return count > 0 ? sum / count : 0
-}
-
-/**
- * 지정한 정규화 좌표(0-1) 주변 작은 박스의 평균 휘도 — Spot Meter용.
- *   boxRatio(예: 0.05) → 캔버스 짧은 변의 5% 가 한 변.
- */
-export function spotLuminance(
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  nx: number,
-  ny: number,
-  boxRatio = 0.05,
-): number {
-  const cx = Math.round(nx * width)
-  const cy = Math.round(ny * height)
-  const half = Math.max(2, Math.round(Math.min(width, height) * boxRatio * 0.5))
-  const x0 = Math.max(0, cx - half)
-  const x1 = Math.min(width - 1, cx + half)
-  const y0 = Math.max(0, cy - half)
-  const y1 = Math.min(height - 1, cy + half)
-
-  let sum = 0
-  let count = 0
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      const i = (y * width + x) * 4
-      const r = data[i] / 255
-      const g = data[i + 1] / 255
-      const b = data[i + 2] / 255
-      sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
-      count++
-    }
-  }
-  return count > 0 ? sum / count : 0
+  return data.length ? (sum * 4) / data.length : 0
 }

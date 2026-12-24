@@ -37,7 +37,7 @@ export function ECDial({ value, onChange, disabled = false }: ECDialProps) {
         value={value}
         onChange={onChange}
         formatLabel={formatEC}
-        caption={disabled ? 'Exposure Compensation (ZS off)' : 'Exposure Compensation'}
+        caption="EC"
         ariaLabel="Exposure compensation"
       />
     </div>

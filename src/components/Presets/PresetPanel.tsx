@@ -2,7 +2,7 @@
 // SAVE/LOAD 버튼은 ComboPairsList 헤더로 이동.
 // drawerOpen / naming 상태는 App.tsx 에서 제어한다.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Preset } from '../../types'
 import styles from './PresetPanel.module.css'
 
@@ -29,6 +29,10 @@ export function PresetPanel({
   naming,
   onNamingCancel,
 }: PresetPanelProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
   const [draftName, setDraftName] = useState('')
 
   // naming 활성화될 때 draft 이름 초기화.
@@ -36,7 +40,7 @@ export function PresetPanel({
     if (naming) {
       setDraftName(`Preset ${presets.length + 1}`)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [naming])
 
   const confirmSave = () => {
@@ -46,12 +50,20 @@ export function PresetPanel({
   }
 
   return (
-    <section className={styles.presetPanel} aria-label="Presets">
+    <dialog ref={dialog} onCancel={onDrawerClose} aria-label="Presets">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <strong>{naming ? 'Save settings' : 'Presets'}</strong>
+        <button onClick={onDrawerClose} aria-label="Close">
+          ✕
+        </button>
+      </div>
+      {naming && presets.length >= 10 && <p>Saving will replace your oldest preset.</p>}
       {naming && (
         <div className={styles.namingRow}>
           <input
             className={styles.nameInput}
             type="text"
+            aria-label="Preset name"
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
             placeholder="Preset name"
@@ -69,11 +81,7 @@ export function PresetPanel({
           >
             OK
           </button>
-          <button
-            type="button"
-            className={styles.actionBtn}
-            onClick={onNamingCancel}
-          >
+          <button type="button" className={styles.actionBtn} onClick={onNamingCancel}>
             ✕
           </button>
         </div>
@@ -106,7 +114,9 @@ export function PresetPanel({
                   <button
                     type="button"
                     className={styles.slotDelete}
-                    onClick={() => onDelete(p.id)}
+                    onClick={() => {
+                      if (window.confirm('Delete ' + p.name + '?')) onDelete(p.id)
+                    }}
                     aria-label={`Delete preset ${p.name}`}
                   >
                     ✕
@@ -116,6 +126,6 @@ export function PresetPanel({
           )}
         </ul>
       )}
-    </section>
+    </dialog>
   )
 }

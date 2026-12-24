@@ -41,9 +41,7 @@ export function SpotMeter({ x, y, zone, ev, selected, onSelect }: SpotMeterProps
       }}
       onPointerUp={(e) => e.stopPropagation()}
     >
-      <span className={styles.spotZone} style={{ color: tone }}>
-        {ZONE_ROMAN[zone]}
-      </span>
+      <span className={styles.spotZone}>{ZONE_ROMAN[zone]}</span>
       <span className={styles.spotEV}>{ev.toFixed(1)}</span>
     </button>
   )

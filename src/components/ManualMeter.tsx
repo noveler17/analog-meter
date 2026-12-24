@@ -1,0 +1,83 @@
+import styles from '../App.module.css'
+
+export function ManualMeter({ value, change }: { value: number; change: (ev: number) => void }) {
+  const steps = Math.round(value * 3)
+  return (
+    <div className={styles.manual}>
+      <svg viewBox="0 0 340 158" aria-hidden="true">
+        <g transform="translate(170 171)">
+          {Array.from({ length: 73 }, (_, i) => {
+            const angle = (i - 36) * 2
+            const major = i % 12 === 0
+            return (
+              <g key={i} transform={'rotate(' + angle + ')'}>
+                <line
+                  y1="-163"
+                  y2={major ? -144 : i % 3 ? -157 : -151}
+                  stroke={i <= steps + 12 ? 'var(--green)' : 'var(--gray-500)'}
+                  strokeWidth={major ? 2.5 : 1.4}
+                />
+                {major && (
+                  <text y="-125" textAnchor="middle" fill="currentColor" fontSize="15">
+                    {i / 3 - 4}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+          <path
+            d="M-4 -140 L0 -168 L4 -140 Z"
+            fill="var(--needle)"
+            transform={'rotate(' + (value - 8) * 6 + ')'}
+          />
+        </g>
+        <text
+          x="170"
+          y="91"
+          textAnchor="middle"
+          fontSize="12"
+          letterSpacing="2"
+          fill="currentColor"
+        >
+          EV 100
+        </text>
+        <text
+          x="170"
+          y="141"
+          textAnchor="middle"
+          fontSize="47"
+          fontWeight="600"
+          fill="var(--green)"
+        >
+          {value.toFixed(1)}
+        </text>
+      </svg>
+      <div className={styles.adjust}>
+        <button
+          aria-label="Decrease by one third stop"
+          disabled={steps <= -12}
+          onClick={() => change((steps - 1) / 3)}
+        >
+          −
+        </button>
+        <input
+          aria-label="Manual EV at ISO 100"
+          type="range"
+          min={-12}
+          max={60}
+          value={steps}
+          aria-valuetext={value.toFixed(1) + ' EV'}
+          onChange={(e) => change(Number(e.target.value) / 3)}
+        />
+        <button
+          aria-label="Increase by one third stop"
+          disabled={steps >= 60}
+          onClick={() => change((steps + 1) / 3)}
+        >
+          +
+        </button>
+      </div>
+      <small>Set the scene EV at ISO 100 · ⅓ stop per step</small>
+    </div>
+  )
+}

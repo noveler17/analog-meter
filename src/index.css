@@ -9,20 +9,20 @@
 
 :root {
   /* Colors — src/tokens.ts COLORS */
-  --bg: #000000;            /* BG_BLACK */
-  --green: #00FF41;         /* CLOVER_GREEN */
-  --green-dim: #00CC33;
-  --green-glow: #00FF4133;
-  --white: #FFFFFF;
+  --bg: #000000; /* BG_BLACK */
+  --green: #00ff41; /* CLOVER_GREEN */
+  --green-dim: #00cc33;
+  --green-glow: #00ff4133;
+  --white: #ffffff;
   --gray-900: #111111;
-  --gray-800: #1A1A1A;
-  --gray-700: #2A2A2A;
+  --gray-800: #1a1a1a;
+  --gray-700: #2a2a2a;
   --gray-500: #555555;
-  --gray-300: #888888;
-  --red-warn: #FF3B30;
+  --gray-300: #aaa;
+  --red-warn: #ff3b30;
 
   /* Typography — src/tokens.ts TYPOGRAPHY */
-  --font-mono: 'SF Mono', 'Courier New', monospace;
+  --font-mono: 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --size-xs: 10px;
   --size-sm: 12px;
@@ -68,18 +68,18 @@ body {
 }
 
 /* 라이트 테마 — html[data-theme="light"] 으로 `:root` 다크 기본값을 덮어씀. */
-html[data-theme="light"] {
-  --bg: #F2F2EE;          /* off-white */
-  --green: #1A7A2E;       /* dark clover green (light bg 가독성) */
-  --green-dim: #2E9E42;
-  --green-glow: #1A7A2E22;
-  --white: #1A1A1A;       /* 반전 — 아이콘/텍스트 */
-  --gray-900: #EAEAE6;
-  --gray-800: #DFDFE0;
-  --gray-700: #CACAC8;
+html[data-theme='light'] {
+  --bg: #f2f2ee; /* off-white */
+  --green: #116c32; /* dark clover green (light bg 가독성) */
+  --green-dim: #166d35;
+  --green-glow: #116c3222;
+  --white: #1a1a1a; /* 반전 — 아이콘/텍스트 */
+  --gray-900: #e5e5e0;
+  --gray-800: #fff;
+  --gray-700: #cacac8;
   --gray-500: #999999;
-  --gray-300: #666666;
-  --red-warn: #C0392B;
+  --gray-300: #555953;
+  --red-warn: #c0392b;
 }
 
 /* 모든 인터랙티브 요소 최소 터치 타겟 보장 — 단, dialItem 처럼 width 만 있는
@@ -93,4 +93,53 @@ button,
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+:root {
+  --signal: #00ff41;
+  --needle: #ff794d;
+  color-scheme: dark;
+}
+html[data-theme='light'] {
+  --needle: #d6410f;
+  color-scheme: light;
+}
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+dialog {
+  width: min(420px, 94vw);
+  max-height: 90dvh;
+  background: var(--gray-900);
+  color: var(--white);
+  font: 15px/1.45 var(--font-sans);
+  border: 1px solid var(--gray-700);
+  border-radius: 16px;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+dialog input[type='number'] {
+  display: block;
+  padding: 10px;
+  font-size: 16px;
+  margin-top: 8px;
+  width: 100%;
+}
+dialog button {
+  color: var(--green);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    transition: none !important;
+    animation: none !important;
+  }
 }
