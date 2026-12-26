@@ -10,8 +10,7 @@ import type { Theme } from '../../state/appState'
 import { Modal } from '../Modal'
 import { PresetPanel } from '../Presets/PresetPanel'
 import modal from '../Modal.module.css'
-import styles from './ComboPairs.module.css'
-import settings from './SettingsModal.module.css'
+import styles from './SettingsModal.module.css'
 
 const GITHUB_ISSUES_URL = 'https://github.com/noveler17/analog-meter/issues'
 
@@ -120,7 +119,7 @@ function SettingsForm({
 
   return (
     <Modal title={t.settingsTitle} onClose={onClose} initialFocus="close">
-      <section className={settings.presets} aria-label={t.presets}>
+      <section className={styles.presets} aria-label={t.presets}>
         <div>
           <strong>{t.presets}</strong>
           {dirty ? <span role="status">{t.dirty}</span> :
@@ -274,7 +273,7 @@ interface GroupProps {
 function Group({ title, detail, initiallyOpen, onOpenChange, children }: GroupProps) {
   const [open, setOpen] = useState(initiallyOpen ?? false)
   return (
-    <details className={settings.group} open={open}
+    <details className={styles.group} open={open}
       onToggle={({ currentTarget }) => {
         setOpen(currentTarget.open)
         onOpenChange?.(currentTarget.open)
@@ -284,7 +283,7 @@ function Group({ title, detail, initiallyOpen, onOpenChange, children }: GroupPr
         <strong>{title}</strong>
         <span>{detail}</span>
       </summary>
-      <div className={settings.fields}>{children}</div>
+      <div className={styles.fields}>{children}</div>
     </details>
   )
 }
@@ -334,7 +333,7 @@ interface PriorityRangeProps {
 
 function PriorityRange({ title, labels, enabled, setEnabled, range, fit, onChange, options, format }: PriorityRangeProps) {
   return (
-    <div role="group" aria-label={title} className={settings.priority}>
+    <div role="group" aria-label={title} className={styles.priority}>
       <label className={styles.toggleLabel}>
         <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
         {title}

@@ -1,3 +1,4 @@
+import { ControlIcon } from './components/ControlIcon'
 import { logEntry } from './i18n/log'
 import { useLocale } from './i18n/context'
 import { useCallback, useEffect, useState } from 'react'
@@ -105,7 +106,10 @@ function AppShell() {
             }}>
               {t.manual}
             </button>
-            <button aria-pressed={camera} onClick={() => setMode('camera')}>{t.camera}</button>
+            <button aria-pressed={camera} onClick={() => setMode('camera')}>
+              {starting && <ControlIcon name="camera" size={22} />}
+              {t.camera}
+            </button>
           </nav>
         </div>
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}

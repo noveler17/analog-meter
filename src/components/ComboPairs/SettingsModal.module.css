@@ -23,7 +23,7 @@
   color: var(--green);
   font-weight: 600;
   border: 1px solid var(--gray-700);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--gray-800);
 }
 
@@ -33,7 +33,7 @@
 }
 
 .group {
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--gray-800);
   border: 1px solid var(--gray-700);
 }
@@ -105,11 +105,123 @@
 .presets span[role='status'] {
   white-space: normal;
   line-height: 1.2;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 @media (max-width: 360px) {
   .presets button {
     padding-inline: 10px;
+  }
+}
+
+.modalGroup {
+  border: 1px solid var(--gray-700);
+  border-radius: 6px;
+  padding: 0 10px 10px;
+  margin: 0;
+}
+
+.modalLegend {
+  padding: 0 4px;
+  margin-left: -4px;
+}
+
+.toggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--green-dim);
+  cursor: pointer;
+  /* checkbox 자체는 작지만 라벨 영역 전체가 hit 영역. */
+  min-height: var(--touch-target);
+}
+
+.toggleLabel input {
+  /* iOS 의 default 스타일. */
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.rangeRow {
+  display: flex;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.selectLabel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.selectCaption {
+  font-size: 13px;
+  color: var(--gray-300);
+}
+
+.modalGroupTitle {
+  font-size: 14px;
+  color: var(--green-dim);
+}
+
+/* Theme 라디오 그룹 */
+.themeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.themeOption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+.themeOption input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--green);
+  flex-shrink: 0;
+}
+
+.themeLabel {
+  font-size: 13px;
+  color: var(--green-dim);
+}
+
+/* GitHub 링크 */
+.githubLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  min-height: var(--touch-target);
+  color: var(--gray-300);
+  font-size: 12px;
+  text-decoration: none;
+  border-top: 1px solid var(--gray-700);
+}
+
+.githubLink:hover,
+.githubLink:active {
+  color: var(--green);
+}
+
+.modalGroup,
+.selectLabel {
+  min-width: 0;
+}
+@media (max-width: 360px) {
+  .themeRow {
+    gap: 2px;
   }
 }

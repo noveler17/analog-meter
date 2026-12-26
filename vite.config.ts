@@ -16,7 +16,7 @@ export default defineConfig({
         short_name: 'AnalogMeter',
         lang: 'en',
         description: 'Light meter and exposure calculator for film photography',
-        // 디자인 토큰과 일치: 배경과 상단 브라우저 영역은 BG_BLACK
+        // 설치 시 배경과 브라우저 영역은 기본 다크 테마의 배경색을 사용한다.
         theme_color: '#000000',
         background_color: '#000000',
         display: 'standalone',

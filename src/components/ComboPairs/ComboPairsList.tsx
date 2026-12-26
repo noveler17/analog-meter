@@ -1,3 +1,4 @@
+import { ControlIcon } from '../ControlIcon'
 import { useLocale } from '../../i18n/context'
 import { ExposureTimer } from '../ExposureTimer'
 import { useAppState } from '../../state/context'
@@ -91,8 +92,8 @@ export function ComboPairsList({
         ) : (
           <strong>{activePresetName ?? (starting ? '' : t.manualCalc)}</strong>
         )}
-        <button onClick={onLogClick}>{t.log}</button>
-        <button onClick={() => setSettingsOpen(true)}>{t.settings}</button>
+        <button onClick={onLogClick}><ControlIcon name="log" />{t.log}</button>
+        <button onClick={() => setSettingsOpen(true)}><ControlIcon name="settings" />{t.settings}</button>
       </header>
       {!starting && (ev === null && reading ? (
         <div className={styles.feature} data-empty role="status" aria-live={reading?.live ? 'off' : 'polite'}>
@@ -106,14 +107,14 @@ export function ComboPairsList({
           <div>
             <button className={styles.axis} aria-pressed={!byTime} aria-label={t.lockAperture + ' ' + active.apertureLabel}
               onClick={() => hold('aperture')}>
-              <small>{!byTime ? t.lockAperture : t.aperture}</small>
+              <small>{!byTime && <ControlIcon name="lock" size={14} />}{!byTime ? t.lockAperture : t.aperture}</small>
               {active.apertureLabel}
             </button>
           </div>
           <div>
             <button className={styles.axis} aria-pressed={byTime} aria-label={t.lockShutter + ' ' + active.shutterLabel}
               onClick={() => hold('shutter')}>
-              <small>{byTime ? t.lockShutter : t.shutterSeconds}</small>
+              <small>{byTime && <ControlIcon name="lock" size={14} />}{byTime ? t.lockShutter : t.shutterSeconds}</small>
               {active.shutterLabel}
             </button>
           </div>

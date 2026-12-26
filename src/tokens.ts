@@ -1,85 +1,4 @@
-// AnalogMeter — Design System Tokens
-// 색상/사이즈는 반드시 이 파일의 상수로만 참조한다.
-// CSS/TSX에 색상을 직접 하드코딩하지 않는다 (qa-inspector가 검사).
-
-// ---------------------------------------------------------------------------
-// 1. Colors
-// ---------------------------------------------------------------------------
-
-export const BG_BLACK = '#000000' as const
-export const CLOVER_GREEN = '#00FF41' as const
-
-export const COLORS = {
-  /** Pure black 배경 — PRD 5장. */
-  BG: BG_BLACK,
-  /** Clover Green 액센트 — PRD 5장. */
-  GREEN: CLOVER_GREEN,
-  /** 다이얼/버튼 비활성 상태. */
-  GREEN_DIM: '#00CC33',
-  /** 글로우 효과 (alpha 20%). */
-  GREEN_GLOW: '#00FF4133',
-  /** GitHub 로고 등 정체성 유지용 흰색. PRD 2.3. */
-  WHITE: '#FFFFFF',
-  GRAY_900: '#111111',
-  GRAY_800: '#1A1A1A',
-  GRAY_700: '#2A2A2A',
-  GRAY_500: '#555555',
-  GRAY_300: '#aaa',
-  /** 경고/오버레인지 인디케이터. */
-  RED_WARN: '#FF3B30',
-} as const
-
-/** 라이트 테마 색상 상수 (index.css [data-theme="light"] 와 1:1 대응). */
-export const LIGHT_COLORS = {
-  BG: '#F2F2EE',
-  GREEN: '#116c32',
-  GREEN_DIM: '#166d35',
-  GREEN_GLOW: '#116c3222',
-  WHITE: '#1A1A1A',
-  GRAY_900: '#e5e5e0',
-  GRAY_800: '#fff',
-  GRAY_700: '#CACAC8',
-  GRAY_500: '#999999',
-  GRAY_300: '#555953',
-  RED_WARN: '#C0392B',
-} as const
-
-// ---------------------------------------------------------------------------
-// 2. Typography
-// ---------------------------------------------------------------------------
-
-export const TYPOGRAPHY = {
-  FONT_MONO: "'SF Mono', Menlo, Consolas, 'Courier New', monospace",
-  FONT_SANS: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-  SIZE_XS: '10px',
-  SIZE_SM: '12px',
-  SIZE_MD: '14px',
-  SIZE_LG: '18px',
-  SIZE_XL: '24px',
-  SIZE_2XL: '32px',
-} as const
-
-// ---------------------------------------------------------------------------
-// 3. Spacing & Touch
-// ---------------------------------------------------------------------------
-
-/** WCAG + Apple HIG 최소 터치 타겟 (px). PRD 5장. */
-export const TOUCH_TARGET_MIN = 44 as const
-
-export const SPACING = {
-  /** WCAG + Apple HIG 최소 터치 타겟. PRD 5장. */
-  TOUCH_TARGET: TOUCH_TARGET_MIN,
-  XS: 4,
-  SM: 8,
-  MD: 12,
-  LG: 16,
-  XL: 24,
-  XXL: 32,
-} as const
-
-// ---------------------------------------------------------------------------
-// 4. Zones — 무채색 그라데이션 (Zone System)
-// ---------------------------------------------------------------------------
+// Meter scales and limits. Theme and typography live in index.css.
 
 /**
  * Zone 0 ~ X 무채색 단계 (PRD 2.1 Zone Bar 시각화).
@@ -107,7 +26,7 @@ export const ZONES = {
 } as const
 
 // ---------------------------------------------------------------------------
-// 5. Exposure Constants (1/3 스탑 시리즈)
+// Exposure Constants (1/3 스탑 시리즈)
 // ---------------------------------------------------------------------------
 
 /** ISO 25부터 시작하는 1/3 스탑 시리즈 (PRD 3.2). */
@@ -150,14 +69,3 @@ export const STANDARD_FOCALS: readonly number[] = [13, 18, 24, 28, 35, 50, 70, 8
 
 export const FOCAL_ZOOM_MIN = 1.0 as const
 export const FOCAL_ZOOM_MAX = 5.0 as const
-
-// ---------------------------------------------------------------------------
-// 6. Animation / Performance
-// ---------------------------------------------------------------------------
-
-export const PERF = {
-  /** 60fps 유지 목표 — Worker 측정 주기 (ms). */
-  WORKER_INTERVAL_MS: 1000 / 30,
-  /** UI 렌더 throttle (ms). */
-  UI_THROTTLE_MS: 1000 / 60,
-} as const

@@ -1,27 +1,19 @@
-/* AnalogMeter — Global Styles
- * 디자인 토큰(src/tokens.ts)에 정의된 값과 1:1 일치한다.
- *   --bg            BG_BLACK
- *   --green         CLOVER_GREEN
- *   --touch-target  TOUCH_TARGET_MIN
- *
- * 컴포넌트 CSS 는 절대 hex 값을 직접 쓰지 않고 var(--…) 로만 참조한다.
- */
-
 :root {
-  /* Colors — src/tokens.ts COLORS */
-  --bg: #000000; /* BG_BLACK */
-  --green: #00ff41; /* CLOVER_GREEN */
-  --green-dim: #00cc33;
-  --green-glow: #00ff4133;
+  /* Shared theme tokens */
+  --bg: #000000;
+  --green: #78f2ae;
+  --surface: #191e1c;
+  --green-dim: #68dca1;
+  --green-glow: #78f2ae24;
   --white: #ffffff;
-  --gray-900: #111111;
-  --gray-800: #1a1a1a;
-  --gray-700: #2a2a2a;
-  --gray-500: #555555;
-  --gray-300: #aaa;
+  --gray-900: #191e1c;
+  --gray-800: #242b28;
+  --gray-700: #38433e;
+  --gray-500: #78817b;
+  --gray-300: #b9c5bd;
   --red-warn: #ff3b30;
 
-  /* Typography — src/tokens.ts TYPOGRAPHY */
+  /* Typography */
   --font-mono: 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --size-xs: 10px;
@@ -31,7 +23,7 @@
   --size-xl: 24px;
   --size-2xl: 32px;
 
-  /* Spacing — src/tokens.ts TOUCH_TARGET_MIN */
+  /* Touch targets */
   --touch-target: 44px;
 }
 
@@ -69,16 +61,17 @@ body {
 
 /* 라이트 테마 — html[data-theme="light"] 으로 `:root` 다크 기본값을 덮어씀. */
 html[data-theme='light'] {
-  --bg: #f2f2ee; /* off-white */
-  --green: #116c32; /* dark clover green (light bg 가독성) */
-  --green-dim: #166d35;
-  --green-glow: #116c3222;
-  --white: #1a1a1a; /* 반전 — 아이콘/텍스트 */
-  --gray-900: #e5e5e0;
+  --bg: #f7f7f1; /* off-white */
+  --green: #086444; /* dark clover green (light bg 가독성) */
+  --surface: #fff;
+  --green-dim: #115f44;
+  --green-glow: #08644422;
+  --white: #242b28; /* 반전 — 아이콘/텍스트 */
+  --gray-900: #edeee7;
   --gray-800: #fff;
-  --gray-700: #cacac8;
-  --gray-500: #999999;
-  --gray-300: #555953;
+  --gray-700: #cdd3ca;
+  --gray-500: #787f79;
+  --gray-300: #505b54;
   --red-warn: #c0392b;
 }
 
@@ -96,7 +89,7 @@ button,
 }
 
 :root {
-  --signal: #00ff41;
+  --signal: #78f2ae;
   --needle: #ff794d;
   color-scheme: dark;
 }
@@ -105,7 +98,7 @@ html[data-theme='light'] {
   color-scheme: light;
 }
 :focus-visible {
-  outline: 2px solid var(--green);
+  outline: 2px solid currentColor;
   outline-offset: -2px;
 }
 input {

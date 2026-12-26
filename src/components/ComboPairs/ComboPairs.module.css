@@ -22,9 +22,21 @@
 }
 .header button {
   padding: 0 5px;
-  font-size: 13px;
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--gray-300);
+}
+.header > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+@container (max-width: 360px) {
+  .header button svg { display: none; }
+}
+@media (max-width: 380px) {
+  .launchTools .header button svg { display: none; }
 }
 .header > button:last-child {
   color: var(--green);
@@ -83,7 +95,7 @@
 }
 .caption {
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--gray-300);
   padding: 0 4px;
   min-height: 32px;
@@ -198,127 +210,6 @@
 @container (max-height: 262px) and (max-width: 284px) {
   .pairList li { flex-basis: calc(100% / 3); }
 }
-.modalGroup {
-  border: 1px solid var(--gray-700);
-  border-radius: 6px;
-  padding: 0 10px 10px;
-  margin: 0;
-}
-
-.modalLegend {
-  padding: 0 4px;
-  margin-left: -4px;
-}
-
-.toggleLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: var(--size-sm);
-  color: var(--green-dim);
-  letter-spacing: 0.08em;
-  cursor: pointer;
-  /* checkbox 자체는 작지만 라벨 영역 전체가 hit 영역. */
-  min-height: var(--touch-target);
-}
-
-.toggleLabel input {
-  /* iOS 의 default 스타일. */
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--green);
-}
-
-.rangeRow {
-  display: flex;
-  gap: 12px;
-  margin-top: 2px;
-}
-
-.selectLabel {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.selectCaption {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--gray-300);
-  letter-spacing: 0.08em;
-}
-
-.modalGroupTitle {
-  font-family: var(--font-mono);
-  font-size: var(--size-sm);
-  color: var(--green-dim);
-  letter-spacing: 0.08em;
-}
-
-/* Theme 라디오 그룹 */
-.themeRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.themeOption {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-height: var(--touch-target);
-  cursor: pointer;
-}
-
-.themeOption input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--green);
-  flex-shrink: 0;
-}
-
-.themeLabel {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--green-dim);
-  letter-spacing: 0.08em;
-}
-
-/* GitHub 링크 */
-.githubLink {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  min-height: var(--touch-target);
-  color: var(--gray-300);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-decoration: none;
-  border-top: 1px solid var(--gray-700);
-}
-
-.githubLink:hover,
-.githubLink:active {
-  color: var(--green);
-}
-
-.modalGroup,
-.selectLabel {
-  min-width: 0;
-}
-@media (max-width: 360px) {
-  .themeRow {
-    gap: 2px;
-  }
-}
 @container (max-width: 310px) {
   .header { gap: 0; }
   .header button { padding: 0 2px; font-size: 12px; }
@@ -328,18 +219,12 @@
   .header button { padding: 0; font-size: 11px; }
 }
 
-/* Keep the instrument scale monospaced and use native spacing for CJK labels. */
-:is(.modalGroupTitle, .toggleLabel, .selectCaption, .themeLabel, .githubLink):is(:lang(ko), :lang(ja)) {
-  font-family: var(--font-sans);
-  letter-spacing: normal;
-}
-
 .launchTools { min-width: 0; }
 .launchTools .header strong { font-size: 12px; }
 .feature > div + div { border-left: 1px solid currentColor; }
 .feature small {
   display: block;
-  font: 600 12px var(--font-sans);
+  font: 600 13px var(--font-sans);
   letter-spacing: normal;
   color: inherit;
   margin-bottom: 3px;
@@ -351,20 +236,18 @@
   padding: 0;
   line-height: 1.1;
 }
-.axis[aria-pressed=true] small::before {
-  content: '';
-  display: inline-block;
-  border: 3px solid;
-  border-radius: 50%;
-  vertical-align: middle;
-  margin-right: 5px;
+.axis small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 .axis:focus-visible { outline-color: currentColor; }
 .timer { flex-shrink: 0; color: var(--green); font-weight: 650; padding: 0; }
 .caption:has(.timer) { min-height: 44px; }
 @container (max-height: 194px) {
   .feature { padding: 2px 0; flex-basis: 48px; }
-  .feature small { font-size: 11px; }
+  .feature small { font-size: 12px; margin-bottom: 1px; }
   .pairList label { height: 44px; }
-  .emptyState { font-size: 12px; padding: 3px; }
+  .emptyState { font-size: 13px; padding: 3px; }
 }

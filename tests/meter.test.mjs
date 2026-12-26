@@ -11,7 +11,7 @@ import {
   sortByPriority,
 } from '../src/lib/exposure-engine.ts'
 import { sampleRect } from '../src/lib/geometry.ts'
-import { SHUTTER_VALUES } from '../src/tokens.ts'
+import { SHUTTER_VALUES, ZONE_GRADIENT_STEPS } from '../src/tokens.ts'
 
 test('EV 15 at ISO 100 gives f/16 and 1/125', () => {
   assert.equal(generateCombos(15).find((p) => p.aperture === 16).shutterLabel, '1/125')
@@ -87,4 +87,15 @@ test('expired negative estimates use calendar months, preserve box speed and cap
   assert.deepEqual(filmRating(400, '2025-04', now), { ei: 320, stops: 1 / 3 })
   assert.deepEqual(filmRating(400, '2016-12', now), { ei: 200, stops: 1 })
   assert.deepEqual(filmRating(400, '1900-01', now), { ei: 50, stops: 3 })
+})
+
+test('zone chips stay neutral and increase in brightness regardless of theme', () => {
+  let previous = -1
+  for (const hex of ZONE_GRADIENT_STEPS) {
+    const [red, green, blue] = hex.slice(1).match(/../g).map(value => parseInt(value, 16))
+    assert.equal(red, green)
+    assert.equal(green, blue)
+    assert(red > previous)
+    previous = red
+  }
 })

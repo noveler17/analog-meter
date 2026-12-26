@@ -5,7 +5,7 @@
   max-height: calc(100dvh - var(--top) - max(12px, env(safe-area-inset-bottom)));
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 18px;
   background: var(--gray-900);
   color: var(--white);
   font: 14px/1.4 var(--font-sans);
@@ -19,8 +19,8 @@
 
 .modalCard {
   background: var(--gray-900);
-  border: 1px solid var(--green-dim);
-  border-radius: 8px;
+  border: 1px solid var(--gray-700);
+  border-radius: 18px;
   padding: 16px;
   width: 100%;
   max-height: inherit;
@@ -29,7 +29,6 @@
   overflow-wrap: anywhere;
   --section-gap: 12px;
   gap: var(--section-gap);
-  box-shadow: 0 0 24px var(--green-glow);
 }
 
 .form,
@@ -73,10 +72,8 @@
 }
 
 .modalTitle {
-  font-family: var(--font-mono);
-  font-size: var(--size-md);
-  color: var(--green);
-  letter-spacing: 0.1em;
+  font: 700 18px/1.25 var(--font-sans);
+  letter-spacing: -.025em;
   margin: 0;
 }
 
@@ -108,10 +105,8 @@
   padding: 0 10px;
   color: var(--gray-300);
   border: 1px solid var(--gray-700);
-  border-radius: 6px;
-  font: 600 var(--size-sm) var(--font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  border-radius: 10px;
+  font: 650 14px var(--font-sans);
 }
 
 .primary {
@@ -119,6 +114,8 @@
   background: var(--green);
   border-color: var(--green);
 }
+
+.primary:disabled { opacity: .5; cursor: default; }
 
 .selectInput {
   width: 100%;

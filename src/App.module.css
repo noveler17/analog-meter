@@ -28,7 +28,7 @@
   align-items: center;
   gap: 9px;
   font-size: clamp(16px, 4.6vw, 21px);
-  font-weight: 680;
+  font-weight: 750;
   letter-spacing: -0.7px;
 }
 .modes {
@@ -83,7 +83,7 @@
   color: var(--green);
 }
 .app small {
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
   color: var(--gray-300);
 }
@@ -196,12 +196,17 @@
 }
 .launch .modes button {
   background: var(--gray-900);
-  border-radius: 12px;
+  border-radius: 16px;
   min-height: clamp(48px, 7dvh, 64px);
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .launch .modes button:last-child {
-  flex: 1.8;
+  flex: 1.65;
   background: var(--green);
   color: var(--bg);
 }
@@ -217,7 +222,7 @@
 .manual small {
   max-width: 34ch;
   line-height: 1.5;
-  font-size: 13px;
+  font-size: 15px;
 }
 @media (max-height: 390px) and (orientation: landscape) {
   .manual { gap: 4px; }

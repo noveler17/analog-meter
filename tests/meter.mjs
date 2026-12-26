@@ -1473,3 +1473,22 @@ test('live sampling reuses a thumbnail while brightness changes', async t => {
   }
   assert.equal(await page.evaluate(() => [...window.thumbnails].filter(c => c.width <= 64).length), 1)
 })
+
+test('film setup fits small screens in each language with a saved roll', async t => {
+  for (const locale of ['ko-KR', 'ja-JP', 'en-US']) {
+    const { page } = await meter(t, locale)
+    await page.evaluate(() => localStorage.setItem('analog-meter:film-iso', JSON.stringify({ iso: 1600, expiry: '2012-11' })))
+    await page.reload()
+    await page.locator('h1').waitFor()
+    for (const [width, height] of [[320, 568], [390, 844], [480, 320]]) {
+      await page.setViewportSize({ width, height })
+      const clipped = await page.locator('nav button, main header button, [role=group] button, button[aria-haspopup=dialog]').evaluateAll(buttons =>
+        buttons.filter(button => {
+          const box = button.getBoundingClientRect()
+          return box.top < 0 || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth ||
+            box.height < 44 || box.width < 44 || button.scrollWidth > button.clientWidth
+        }).map(button => button.innerText))
+      assert.deepEqual(clipped, [], locale + ' ' + width)
+    }
+  }
+})

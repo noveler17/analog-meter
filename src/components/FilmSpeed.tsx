@@ -1,3 +1,4 @@
+import { ControlIcon } from './ControlIcon'
 import { filmRating } from '../lib/film'
 import { useState } from 'react'
 import { useLocale } from '../i18n/context'
@@ -18,19 +19,21 @@ function FilmStrip({ iso }: { iso: number }) {
           <stop offset="1" stopColor="#090909" />
         </linearGradient>
       </defs>
-      <rect x="64" y="16" width="296" height="120" rx="5" fill="#252722" />
+      <rect x="64" y="16" width="296" height="120" rx="5" fill="#363b37" />
       {[24, 120].map(y => <g key={y}>
         {Array.from({ length: 14 }, (_, i) => <rect key={i} x={97 + i * 19} y={y} width="9" height="8" rx="2" fill="var(--bg)" />)}
       </g>)}
-      <rect x="100" y="39" width="247" height="74" rx="3" fill="#10130f" />
-      <text x="115" y="83" fontSize="19" fill="#dfdfd7">ISO</text>
-      <text x="334" y="96" fontSize="56" fontWeight="700" textAnchor="end" fill="#81eb89">{iso}</text>
+      <rect x="100" y="39" width="247" height="74" rx="3" fill="#101a15" />
+      <text x="115" y="83" fontSize="20" fill="#dfdfd7">ISO</text>
+      <text x="334" y="96" fontSize={iso > 9999 ? 52 : 62} fontWeight="700" textAnchor="end" fill="var(--signal)">{iso}</text>
       <rect x="24" width="42" height="152" rx="5" fill="url(#barrel)" />
       <rect x="2" y="10" width="90" height="132" rx="7" fill="url(#barrel)" />
-      <path d="M6 23h81v106H6z" fill="#f3ba46" />
-      <path d="M6 23h81v106H6z" fill="url(#barrel)" opacity=".18" />
+      <path d="M6 23h81v106H6z" fill="#ffcb50" />
+      <path d="M6 23h81v106H6z" fill="url(#barrel)" opacity=".10" />
+      <path d="M6 23h81v7H6z" fill="#ff7849" />
+      <path d="M6 30h81v5H6z" fill="#fff1b4" />
       <path d="M65 23v106" stroke="#171918" strokeWidth="22" />
-      <text transform="translate(38 122) rotate(-90)" fontSize="28" fontWeight="900" letterSpacing="2" fill="#191914">FILM</text>
+      <text transform="translate(38 123) rotate(-90)" fontSize="26" fontWeight="900" letterSpacing="2" fill="#191914">FILM</text>
       {[0,1,2,3,4,5,6,7,8,9].map(i => <rect key={i} x={i % 3 ? 59 : 64} y={30+i*10} width={i % 3 ? 12 : 7} height={i % 2 ? 3 : 5} fill="#d8d8cc" />)}
     </svg>
   )
@@ -77,9 +80,9 @@ export function FilmButton({ launch = false }: { launch?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button className={launch ? styles.expiry : styles.filmButton} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button className={launch ? styles.expiry : styles.filmButton} data-adjusted={!!expiry} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {launch ? (
-          <>{t.expiredFilm}{expiry && `  ${expiry}  →  EI ${ei}`} ▾</>
+          <><ControlIcon name="calendar" />{t.expiredFilm}{expiry && `  ${expiry}  →  EI ${ei}`} ▾</>
         ) : (
           <>
             <span>{expiry ? 'ISO ' + iso : t.filmSpeed}</span>
