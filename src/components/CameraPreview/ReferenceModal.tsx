@@ -32,8 +32,7 @@ export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalP
             />
           </label>
           <p className={modal.hint}>
-            Use a trusted meter for the same area and light. Recheck when lighting changes.
-            The offset clears when the camera closes.
+            Match the same area and light. Closing the camera clears the offset.
           </p>
         </div>
         <footer className={modal.actions}>

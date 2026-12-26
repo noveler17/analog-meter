@@ -41,10 +41,14 @@
   background: var(--green);
   color: var(--bg);
   border-radius: 12px;
-  padding: 14px 0;
-  font-size: clamp(25px, 6vw, 38px);
+  padding: 12px 0;
+  font-size: clamp(25px, 7cqw, 38px);
   font-weight: bold;
   letter-spacing: -1px;
+}
+.feature[data-empty] {
+  background: var(--gray-900);
+  color: var(--gray-300);
 }
 .feature span + span {
   border-left: 1px solid currentColor;
@@ -60,7 +64,7 @@
   justify-content: space-between;
   font-size: 12px;
   color: var(--gray-300);
-  padding: 10px 6px;
+  padding: 10px 4px;
 }
 .caption span {
   font-family: var(--font-mono);
@@ -116,7 +120,7 @@
 }
 .emptyState {
   margin: auto;
-  padding: 20px;
+  padding: 8px;
   text-align: center;
   color: var(--gray-300);
 }
@@ -124,6 +128,8 @@
   .comboSection { min-height: 178px; }
   .header { gap: 2px; }
   .header strong { font-size: 15px; }
+}
+@container (max-height: 226px) {
   .feature {
     padding: 5px 0;
     font-size: 24px;
@@ -167,12 +173,13 @@
 .modalGroup {
   border: 1px solid var(--gray-700);
   border-radius: 6px;
-  padding: 0 12px 8px;
+  padding: 0 10px 10px;
   margin: 0;
 }
 
 .modalLegend {
-  padding: 0 6px;
+  padding: 0 4px;
+  margin-left: -4px;
 }
 
 .toggleLabel {
@@ -192,6 +199,7 @@
   /* iOS 의 default 스타일. */
   width: 18px;
   height: 18px;
+  margin: 0;
   accent-color: var(--green);
 }
 
@@ -210,7 +218,7 @@
 
 .selectCaption {
   font-family: var(--font-mono);
-  font-size: var(--size-xs);
+  font-size: 11px;
   color: var(--gray-300);
   letter-spacing: 0.08em;
 }
@@ -247,6 +255,7 @@
 /* Theme 라디오 그룹 */
 .themeRow {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 2px;
 }
@@ -263,13 +272,14 @@
 .themeOption input {
   width: 16px;
   height: 16px;
+  margin: 0;
   accent-color: var(--green);
   flex-shrink: 0;
 }
 
 .themeLabel {
   font-family: var(--font-mono);
-  font-size: var(--size-xs);
+  font-size: 11px;
   color: var(--green-dim);
   letter-spacing: 0.08em;
 }
@@ -279,11 +289,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px;
+  padding: 0;
   min-height: var(--touch-target);
   color: var(--gray-300);
   font-family: var(--font-mono);
-  font-size: var(--size-xs);
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-decoration: none;
   border-top: 1px solid var(--gray-700);
@@ -294,9 +304,6 @@
   color: var(--green);
 }
 
-.themeRow {
-  flex-wrap: wrap;
-}
 .modalGroup,
 .selectLabel {
   min-width: 0;
@@ -308,4 +315,9 @@
   .themeRow {
     gap: 2px;
   }
+}
+@container (max-width: 260px) {
+  .header { gap: 0; }
+  .header strong { font-size: 14px; }
+  .header button { padding: 0 2px; font-size: 12px; }
 }

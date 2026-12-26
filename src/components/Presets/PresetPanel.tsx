@@ -37,7 +37,7 @@ export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
   const replacing = presets.length >= MAX_PRESETS ? presets[0] : null
 
   return (
-    <Modal title={mode === 'save' ? 'SAVE PRESET' : 'LOAD PRESET'} onClose={onClose}>
+    <Modal title={mode === 'save' ? 'SAVE PRESET' : `LOAD PRESET (${presets.length})`} onClose={onClose}>
       {temporary && (
         <p role="alert">Storage unavailable. This change lasts only until you reload.</p>
       )}
@@ -60,11 +60,10 @@ export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
                   type="text"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Preset name"
                   maxLength={32}
                 />
               </label>
-              <p className={modal.hint}>Settings only. Readings and reference offsets are excluded.</p>
+              <p className={modal.hint}>Excludes readings and reference offsets.</p>
               {replacing && <strong>Replace oldest preset “{replacing.name}”?</strong>}
             </div>
             <footer className={modal.actions}>

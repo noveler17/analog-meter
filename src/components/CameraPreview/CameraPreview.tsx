@@ -195,8 +195,7 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
             </button>
           </div>
           <small>
-            {offset === null ? 'Uncalibrated' : 'Estimate only'} · Auto exposure can distort
-            readings.
+            {offset === null ? 'Uncalibrated' : 'Estimate only'} · Auto exposure may bias EV
           </small>
           {referenceOpen && reading && (
             <ReferenceModal

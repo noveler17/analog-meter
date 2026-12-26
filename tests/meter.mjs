@@ -82,7 +82,7 @@ test('manual EV limits, fallback selection and keyboard navigation', async t => 
   assert(await button(/Decrease by/).isDisabled())
   await page.getByText('f/9 out of range').waitFor()
   await activePair.click()
-  await page.getByText('2 pairs · Select an aperture').waitFor()
+  await page.getByText('2 pairs').waitFor()
   assert.match(await page.locator('main li').last().innerText(), /f\/1\.4\s*30"/)
   await manual.press('End')
   assert(await button(/Increase by/).isDisabled())
@@ -91,7 +91,7 @@ test('manual EV limits, fallback selection and keyboard navigation', async t => 
   assert.match(await result.innerText(), /f\/1\.2/)
   const compensation = page.getByRole('slider', { name: 'Exposure compensation' })
   await compensation.press('ArrowRight')
-  await page.getByText('Only available pair').waitFor()
+  await page.getByText('1 pair').waitFor()
   await compensation.press('ArrowRight')
   await page.getByText(/Too dark · Raise ISO/).waitFor()
   await compensation.press('ArrowLeft')
@@ -215,10 +215,10 @@ test('zone placement, failed spot recovery and disconnect', async t => {
   await click('Meter center')
   assert.equal(await ev(), normal - 2)
   await click('Toggle Zone System')
-  await page.getByText('Exposure pairs appear after a reading').waitFor()
+  assert.equal(await page.locator('main li').count(), 0)
 })
 
-test('preset restore, modal focus and rotation across seven viewport sizes', async t => {
+test('preset restore, modal focus and rotation across portrait and landscape sizes', async t => {
   const { page, retry, button, click, values, activePair, iso } = await meter(t)
   await click(/^Save$/)
   await page.getByRole('textbox').fill('Film test')
@@ -243,7 +243,7 @@ test('preset restore, modal focus and rotation across seven viewport sizes', asy
   await click('Film test ISO')
   assert.deepEqual(await values(), original)
 
-  for (const [width, height] of [[320, 568], [375, 667], [390, 741], [390, 844], [568, 320], [844, 390], [768, 1024]]) {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 741], [700, 741], [390, 844], [480, 320], [568, 320], [844, 390], [768, 1024]]) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     assert.deepEqual(await values(), original, 'rotation changed dial values')
@@ -477,7 +477,7 @@ test('landscape menus keep close and submit reachable while browsing settings', 
 test('mode switches keep shared controls in place', async t => {
   const { page, click, button } = await meter(t)
   const positions = () => page.evaluate(() =>
-    ['nav', 'main header', 'footer'].map(selector => {
+    ['nav', 'main header', 'main header button', 'main header + *', 'footer', 'footer [role=slider]'].map(selector => {
       const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
       return [x, y, width, height]
     }))
@@ -496,6 +496,21 @@ test('mode switches keep shared controls in place', async t => {
       el.getBoundingClientRect().bottom <= document.querySelector('main').getBoundingClientRect().top ||
       el.getBoundingClientRect().right <= document.querySelector('main').getBoundingClientRect().left
     ), `camera controls overlap exposure at ${width}×${height}`)
+    const video = page.locator('video')
+    const preview = await video.boundingBox()
+    const measure = await button(/^Measure$/).boundingBox()
+    await click('Toggle Zone System')
+    assert.deepEqual(await positions(), manual, `zone at ${width}×${height}`)
+    assert.deepEqual(await video.boundingBox(), preview)
+    assert.deepEqual(await button('Meter center').boundingBox(), measure)
+    assert(await page.getByRole('group', { name: 'Target zone' }).evaluate(el =>
+      el.scrollWidth <= el.clientWidth && [...el.children].every(button => {
+        const box = button.getBoundingClientRect()
+        return box.width >= 44 && box.height >= 44
+      })
+    ))
+    await click('Toggle Zone System')
+    assert.deepEqual(await video.boundingBox(), preview)
     await click(/^Manual EV$/)
     assert.deepEqual(await positions(), manual)
   }
@@ -515,5 +530,31 @@ test('preview and metering frame keep square corners when zooming', async t => {
     const frame = await guide.boundingBox()
     if (key === 'Home') assert.deepEqual(frame, video)
     else assert(frame.width < video.width)
+  }
+})
+
+test('preset changes and repeated menu visits keep toolbar and close targets stable', async t => {
+  const { page, click, button } = await meter(t)
+  const toolbar = () => page.locator('main > section > header button').evaluateAll(buttons =>
+    buttons.map(button => button.getBoundingClientRect().toJSON()))
+  const initial = await toolbar()
+  await click(/^Save$/)
+  await page.keyboard.press('Enter')
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  assert.deepEqual(await toolbar(), initial)
+
+  for (const [width, height] of [[375, 667], [320, 568], [480, 320]]) {
+    await page.setViewportSize({ width, height })
+    const before = await toolbar()
+    let close
+    for (const menu of ['Settings', 'Load', 'Save', 'Settings', 'Save', 'Load']) {
+      await click(new RegExp('^' + menu + '$'))
+      const target = await button(/^Close$/).boundingBox()
+      close ??= target
+      assert.deepEqual(target, close, menu)
+      assert.deepEqual(await toolbar(), before)
+      await click(/^Close$/)
+      assert.deepEqual(await toolbar(), before)
+    }
   }
 })

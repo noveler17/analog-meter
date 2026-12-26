@@ -1,7 +1,8 @@
 .zoneBar {
   display: flex;
   flex-shrink: 0;
-  border: 1px solid var(--gray-700);
+  height: var(--dial-height);
+  outline: 1px solid var(--gray-700);
   border-radius: 6px;
   overflow: hidden;
 }

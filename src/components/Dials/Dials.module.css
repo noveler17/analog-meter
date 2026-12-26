@@ -3,7 +3,8 @@
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 5px 0;
+  height: var(--dial-height);
+  flex-shrink: 0;
 }
 .dialCaption {
   width: 62px;
@@ -48,6 +49,5 @@
 }
 
 @media (max-height: 740px) {
-  .dialWrapper { padding: 0; }
   .dialCarat { bottom: 2px; }
 }

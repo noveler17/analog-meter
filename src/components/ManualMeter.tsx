@@ -77,7 +77,6 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
           +
         </button>
       </div>
-      <small>Set the scene EV at ISO 100 · ⅓ stop per step</small>
     </div>
   )
 }

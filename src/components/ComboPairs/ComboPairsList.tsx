@@ -63,7 +63,8 @@ export function ComboPairsList({
     return () => observer.disconnect()
   }, [activeIndex, active?.aperture])
 
-  let caption = pairs.length === 1 ? 'Only available pair' : pairs.length + ' pairs · Select an aperture'
+  const Readout = active ? 'output' : 'div'
+  let caption = pairs.length === 1 ? '1 pair' : pairs.length + ' pairs'
   if ((priorityF || prioritySS) && !hasMatch) caption = 'No priority match'
   if (aperture !== null && !preferred) caption = formatAperture(aperture) + ' out of range'
   return (
@@ -72,30 +73,29 @@ export function ComboPairsList({
         <strong>Exposure</strong>
         <button onClick={onSaveClick}>Save</button>
         <button disabled={!presetCount} onClick={onLoadClick}>
-          Load{presetCount ? ' (' + presetCount + ')' : ''}
+          Load
         </button>
         <button onClick={() => setSettingsOpen(true)}>Settings</button>
       </header>
-      {ev === null ? (
-        <div className={styles.emptyState}>Exposure pairs appear after a reading</div>
-      ) : !active ? (
+      <Readout className={styles.feature} data-empty={!active || undefined}>
+        <span>
+          <small>Aperture</small>
+          {active?.apertureLabel ?? '—'}
+        </span>
+        <span>
+          <small>Shutter · s</small>
+          {active?.shutterLabel ?? '—'}
+        </span>
+      </Readout>
+      {ev !== null && !active && (
         <div className={styles.emptyState}>
           {ev > 0
             ? 'Too bright · Lower ISO or add an ND filter'
             : 'Too dark · Raise ISO or add light'}
         </div>
-      ) : (
+      )}
+      {ev !== null && active && (
         <>
-          <output className={styles.feature}>
-            <span>
-              <small>Aperture</small>
-              {active.apertureLabel}
-            </span>
-            <span>
-              <small>Shutter · s</small>
-              {active.shutterLabel}
-            </span>
-          </output>
           <div className={styles.caption}>
             {caption}
             <span>EV {ev.toFixed(1)}</span>

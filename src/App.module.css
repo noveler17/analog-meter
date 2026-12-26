@@ -1,6 +1,9 @@
 .app {
-  display: flex;
-  flex-direction: column;
+  --panel-gap: 10px;
+  --dial-height: 54px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(376px, 1fr) minmax(320px, 48%);
   height: 100dvh;
   max-width: 1260px;
   margin: auto;
@@ -8,7 +11,7 @@
   font: 14px var(--font-sans);
   padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-  gap: 14px;
+  gap: var(--panel-gap);
   overflow: auto;
 }
 .leftPanel,
@@ -16,17 +19,9 @@
 .manual {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--panel-gap);
   min-width: 0;
-}
-.leftPanel {
-  flex: 0 0 48dvh;
-  /* Reserve space for the preview and controls even before permission is granted. */
-  min-height: 266px;
-}
-.rightPanel {
-  flex: 1;
-  min-height: 316px;
+  min-height: 0;
 }
 .brand {
   display: flex;
@@ -64,12 +59,12 @@
   align-items: center;
   justify-content: center;
   flex: 1;
-  gap: 4px;
+  gap: 12px;
 }
 .manual svg {
   font-family: var(--font-mono);
   width: 100%;
-  height: clamp(105px, 20dvh, 184px);
+  max-height: min(100% - 56px, 42dvh);
 }
 .adjust {
   display: flex;
@@ -81,6 +76,7 @@
   flex: 1;
   min-width: 0;
   height: 44px;
+  margin: 0;
   accent-color: var(--green);
   cursor: pointer;
 }
@@ -101,93 +97,60 @@
   border-radius: 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  row-gap: 1px;
 }
 .dialStack > :last-child {
-  border-top: 1px solid var(--gray-700);
+  box-shadow: 0 -1px var(--gray-700);
 }
 .dialStack small {
-  padding: 14px 0;
+  display: grid;
+  place-items: center;
+  height: var(--dial-height);
 }
-@media (min-width: 720px), (orientation: landscape) and (min-width: 540px) {
+
+@media (max-height: 830px) {
   .app {
-    flex-direction: row;
-    padding: clamp(12px, 3vw, 42px);
-    gap: clamp(20px, 4vw, 64px);
+    --panel-gap: 6px;
+    grid-template-rows: minmax(344px, 1fr) max(316px, 44dvh);
+    padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 740px) {
+  .app {
+    --dial-height: var(--touch-target);
+    grid-template-rows: minmax(318px, 1fr) max(276px, 44dvh);
+  }
+  .brand { font-size: 16px; }
+}
+@media (max-height: 640px) {
+  .app {
+    --panel-gap: 4px;
+    grid-template-rows: minmax(268px, 1fr) 276px;
+    padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom));
+  }
+  .brand { display: none; }
+  .modes { padding: 0; }
+  .leftPanel small { font-size: 11px; }
+}
+@media (min-width: 720px), (orientation: landscape) and (min-width: 480px) {
+  .app {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    padding-inline: max(12px, env(safe-area-inset-left), 3vw) max(12px, env(safe-area-inset-right), 3vw);
+    column-gap: clamp(12px, 4vw, 56px);
   }
   .leftPanel,
   .rightPanel {
-    flex: 1;
-    min-height: 0;
     overflow: auto;
-  }
-  .manual svg {
-    height: auto;
-    max-height: 42dvh;
-  }
-  .manual {
-    gap: 16px;
   }
   .rightPanel {
     padding-top: 3px;
   }
 }
-@media (max-height: 680px) {
-  .app,
-  .leftPanel,
-  .rightPanel,
-  .manual {
-    gap: 5px;
-  }
-  .brand {
-    font-size: 16px;
-  }
-  .manual svg {
-    height: 104px;
-  }
-}
-@media (max-height: 610px) and (orientation: portrait) {
-  .manual svg {
-    height: 88px;
-  }
-  .manual small {
-    display: none;
-  }
-}
-@media (orientation: landscape) {
+@media (orientation: landscape) and (max-height: 640px) {
   .app {
-    padding-left: max(12px, env(safe-area-inset-left), 3vw);
-    padding-right: max(12px, env(safe-area-inset-right), 3vw);
+    column-gap: 12px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   }
-}
-
-@media (max-height: 830px) and (orientation: portrait) and (max-width: 719px) {
-  .app {
-    gap: 4px;
-    padding-block: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-bottom));
-  }
-  .leftPanel {
-    flex: 1 0 auto;
-    gap: 4px;
-  }
-  .rightPanel {
-    flex: 0 0 max(276px, 44dvh);
-    min-height: 0;
-    gap: 4px;
-  }
-}
-
-@media (max-height: 640px) {
-  .leftPanel .brand { display: none; }
-  .leftPanel .modes { padding: 0; }
-  .leftPanel small { font-size: 11px; }
-}
-
-@media (orientation: landscape) and (max-height: 420px) {
-  .app {
-    padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom));
-    gap: 12px;
-  }
-  .leftPanel, .rightPanel { gap: 4px; }
   .rightPanel { padding-top: 0; }
-  .brand { display: none; }
 }
