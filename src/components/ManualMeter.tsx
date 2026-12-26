@@ -6,6 +6,7 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
   const steps = Math.round(value * 3)
   return (
     <div className={styles.manual}>
+      <small>{t.manualHelp}</small>
       <svg viewBox="0 0 340 158" aria-hidden="true">
         <g transform="translate(170 171)">
           {Array.from({ length: 73 }, (_, i) => {
@@ -79,6 +80,7 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
           +
         </button>
       </div>
+      <small>{t.holdHint}</small>
     </div>
   )
 }

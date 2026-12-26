@@ -153,17 +153,8 @@ function SettingsForm({
           </label>
         </Group>
 
-        <Group title={t.combinations} detail={t.holdMode(gear.hold)}>
-          <label className={styles.selectLabel}>
-            <span className={styles.selectCaption}>{t.hold}</span>
-            <select className={modal.selectInput} value={gear.hold}
-              onChange={e => setGear({ ...gear, hold: e.target.value === 'shutter' ? 'shutter' : 'aperture' })}>
-              <option value="aperture">{t.aperture}</option>
-              <option value="shutter">{t.shutter}</option>
-            </select>
-          </label>
-          <p className={modal.hint}>{t.holdHint}</p>
-          <p className={modal.hint}>{t.rangeHint}</p>
+        <Group title={t.combinations} detail={t.priority}>
+
           <PriorityRange
             title={t.aperturePriority} labels={[t.min, t.max]}
             enabled={fEnabled} setEnabled={setFEnabled}
@@ -176,6 +167,7 @@ function SettingsForm({
             range={ssRange} fit={ssFit} onChange={setSSDraft}
             options={ssOptions} format={formatShutter}
           />
+          <p className={modal.hint}>{t.rangeHint}</p>
         </Group>
 
         <Group title={t.filterFilm} detail={filterFilm}>

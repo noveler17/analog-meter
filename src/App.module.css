@@ -1,11 +1,11 @@
 .app {
-  --panel-gap: 10px;
+  --panel-gap: 8px;
   --dial-height: 54px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(376px, 1fr) minmax(320px, 48%);
+  grid-template-rows: minmax(360px, 1fr) clamp(244px, 31dvh, 324px);
   height: 100dvh;
-  max-width: 1260px;
+  max-width: 620px;
   margin: auto;
   color: var(--white);
   font: 14px var(--font-sans);
@@ -27,18 +27,12 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 20px;
+  font-size: clamp(16px, 4.6vw, 21px);
   font-weight: 680;
   letter-spacing: -0.7px;
 }
-.brand::after {
-  content: '';
-  flex: 1;
-  height: 12px;
-  margin-left: 10px;
-  background: repeating-linear-gradient(90deg, var(--gray-700) 0 1px, transparent 1px 7px);
-}
 .modes {
+  flex: 1;
   display: flex;
   padding: 3px;
   background: var(--gray-900);
@@ -101,9 +95,6 @@
   grid-template-columns: minmax(0, 1fr);
   row-gap: 1px;
 }
-.dialStack > :last-child {
-  box-shadow: 0 -1px var(--gray-700);
-}
 .dialStack small {
   display: grid;
   place-items: center;
@@ -113,29 +104,30 @@
 @media (max-height: 830px) {
   .app {
     --panel-gap: 6px;
-    grid-template-rows: minmax(344px, 1fr) max(316px, 44dvh);
+    grid-template-rows: minmax(328px, 1fr) 244px;
     padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
   }
 }
 @media (max-height: 740px) {
   .app {
     --dial-height: var(--touch-target);
-    grid-template-rows: minmax(318px, 1fr) max(276px, 44dvh);
+    grid-template-rows: minmax(320px, 1fr) 232px;
   }
   .brand { font-size: 16px; }
 }
 @media (max-height: 640px) {
   .app {
     --panel-gap: 4px;
-    grid-template-rows: minmax(268px, 1fr) 276px;
+    grid-template-rows: minmax(306px, 1fr) 228px;
     padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom));
   }
-  .brand { display: none; }
+
   .modes { padding: 0; }
   .leftPanel small { font-size: 11px; }
 }
 @media (min-width: 720px), (orientation: landscape) and (min-width: 480px) {
   .app {
+    max-width: 1260px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: minmax(0, 1fr);
     padding-inline: max(12px, env(safe-area-inset-left), 3vw) max(12px, env(safe-area-inset-right), 3vw);
@@ -165,4 +157,69 @@
     display: grid;
     place-items: center;
   }
+}
+
+.source {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.launch {
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: auto;
+  padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  font: 14px var(--font-sans);
+  color: var(--white);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(14px, 3dvh, 32px) 6px;
+}
+.launch .leftPanel { display: contents; }
+.launch .rightPanel {
+  grid-row: 1;
+  grid-column: 2;
+  justify-content: center;
+  overflow: visible;
+  padding: 0;
+}
+.launch .leftPanel > div {
+  grid-column: 1 / -1;
+}
+.launch .modes {
+  background: none;
+  padding: 0;
+  gap: 10px;
+}
+.launch .modes button {
+  background: var(--gray-900);
+  border-radius: 12px;
+  min-height: clamp(48px, 7dvh, 64px);
+  font-size: 15px;
+}
+.launch .modes button:last-child {
+  flex: 1.8;
+  background: var(--green);
+  color: var(--bg);
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .launch { max-width: 820px; padding-block: 6px; gap: 8px; }
+}
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 560px) {
+  .source { gap: 4px; }
+  .modes { padding: 0; }
+  .modes button { font-size: 11px; }
+}
+.manual svg { min-height: 0; }
+.manual small {
+  max-width: 34ch;
+  line-height: 1.5;
+  font-size: 13px;
+}
+@media (max-height: 390px) and (orientation: landscape) {
+  .manual { gap: 4px; }
+  .manual small { line-height: 1.2; font-size: 11px; }
 }

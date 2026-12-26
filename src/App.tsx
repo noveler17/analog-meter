@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CameraPreview } from './components/CameraPreview/CameraPreview'
 import { ManualMeter } from './components/ManualMeter'
 import { ComboPairsList } from './components/ComboPairs/ComboPairsList'
-import { ISODial } from './components/Dials/ISODial'
+import { FilmStart, FilmButton } from './components/FilmSpeed'
 import { ECDial } from './components/Dials/ECDial'
 import type { CameraReading, ReadingSource } from './lib/camera'
 import { AppStateProvider } from './state/appState'
@@ -18,7 +18,9 @@ import styles from './App.module.css'
 function AppShell() {
   const { t } = useLocale()
   const state = useAppState()
-  const [camera, setCamera] = useState(false)
+  const [mode, setMode] = useState<'film' | 'camera' | 'manual'>('film')
+  const camera = mode === 'camera'
+  const starting = mode === 'film'
   const [selection, setSelection] = useState<number | null>(null)
   const [manual, setManual] = useState(12)
   const [reading, setReading] = useState<CameraReading | null>(null)
@@ -35,7 +37,7 @@ function AppShell() {
     setReading(null)
   }, [])
   const zone = camera && state.zoneSysEnabled ? state.selectedZone : undefined
-  const raw = camera ? reading?.ev ?? null : manual
+  const raw = mode === 'manual' ? manual : reading?.ev ?? null
   const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone) - state.gear.nd
   const log = useMeterLog()
   const [showLog, setShowLog] = useState(false)
@@ -71,9 +73,9 @@ function AppShell() {
   }, [state.theme])
 
   return (
-    <div className={styles.app}>
+    <div className={starting ? styles.launch : styles.app}>
       <section className={styles.leftPanel}>
-        <header className={styles.brand}>
+        {starting && <header className={styles.brand}>
           <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true">
             {Array.from({ length: 6 }, (_, i) => (
               <path
@@ -87,18 +89,22 @@ function AppShell() {
             ))}
           </svg>
           AnalogMeter
-        </header>
-        <nav className={styles.modes} aria-label={t.mode}>
-          <button aria-pressed={!camera} onClick={() => {
-            setCamera(false)
-            endSession()
-          }}>
-            {t.manual}
-          </button>
-          <button aria-pressed={camera} onClick={() => setCamera(true)}>{t.camera}</button>
-        </nav>
+        </header>}
+        {starting && <FilmStart />}
+        <div className={styles.source}>
+          {!starting && <FilmButton />}
+          <nav className={styles.modes} aria-label={t.mode}>
+            <button aria-pressed={mode === 'manual'} onClick={() => {
+              setMode('manual')
+              endSession()
+            }}>
+              {t.manual}
+            </button>
+            <button aria-pressed={camera} onClick={() => setMode('camera')}>{t.camera}</button>
+          </nav>
+        </div>
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
-        {camera ? (
+        {starting ? null : camera ? (
           <CameraPreview
             onRead={receiveReading}
             record={record}
@@ -116,13 +122,13 @@ function AppShell() {
           pairs={pairs}
           ev={ev}
           reading={reading}
+          starting={starting}
           camera={camera}
           phoneAperture={phoneAperture}
           onPhoneApertureChange={phoneSupported ? setPhoneAperture : undefined}
           onLogClick={() => setShowLog(true)}
         />
-        <footer className={styles.dialStack}>
-          <ISODial value={state.iso} onChange={state.setISO} />
+        {!starting && <footer className={styles.dialStack}>
           {zone === undefined ? (
             <ECDial value={state.ec} onChange={state.setEC} />
           ) : (
@@ -131,7 +137,7 @@ function AppShell() {
               {zone - 5} EV), {t.pausedEC}
             </small>
           )}
-        </footer>
+        </footer>}
       </main>
     </div>
   )

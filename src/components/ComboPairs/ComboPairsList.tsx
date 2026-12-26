@@ -16,6 +16,7 @@ interface ComboPairsListProps {
   selection: number | null
   setSelection: (value: number | null) => void
   pairs: ComboPairHighlighted[]
+  starting: boolean
   camera: boolean
   reading: CameraReading | null
   phoneAperture?: number
@@ -29,6 +30,7 @@ export function ComboPairsList({
   setSelection,
   pairs,
   ev,
+  starting,
   camera,
   reading,
   phoneAperture,
@@ -66,13 +68,19 @@ export function ComboPairsList({
     return () => observer.disconnect()
   }, [activeIndex, active?.aperture])
 
+  function hold(next: 'aperture' | 'shutter') {
+    if (!active || gear.hold === next) return
+    setSelection(next === 'shutter' ? active.shutterSpeed : active.aperture)
+    state.setPriority(priorityF, prioritySS, { ...gear, hold: next })
+  }
+
   let caption = t.pairCount(pairs.length)
   if ((priorityF || prioritySS) && !hasMatch) caption = t.noPriority
   if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' ' + t.rangeError
   if (gear.nd) caption += ', ND ' + gear.nd
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
-    <section className={styles.comboSection} aria-label={t.combinations}>
+    <section className={starting ? styles.launchTools : styles.comboSection} aria-label={t.combinations}>
       <header className={styles.header} aria-label={t.tools}>
         {camera ? (
           <div className={styles.pattern} role="group" aria-label={t.pattern}>
@@ -80,13 +88,13 @@ export function ComboPairsList({
             <button aria-pressed={zoneSysEnabled} onClick={() => state.setZoneSysEnabled(true)}>{t.zoneSpot}</button>
           </div>
         ) : (
-          <strong>{activePresetName ?? t.exposure}</strong>
+          <strong>{activePresetName ?? (starting ? '' : t.manualCalc)}</strong>
         )}
         <button onClick={onLogClick}>{t.log}</button>
         <button onClick={() => setSettingsOpen(true)}>{t.settings}</button>
       </header>
-      {ev === null && relative !== undefined ? (
-        <div className={styles.feature} role="status" aria-live={reading?.live ? 'off' : 'polite'}>
+      {!starting && (ev === null && relative !== undefined ? (
+        <div className={styles.feature} data-empty role="status" aria-live={reading?.live ? 'off' : 'polite'}>
           <span className={styles.relative}>
             <small>{t.relative}</small>
             {formatRelativeLight(relative, t.relativeUnit)}
@@ -94,21 +102,20 @@ export function ComboPairsList({
         </div>
       ) : active ? (
         <output className={styles.feature} aria-live={reading?.live ? 'off' : 'polite'}>
-          <span>
-            <small>{preferred && !byTime ? t.heldAperture : t.aperture}</small>
-            {active.apertureLabel}
-          </span>
-          {active.shutterSpeed >= 1 ? (
-            <button className={styles.timer} onClick={() => setTimer(active.shutterSpeed)}>
-              <small>{preferred && byTime ? t.heldTimer : t.shutterTimer} ↗</small>
+          <div>
+            <button className={styles.axis} aria-pressed={!byTime} aria-label={t.lockAperture + ' ' + active.apertureLabel}
+              onClick={() => hold('aperture')}>
+              <small>{!byTime ? t.lockAperture : t.aperture}</small>
+              {active.apertureLabel}
+            </button>
+          </div>
+          <div>
+            <button className={styles.axis} aria-pressed={byTime} aria-label={t.lockShutter + ' ' + active.shutterLabel}
+              onClick={() => hold('shutter')}>
+              <small>{byTime ? t.lockShutter : t.shutterSeconds}</small>
               {active.shutterLabel}
             </button>
-          ) : (
-            <span>
-              <small>{byTime ? preferred ? t.heldShutter : t.holdShutter : t.shutterSeconds}</small>
-              {active.shutterLabel}
-            </span>
-          )}
+          </div>
         </output>
       ) : (
         <div className={styles.feature} data-empty>
@@ -117,9 +124,9 @@ export function ComboPairsList({
             {ev === null ? t.noReading : t.noPair}
           </span>
         </div>
-      )}
+      ))}
       {timer !== null && <ExposureTimer seconds={timer} onClose={() => setTimer(null)} />}
-      {ev === null && (
+      {!starting && ev === null && (
         <div className={styles.emptyState}>
           {relative === undefined ? t.waitingFrame :
             reading?.needsAperture ? t.needAperture :
@@ -137,7 +144,10 @@ export function ComboPairsList({
       {ev !== null && active && (
         <>
           <div className={styles.caption}>
-            {caption}
+            <span>{caption}</span>
+            {active.shutterSpeed >= 1 && (
+              <button className={styles.timer} onClick={() => setTimer(active.shutterSpeed)}>{t.shutterTimer} ↗</button>
+            )}
             <span>EV {ev.toFixed(1)}</span>
           </div>
           <ul ref={listRef} className={styles.pairList} role="radiogroup" aria-label={t.pairs}>
@@ -176,8 +186,6 @@ export function ComboPairsList({
           onApply={(f, ss, next) => {
             if (!sameRange(f, priorityF) || !sameRange(ss, prioritySS)) {
               setSelection(null)
-            } else if (gear.hold !== next.hold) {
-              setSelection(active ? next.hold === 'shutter' ? active.shutterSpeed : active.aperture : null)
             }
             state.setPriority(f, ss, next)
             setSettingsOpen(false)

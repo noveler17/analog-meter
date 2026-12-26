@@ -80,20 +80,32 @@ async function meter(t, locale = 'en-US') {
     if (reference) await calibrate()
   }
   const ev = async () => Number((await page.locator('main').getByText(/^EV /).innerText()).slice(3))
-  const values = () => page.getByRole('slider').evaluateAll(items => items.map(el => el.getAttribute('aria-valuenow')))
+  const values = () => page.evaluate(() => [
+    document.querySelector('button[aria-haspopup=dialog] strong')?.textContent,
+    ...[...document.querySelectorAll('[role=slider]')].map(el => el.getAttribute('aria-valuenow')),
+  ])
 
   const result = page.locator('main output')
   const activePair = page.getByRole('radiogroup').getByRole('radio', { checked: true })
-  const iso = page.getByRole('slider', { name: 'ISO sensitivity' })
+  const iso = async value => {
+    await click(/^Film speed/)
+    const dial = page.getByRole('dialog').getByRole('slider')
+    const start = Number(await dial.getAttribute('aria-valuenow'))
+    if (value === 125 || start === 125) await dial.press(value === 125 ? 'ArrowRight' : 'ArrowLeft')
+    else await page.getByRole('group', { name: 'Film speed' }).getByRole('button', { name: String(value), exact: true }).click()
+    await click('Apply ISO ' + value)
+    await button(new RegExp('^Film speed ISO ' + value)).waitFor()
+  }
   return { page, button, click, retry, preset, calibrate, ev, values, result, activePair, iso }
 }
 
 test('manual EV limits, fallback selection and keyboard navigation', async t => {
   const { page, button, activePair, result } = await meter(t)
+  await page.getByRole('button', { name: 'Manual EV' }).click()
   await activePair.press('ArrowRight')
   assert.match(await result.innerText(), /f\/9/)
   await activePair.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'ISO sensitivity')
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Exposure compensation')
   const manual = page.getByRole('slider', { name: /Manual EV/ })
   await manual.press('Home')
   assert(await button(/Decrease by/).isDisabled())
@@ -117,6 +129,7 @@ test('manual EV limits, fallback selection and keyboard navigation', async t => 
 
 test('theme and priority changes preserve or reset the aperture independently', async t => {
   const { page, click, result } = await meter(t)
+  await page.getByRole('button', { name: 'Manual EV' }).click()
   const choose = async aperture => page.locator('main li label')
     .filter({ has: page.getByText(aperture, { exact: true }) }).click()
   await choose('f/1.6')
@@ -186,9 +199,8 @@ test('camera permission, reference validation, reset and interrupted video', asy
   await referenceInput.fill('12')
   await page.keyboard.press('Enter')
 
-  await iso.press('ArrowRight')
-  assert.equal(await iso.getAttribute('aria-valuenow'), '125')
-  await iso.press('ArrowLeft')
+  await iso(125)
+  await iso(100)
   assert.equal(await ev(), 12)
 })
 
@@ -268,7 +280,7 @@ test('preset restore, modal focus and rotation across portrait and landscape siz
   await click('APPLY')
   await page.locator('html[data-theme=light]').waitFor()
   const original = await values()
-  await iso.press('ArrowRight')
+  await iso(125)
   assert.notDeepEqual(await values(), original)
   await preset('Load')
   await click('Film test ISO')
@@ -335,7 +347,7 @@ test('legacy frame stops stay centered and accessible after scrolling', async t 
   await preset('Load')
   await click('Legacy ISO 160, EC +0.7, 48mm')
   const frame = page.getByRole('slider', { name: /Focal length/ })
-  assert.deepEqual(await values(), ['48', '160', '0.7'])
+  assert.deepEqual(await values(), ['ISO 160 ▾', '48', '0.7'])
   assert.equal(await result.count(), 0)
   await frame.evaluate(el => { el.scrollLeft += el.querySelector('button').offsetWidth })
   await page.locator('[role="slider"][aria-valuetext="50mm"]').waitFor()
@@ -513,8 +525,9 @@ test('landscape menus keep close and submit reachable while browsing settings', 
 
 test('mode switches keep shared controls in place', async t => {
   const { page, click, button } = await meter(t)
+  await page.getByRole('button', { name: 'Manual EV' }).click()
   const positions = () => page.evaluate(() =>
-    ['nav', 'main header', 'main header > button:nth-last-child(2)', 'main header + *', 'footer', 'footer [role=slider]'].map(selector => {
+    ['nav', 'main header', 'main header > button:nth-last-child(2)', 'main header + *', 'footer', 'button[aria-haspopup=dialog]'].map(selector => {
       const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
       return [x, y, width, height]
     }))
@@ -699,8 +712,7 @@ async function clearMeterLog(page) {
 test('reference edits preserve ISO at capture time', async t => {
   const { page, click, retry, iso, calibrate } = await meter(t)
   await retry()
-  await iso.press('ArrowRight')
-  assert.equal(await iso.getAttribute('aria-valuenow'), '125')
+  await iso(125)
   await calibrate()
   await click(/^Log$/)
   const row = page.getByRole('dialog').locator('li')
@@ -806,10 +818,10 @@ test('rotating a comparison keeps the frozen frame proportional and taps inside 
 
 test('camera limits, hold shutter, ND and preset restore', async t => {
   const {page, preset, click, result, iso, ev} = await meter(t)
+  await page.getByRole('button', { name: 'Manual EV' }).click()
   const choose = (name, value) => page.getByRole('combobox', {name, exact:true}).selectOption(String(value))
+  await click('Hold shutter')
   await click(/^Settings$/)
-  await openGroup(page, 'Exposure combinations')
-  await choose('HOLD', 'shutter')
   await openGroup(page, 'Camera gear')
   await choose('STEPS', 1)
   await choose('WIDEST', 4)
@@ -818,9 +830,7 @@ test('camera limits, hold shutter, ND and preset restore', async t => {
   await click('APPLY')
   assert.equal(await page.locator('main li').count(), 3)
   assert.match(await result.innerText(), /1\/60/)
-  await iso.press('ArrowRight')
-  await iso.press('ArrowRight')
-  await iso.press('ArrowRight')
+  await iso(200)
   assert.match(await result.innerText(), /f\/11.*1\/60/s)
   await preset('Save')
   await page.getByRole('textbox').fill('Body')
@@ -831,6 +841,7 @@ test('camera limits, hold shutter, ND and preset restore', async t => {
   await click('APPLY')
   assert.equal(await ev(), 10)
   await page.reload()
+  await click('Manual EV')
   assert.equal(await ev(), 10)
   await preset('Load')
   assert.match(await page.getByRole('dialog').innerText(), /f\/4 to f\/11/)
@@ -845,6 +856,7 @@ test('camera limits, hold shutter, ND and preset restore', async t => {
 
 test('Bulb shutter opens a manual timer with optional film correction', async t => {
   const {page, click, result} = await meter(t)
+  await page.getByRole('button', { name: 'Manual EV' }).click()
   await click(/^Settings$/)
   await openGroup(page, 'Camera gear')
   await page.getByRole('checkbox', {name:/Bulb/}).check()
@@ -870,6 +882,7 @@ test('Bulb shutter opens a manual timer with optional film correction', async t 
 
 test('long Bulb times fit on a single line at 320px', async t => {
   const {page, click} = await meter(t)
+  await page.getByRole('button', { name: 'Manual EV' }).click()
   await page.setViewportSize({width:320, height:568})
   await click(/^Settings$/)
   await openGroup(page, 'Filter & film')
@@ -990,7 +1003,7 @@ test('saved spot placement restores within the selected source without starting 
   await preset('Load')
   await click(/^Shadow detail ISO/)
   await page.locator('main header').getByText('Shadow detail', { exact: true }).waitFor()
-  assert.equal(await button(/^Manual EV$/).getAttribute('aria-pressed'), 'true')
+  assert.equal(await button(/^Manual EV$/).getAttribute('aria-pressed'), 'false')
   assert.equal(await page.evaluate(() => window.cameraRequests ?? 0), 0)
   await page.evaluate(() => { window.allowed = true })
   await click(/^Camera$/)
@@ -1010,6 +1023,7 @@ test('saved spot placement restores within the selected source without starting 
 
 test('settings drafts cannot be lost through presets and keyboard focus returns to settings', async t => {
   const { page, button, ev } = await meter(t)
+  await page.getByRole('button', { name: 'Manual EV' }).click()
   const settings = button(/^Settings$/)
   await settings.press('Enter')
   const save = button(/^Save$/)
@@ -1148,6 +1162,7 @@ test('language switching works in memory when browser storage is unavailable', a
 
 test('localized presets preserve names, gear and timer controls at narrow widths', async t => {
   const { page, click, button } = await meter(t, 'ja-JP')
+  await click('手動 EV')
   await page.setViewportSize({ width: 320, height: 568 })
   await click('設定')
   await openGroup(page, 'フィルターとフィルム')
@@ -1240,12 +1255,12 @@ test('group navigation keeps the first control visible in short landscape and re
   for (const group of await groups.all()) {
     const summary = group.locator('summary')
     await summary.press('Enter')
-    await group.locator('select').first().waitFor()
+    await group.locator('select, input').first().waitFor()
     await page.waitForFunction(() => {
       const group = document.querySelector('details[open]')
       if (!group) return false
       const box = group.parentElement.getBoundingClientRect()
-      const field = group.querySelector('select').getBoundingClientRect()
+      const field = group.querySelector('select, input').getBoundingClientRect()
       return field.top >= box.top - 1 && field.bottom <= box.bottom + 1
     })
     if (await group.getByLabel('ND FILTER').count()) {
@@ -1259,6 +1274,7 @@ test('group navigation keeps the first control visible in short landscape and re
 
 test('app drafts survive preset save and load without overwriting restored gear', async t => {
   const { page, click, ev } = await meter(t)
+  await page.getByRole('button', { name: 'Manual EV' }).click()
   const language = page.getByRole('combobox', { name: 'Language' })
   const dark = page.getByRole('radio', { name: 'DARK' })
   await click('Settings')
@@ -1290,6 +1306,7 @@ test('app drafts survive preset save and load without overwriting restored gear'
   await page.reload()
   await page.getByRole('button', { name: '設定' }).waitFor()
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
+  await click('手動 EV')
   assert.equal(await ev(), 12)
 })
 
@@ -1337,4 +1354,25 @@ test('film speed survives reload, while invalid stored speeds fall back safely',
   await page.evaluate(() => localStorage.setItem('analog-meter:film-iso', '401'))
   await page.reload()
   assert.equal(await dial.getAttribute('aria-valuenow'), '100')
+})
+
+test('film first, no permission or simulated exposure until a mode is chosen', async t => {
+  const { page, click, result, ev } = await meter(t)
+  assert.equal(await result.count(), 0)
+  assert.equal(await page.evaluate(() => window.cameraRequests ?? 0), 0)
+  await page.getByRole('group', { name: 'Film speed' }).getByText('400', { exact: true }).click()
+  await click('Manual EV')
+  assert.equal(await ev(), 14)
+  assert.match(await result.innerText(), /1\/250/)
+  await click(/^Film speed/)
+  await page.getByRole('dialog').getByRole('group').getByText('100', { exact: true }).click()
+  await click('Cancel')
+  assert.equal(await ev(), 14)
+  await click('Hold shutter')
+  await page.getByRole('slider', { name: /Manual EV/ }).press('ArrowRight')
+  assert.match(await result.innerText(), /1\/250/)
+  await click('Hold aperture')
+  const aperture = await result.locator('button').first().innerText()
+  await page.getByRole('slider', { name: /Manual EV/ }).press('ArrowLeft')
+  assert.equal(await result.locator('button').first().innerText(), aperture)
 })
