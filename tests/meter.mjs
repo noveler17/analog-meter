@@ -804,3 +804,19 @@ test('Bulb shutter opens a manual timer with optional film correction', async t 
   await page.keyboard.press('Escape')
   assert.equal(await page.getByRole('dialog').count(), 0)
 })
+
+test('long Bulb times fit on a single line at 320px', async t => {
+  const {page, click} = await meter(t)
+  await page.setViewportSize({width:320, height:568})
+  await click(/^Settings$/)
+  await page.getByLabel('ND FILTER').selectOption('20')
+  await page.getByLabel(/Bulb/).check()
+  await click('APPLY')
+  await page.getByRole('button', {name:/Timer/}).waitFor()
+  assert(await page.locator('main li label span + span').evaluateAll(labels =>
+    labels.length > 0 && labels.every(el => {
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      return text.getClientRects().length === 1 && el.scrollWidth <= el.closest('li').clientWidth
+    })))
+})

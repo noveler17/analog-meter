@@ -149,6 +149,7 @@
   }
   .pairList li {
     flex: 0 0 20%;
+    min-width: max-content;
     scroll-snap-align: center;
   }
   .pairList label {
@@ -162,6 +163,8 @@
   }
   .pairList label span + span {
     font-size: 13px;
+    white-space: nowrap;
+    padding-inline: 4px;
   }
   .pairList label:has(:checked) {
     box-shadow: inset 0 0 0 1px var(--green);
