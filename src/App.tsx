@@ -29,7 +29,12 @@ function AppShell() {
   const [phoneSupported, setPhoneSupported] = useState(false)
   const receiveReading = useCallback((next: CameraReading | null) => {
     if (next?.needsAperture) setPhoneSupported(true)
-    setReading(next)
+    setReading(previous => {
+      if (previous?.live && next?.live && previous.ev === next.ev &&
+          previous.stops === next.stops && previous.source === next.source &&
+          previous.needsAperture === next.needsAperture) return previous
+      return next
+    })
   }, [])
   const endSession = useCallback(() => {
     setPhoneSupported(false)
@@ -106,6 +111,7 @@ function AppShell() {
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
         {starting ? null : camera ? (
           <CameraPreview
+            current={reading}
             onRead={receiveReading}
             record={record}
             phoneAperture={phoneAperture}

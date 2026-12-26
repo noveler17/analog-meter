@@ -8,7 +8,7 @@ import type { CameraReading } from '../../lib/camera'
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ComboPairHighlighted } from '../../types'
-import { activePair, formatRelativeLight, formatAperture, formatShutter } from '../../lib/exposure-engine'
+import { activePair, formatAperture, formatShutter } from '../../lib/exposure-engine'
 import { SettingsModal } from './SettingsModal'
 import styles from './ComboPairs.module.css'
 
@@ -41,7 +41,8 @@ export function ComboPairsList({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const state = useAppState()
   const { gear, priorityF, prioritySS, zoneSysEnabled } = state
-  const relative = reading?.stops
+  const referenceStep = reading?.needsAperture ? t.settings + ' → ' + t.phone :
+    reading?.live ? (zoneSysEnabled ? t.center : t.measure) + ' → ' + t.reference : t.reference
   const preset = state.presets.find(p => p.id === state.activePresetId)
   const activePresetName = presetLabel(preset, state, t.edited)
   const [timer, setTimer] = useState<number | null>(null)
@@ -93,11 +94,11 @@ export function ComboPairsList({
         <button onClick={onLogClick}>{t.log}</button>
         <button onClick={() => setSettingsOpen(true)}>{t.settings}</button>
       </header>
-      {!starting && (ev === null && relative !== undefined ? (
+      {!starting && (ev === null && reading ? (
         <div className={styles.feature} data-empty role="status" aria-live={reading?.live ? 'off' : 'polite'}>
           <span className={styles.relative}>
             <small>{t.relative}</small>
-            {formatRelativeLight(relative, t.relativeUnit)}
+            {referenceStep}
           </span>
         </div>
       ) : active ? (
@@ -128,9 +129,9 @@ export function ComboPairsList({
       {timer !== null && <ExposureTimer seconds={timer} onClose={() => setTimer(null)} />}
       {!starting && ev === null && (
         <div className={styles.emptyState}>
-          {relative === undefined ? t.waitingFrame :
-            reading?.needsAperture ? t.needAperture :
-            reading?.live ? t.incomplete :
+          {!reading ? t.manualAlternative :
+            reading.needsAperture ? t.needAperture :
+            reading.live ? t.incomplete :
             t.needReference}
         </div>
       )}

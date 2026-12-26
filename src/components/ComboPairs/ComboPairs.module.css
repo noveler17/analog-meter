@@ -74,95 +74,12 @@
 }
 .relative {
   grid-column: 1 / -1;
-  font-size: clamp(15px, 5.5cqw, 24px);
+  font: 650 clamp(14px, 4.6cqw, 20px)/1.2 var(--font-sans);
+  letter-spacing: normal;
 }
 .feature[data-empty] {
   background: var(--gray-900);
   color: var(--gray-300);
-}
-.caption {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.header strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 17px;
-  letter-spacing: -0.4px;
-}
-.header button {
-  padding: 0 5px;
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--gray-300);
-}
-.header > button:last-child {
-  color: var(--green);
-}
-.pattern {
-  display: flex;
-  flex: 1;
-  align-self: stretch;
-}
-.pattern button {
-  flex: 1;
-  max-width: 120px;
-  white-space: nowrap;
-  position: relative;
-}
-.pattern [aria-pressed='true'] {
-  color: var(--green);
-  background: var(--gray-900);
-  border-radius: 8px 8px 0 0;
-}
-.pattern [aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto 20% 3px;
-  height: 2px;
-  background: currentColor;
-}
-.feature,
-.pairList label {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  text-align: center;
-  align-items: center;
-  font-family: var(--font-mono);
-}
-.feature {
-  background: var(--green);
-  color: var(--bg);
-  border-radius: 12px;
-  padding: 6px 0;
-  font-size: clamp(25px, 7cqw, 38px);
-  /* Keep the same line box when the readout switches to smaller text. */
-  line-height: 1.1;
-  flex: 0 0 clamp(64px, 26cqh, 88px);
-  font-weight: bold;
-  letter-spacing: -1px;
-}
-.relative {
-  grid-column: 1 / -1;
-  font-size: clamp(15px, 5.5cqw, 24px);
-}
-.feature[data-empty] {
-  background: var(--gray-900);
-  color: var(--gray-300);
-}
-.feature span + span {
-  border-left: 1px solid currentColor;
-}
-.feature span small {
-  display: block;
-  font: 600 12px var(--font-sans);
-  letter-spacing: 0.4px;
-  color: inherit;
-  margin-bottom: 4px;
 }
 .caption {
   justify-content: space-between;
@@ -226,7 +143,9 @@
 }
 .emptyState {
   margin: auto;
-  padding: 8px;
+  line-height: 1.4;
+  text-wrap: pretty;
+  padding: 6px;
   text-align: center;
   color: var(--gray-300);
 }

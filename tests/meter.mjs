@@ -907,7 +907,7 @@ test('camera preview tap holds an average and accepts a metered camera exposure'
   await page.getByText(/^Live .*stops/).waitFor()
   await page.locator('video').locator('..').click()
   await page.getByText(/^Held .*stops/).waitFor()
-  await page.locator('main').getByText(/stops vs 18%/).waitFor()
+  await page.locator('main').getByRole('status').getByText(/Set reference/).waitFor()
   assert.equal(await result.count(), 0)
   await click('Set reference')
   await page.getByLabel('Reference source').selectOption('camera')
@@ -1437,4 +1437,39 @@ test('expired film keeps box ISO, meters once at EI, and restores or clears the 
   await click('Use box speed')
   await click('Manual EV')
   assert.equal(await ev(), 14)
+})
+
+test('camera recovery replaces waiting instructions and shows relative brightness once', async t => {
+  const { page, click, button } = await meter(t)
+  await click(/^Camera$/)
+  await button('Retry camera').waitFor()
+  assert.doesNotMatch(await page.locator('main').innerText(), /Waiting for a usable frame/)
+  await page.evaluate(() => { window.allowed = true })
+  await click('Retry camera')
+  await page.getByText(/^Live .*stops/).waitFor()
+  assert.equal(await page.getByText(/stops vs 18%/).count(), 1)
+  await click('Zone spot')
+  await page.getByText(/^Live .*stops/).waitFor()
+  assert.match(await page.locator('main').innerText(), /Meter center → Set reference/)
+})
+
+test('live sampling reuses a thumbnail while brightness changes', async t => {
+  const { page, click } = await meter(t)
+  await page.evaluate(() => {
+    window.allowed = true
+    const create = document.createElement.bind(document)
+    window.thumbnails = new Set()
+    document.createElement = (tag, ...args) => {
+      const element = create(tag, ...args)
+      if (tag === 'canvas') window.thumbnails.add(element)
+      return element
+    }
+  })
+  await click(/^Camera$/)
+  await page.getByText(/^Live .*stops/).waitFor()
+  for (const [color, pattern] of [['#bbb', /^Live \+/], ['#555', /^Live -/]]) {
+    await page.evaluate(value => { window.light = value }, color)
+    await page.getByText(pattern).waitFor()
+  }
+  assert.equal(await page.evaluate(() => [...window.thumbnails].filter(c => c.width <= 64).length), 1)
 })

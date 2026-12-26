@@ -47,7 +47,19 @@ export function spotLight(frame: HTMLCanvasElement, spot: Point) {
   return averageLuminance(ctx.getImageData(rect.x, rect.y, Math.max(1, rect.width), Math.max(1, rect.height)).data)
 }
 
-// Bound the live preview to a small thumbnail. Only full measurements start workers.
+// Live reads are synchronous. Keep one cleared scratch surface per video.
+const thumbnails = new WeakMap<HTMLVideoElement, HTMLCanvasElement>()
+
+function surface(video: HTMLVideoElement, width: number, height: number, live: boolean) {
+  const cached = live && thumbnails.get(video)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = live ? 64 : width
+  canvas.height = live ? 64 : height
+  if (live) thumbnails.set(video, canvas)
+  return canvas
+}
+
 export async function capture(video: HTMLVideoElement, zoom: number, spot?: Point, live = false) {
   if (video.readyState < 2 || video.paused || !video.clientWidth || !video.clientHeight)
     throw new Error('Camera interrupted. Try again.')
@@ -58,13 +70,18 @@ export async function capture(video: HTMLVideoElement, zoom: number, spot?: Poin
     spot,
   )
   const ratio = Math.min(1, (live ? 64 : 640) / Math.max(rect.width, rect.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(rect.width * ratio))
-  canvas.height = Math.max(1, Math.round(rect.height * ratio))
-  const ctx = canvas.getContext('2d')
+  const width = Math.max(1, Math.round(rect.width * ratio))
+  const height = Math.max(1, Math.round(rect.height * ratio))
+  const canvas = surface(video, width, height, live)
+  const ctx = canvas.getContext('2d', { willReadFrequently: live })
   if (!ctx) throw new Error('Cannot read camera image.')
-  ctx.drawImage(video, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height)
-  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  let data: Uint8ClampedArray
+  try {
+    ctx.drawImage(video, rect.x, rect.y, rect.width, rect.height, 0, 0, width, height)
+    data = ctx.getImageData(0, 0, width, height).data
+  } finally {
+    if (live) ctx.clearRect(0, 0, width, height)
+  }
   if (live) return averageLuminance(data)
   let worker: Worker | undefined
   try {

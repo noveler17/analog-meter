@@ -31,6 +31,7 @@ type Reading = {
 }
 type Probe = { point: Point; delta: number }
 type Props = {
+  current: CameraReading | null
   phoneAperture?: number | null
   onSessionEnd?: () => void
   onRead: (reading: CameraReading | null) => void
@@ -60,7 +61,7 @@ function describeSpan(t: Messages, probes: Probe[], latitude: number) {
   return summary + ', ' + (span > latitude ? t.over((span - latitude).toFixed(1)) : t.within)
 }
 
-export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: Props) {
+export function CameraPreview({ current, onRead, record, phoneAperture, onSessionEnd }: Props) {
   const { t } = useLocale()
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
@@ -84,14 +85,12 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
   const [expired, setExpired] = useState(false)
   const [referenceOpen, setReferenceOpen] = useState(false)
 
-  const [live, setLive] = useState<CameraReading | null>(null)
   const [compare, setCompare] = useState(false)
   const [probes, setProbes] = useState<Probe[]>([])
   const frozen = useRef<HTMLCanvasElement>(null)
 
   const clearMeasurement = useCallback(() => {
     pending.current = undefined
-    setLive(null)
     setCompare(false)
     setProbes([])
     setBusy(false)
@@ -169,7 +168,6 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
         if (reference && changedExposure(reference.settings, settings)) {
           setReference(null)
           setExpired(true)
-          setLive(null)
           onRead(null)
           return
         }
@@ -179,12 +177,10 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
         const warning = clipping(light)
         setNotice(warning)
         const next = warning ? null : readingFor(previewStops(light), estimate, offset, true, settings)
-        setLive(next)
         onRead(next)
       } catch {
         if (stopped || pending.current) return
         setNotice('waiting')
-        setLive(null)
         onRead(null)
       }
     }
@@ -211,7 +207,6 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
     setCompare(false)
     setProbes([])
     setSpot(target)
-    setLive(null)
     setBusy(true)
     setNotice('')
     setReading(null)
@@ -271,7 +266,6 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
   const comparison = delta !== undefined
     ? t.zone + ' ' + ZONE_ROMAN[zoneAt(delta)] + ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV)'
     : t.tapCompare
-  const current = reading ? readingFor(reading.raw, reading.estimate, offset, false, reading.settings) : live
   const status = notice ? t[notice] : compare ? comparison : busy ? t.reading :
     current ? (current.live ? t.live : t.held) + ' ' + describe(t, current) : t.liveWaiting
   return (
