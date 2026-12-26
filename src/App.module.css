@@ -154,3 +154,13 @@
   }
   .rightPanel { padding-top: 0; }
 }
+
+/* Reserve both lines in the narrow landscape panel across metering modes. */
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 700px) {
+  .leftPanel > small {
+    line-height: 1.25;
+    min-height: 2.5em;
+    display: grid;
+    place-items: center;
+  }
+}
