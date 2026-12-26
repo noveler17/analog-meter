@@ -115,6 +115,7 @@ export interface ComboPairHighlighted extends ComboPair {
 // ---------------------------------------------------------------------------
 
 export interface Preset {
+  gear?: import('./lib/gear').Gear
   id: string
   name: string
   iso: ISO

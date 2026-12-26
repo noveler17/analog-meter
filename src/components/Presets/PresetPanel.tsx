@@ -13,10 +13,10 @@ interface PresetPanelProps {
   onClose: () => void
 }
 
-type Settings = Pick<Preset, 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS'>
+type Settings = Pick<Preset, 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS'>
 
 function Summary({ settings }: { settings: Settings }) {
-  const { iso, ec, focalLength35mm, priorityF, prioritySS } = settings
+  const { gear, iso, ec, focalLength35mm, priorityF, prioritySS } = settings
   const priorities = [
     priorityF?.map(formatAperture).join('–'),
     prioritySS?.map(formatShutter).join('–'),
@@ -24,6 +24,11 @@ function Summary({ settings }: { settings: Settings }) {
   return (
     <span className={styles.slotMeta}>
       ISO {iso} · EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)} · {Math.round(focalLength35mm)}mm
+      {gear && <span>
+        {formatAperture(gear.wide)}–{formatAperture(gear.narrow)} · {formatShutter(gear.fastest)}–{formatShutter(gear.slowest)}
+        {' · '}{gear.hold} · 1/{gear.divisions} stop{gear.nd ? ' · ND ' + gear.nd : ''}
+        {gear.bulb && gear.hold === 'aperture' ? ' · Bulb' : ''}{gear.latitude ? ' · film ' + gear.latitude + ' EV' : ''}
+      </span>}
       {priorities.length > 0 && <span>Priority {priorities.join(' · ')}</span>}
     </span>
   )

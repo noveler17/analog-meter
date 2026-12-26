@@ -1,8 +1,8 @@
 // AnalogMeter — Pure exposure / EV / zone / combo math.
-// 모든 입력값은 토큰(`src/tokens.ts`) 기준의 1/3 스탑 시리즈를 가정한다.
 // 이 파일은 사이드 이펙트 없는 순수 함수만 포함한다 (Worker · main 양쪽 import 가능).
 
-import { F_STOP_VALUES, ISO_VALUES, EC_VALUES, SHUTTER_VALUES } from '../tokens.ts'
+import { scales, standardGear, type Gear } from './gear.ts'
+import { ISO_VALUES, EC_VALUES, SHUTTER_VALUES } from '../tokens.ts'
 import type {
   ComboPair,
   ComboPairHighlighted,
@@ -30,27 +30,6 @@ export function clipping(light: number) {
 export function exposureEV(ev100: EV, iso: ISO, ec: EC, zone?: ZoneIndex): EV {
   const correction = zone === undefined ? Math.round(ec * 3) / 3 : zone - 5
   return ev100 + Math.log2(iso / 100) - correction
-}
-
-// 2. Zone 분류기
-// ---------------------------------------------------------------------------
-
-/**
- * 픽셀 luminance 단독 → Zone Index (0~10).
- * Zone V(=5) 는 18% mid-gray 기준.
- *
- *   Zone V  ≈ L 0.18
- *   Zone VI ≈ L 0.36 (1 EV 위)
- *   Zone IV ≈ L 0.09 (1 EV 아래)
- *
- * 1 EV = 한 Zone 차이.
- */
-export function classifyZone(luminance: number): ZoneIndex {
-  if (luminance <= 1e-6) return 0
-  // Zone V 기준 EV 차이를 직접 계산.
-  const stopsFromMid = Math.log2(luminance / 0.18)
-  const zone = Math.round(5 + stopsFromMid)
-  return clampZone(zone)
 }
 
 /** 두 EV(spot vs metered)로 Zone 분류 — Spot Meter 용. */
@@ -85,12 +64,12 @@ export function snapToStop<T extends number>(value: number, stops: readonly T[])
 
 export const snapISO = (v: number): ISO => snapToStop(v, ISO_VALUES)
 export const snapEC = (v: number): EC => snapToStop(v, EC_VALUES)
-export const snapFStop = (v: number): FStop => snapToStop(v, F_STOP_VALUES)
-export const snapShutter = (v: number): ShutterSpeed =>
-  SHUTTER_VALUES.reduce<number>(
-    (best, t) => (Math.abs(Math.log2(t / v)) < Math.abs(Math.log2(best / v)) ? t : best),
-    SHUTTER_VALUES[0],
-  )
+function closestStop(value: number, stops: readonly number[]) {
+  return stops.reduce((best, stop) =>
+    Math.abs(Math.log2(stop / value)) < Math.abs(Math.log2(best / value)) ? stop : best)
+}
+
+export const snapShutter = (v: number) => closestStop(v, SHUTTER_VALUES)
 
 // ---------------------------------------------------------------------------
 // 4. 포맷터
@@ -117,34 +96,36 @@ export function formatShutter(t: ShutterSpeed): string {
 // 5. EV ↔ ComboPair 생성
 // ---------------------------------------------------------------------------
 
-/**
- * 주어진 EV에 부합하는 모든 (조리개, 셔터) 쌍을 생성한다.
- *   EV = log2(N² / t)  ⇒  t = N² / 2^EV
- *
- *   각 F_STOP_VALUES 에 대해 이론적 셔터를 계산 후, SHUTTER_VALUES (1/3 스탑)
- *   에 가장 가까운 값으로 스냅. 양 끝의 표기값도 반 눈금(1/6 EV)까지 허용한다.
- *
- *   결과 정렬: aperture ascending (작은 f/no 부터).
- */
-export function generateCombos(ev: EV): ComboPair[] {
+// Generate one pair per selectable stop on the held axis. A marked stop
+// may lie up to half a division outside the theoretical range.
+export function generateCombos(ev: EV, gear: Gear = standardGear): ComboPair[] {
   if (!Number.isFinite(ev)) return []
+  const scale = scales(gear.divisions)
+  const fs = scale.apertures.filter(f => f >= gear.wide && f <= gear.narrow)
+  const times = scale.times.filter(t => t >= gear.fastest && t <= gear.slowest)
+  if (!fs.length || !times.length) return []
+  const half = 2 ** (0.5 / gear.divisions)
+  const power = 2 ** ev
   const pairs: ComboPair[] = []
-  const denom = Math.pow(2, ev)
-  // EV 15 at f/2 gives 1/8192 s, just 0.034 EV from the marked 1/8000 s.
-  const halfStep = 2 ** (1 / 6)
-  const slowLimit = SHUTTER_VALUES[0] * halfStep
-  const fastLimit = SHUTTER_VALUES[SHUTTER_VALUES.length - 1] / halfStep
-
-  for (const aperture of F_STOP_VALUES) {
-    const tIdeal = (aperture * aperture) / denom
-    if (tIdeal > slowLimit || tIdeal < fastLimit) continue
-    const shutterSpeed = snapShutter(tIdeal)
+  const add = (aperture: number, shutterSpeed: number, bulb = false) => {
     pairs.push({
-      aperture,
-      apertureLabel: formatAperture(aperture),
-      shutterSpeed,
-      shutterLabel: formatShutter(shutterSpeed),
+      aperture, shutterSpeed, apertureLabel: formatAperture(aperture),
+      shutterLabel: (bulb ? 'B ' : '') + formatShutter(shutterSpeed),
     })
+  }
+  if (gear.hold === 'shutter') {
+    for (const t of times) {
+      const ideal = t * power
+      if (ideal < gear.wide ** 2 / half || ideal > gear.narrow ** 2 * half) continue
+      add(closestStop(Math.sqrt(ideal), fs), t)
+    }
+  } else {
+    for (const f of fs) {
+      const ideal = f ** 2 / power
+      if (ideal < gear.fastest / half) continue
+      if (ideal <= gear.slowest * half) add(f, closestStop(ideal, times))
+      else if (gear.bulb && ideal >= 1 && ideal <= 86400) add(f, Math.round(ideal * 10) / 10, true)
+    }
   }
   return pairs
 }
@@ -211,8 +192,10 @@ export function averageLuminance(data: Uint8ClampedArray): number {
   return data.length ? (sum * 4) / data.length : 0
 }
 
-export function activePair(pairs: ComboPairHighlighted[], aperture: number | null) {
+export function activePair<T extends ComboPair & { matchF?: boolean; matchSS?: boolean }>(
+  pairs: T[], selection: number | null, hold: Gear['hold'] = 'aperture',
+) {
   const best = pairs[0]
-  return pairs.find(p => p.aperture === aperture) ??
+  return pairs.find(p => (hold === 'aperture' ? p.aperture : p.shutterSpeed) === selection) ??
     (best?.matchF || best?.matchSS ? best : pairs.find(p => p.aperture === 8) ?? best)
 }

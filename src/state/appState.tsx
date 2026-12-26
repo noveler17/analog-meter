@@ -1,3 +1,4 @@
+import { restoreGear, standardGear, type Gear } from '../lib/gear'
 // AnalogMeter — Global App State (React Context).
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
@@ -26,6 +27,7 @@ function readJSON(key: string): unknown {
 }
 
 interface PriorityPersist {
+  gear?: Gear
   f: FRange | null
   ss: SSRange | null
 }
@@ -74,6 +76,7 @@ function loadThemeFromStorage(): Theme {
 // ---------------------------------------------------------------------------
 
 export interface AppStateValue {
+  gear: Gear
   iso: ISO
   ec: EC
   focalLength35mm: FocalLength35mm
@@ -91,7 +94,7 @@ type Action =
   | { type: 'set-iso'; iso: ISO }
   | { type: 'set-ec'; ec: EC }
   | { type: 'set-focal-length'; focalLength35mm: FocalLength35mm }
-  | { type: 'set-priority'; priorityF: FRange | null; prioritySS: SSRange | null }
+  | { type: 'set-priority'; gear: Gear; priorityF: FRange | null; prioritySS: SSRange | null }
   | { type: 'set-zone-sys'; enabled: boolean }
   | { type: 'select-zone'; zone: ZoneIndex }
   | { type: 'set-presets'; presets: Preset[] }
@@ -109,6 +112,7 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
     case 'set-priority':
       return {
         ...state,
+        gear: action.gear,
         priorityF: action.priorityF,
         prioritySS: action.prioritySS,
       }
@@ -122,6 +126,7 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
       const p = action.preset
       return {
         ...state,
+        gear: p.gear ?? standardGear,
         iso: p.iso,
         ec: p.ec,
         focalLength35mm: p.focalLength35mm,
@@ -137,6 +142,7 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
 }
 
 const initialState: AppStateValue = {
+  gear: standardGear,
   iso: 100,
   ec: 0,
   focalLength35mm: 24,
@@ -157,7 +163,7 @@ export interface AppStateAPI extends AppStateValue {
   setISO: (v: ISO) => void
   setEC: (v: EC) => void
   setFocalLength35mm: (v: FocalLength35mm) => void
-  setPriority: (f: FRange | null, ss: SSRange | null) => void
+  setPriority: (f: FRange | null, ss: SSRange | null, gear: Gear) => void
   setZoneSysEnabled: (b: boolean) => void
   setSelectedZone: (z: ZoneIndex) => void
   setTheme: (t: Theme) => void
@@ -178,13 +184,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       focalLength35mm: mainMm,
       presets: restorePresets(readJSON(PRESET_KEY), mainMm),
       theme: loadThemeFromStorage(),
+      gear: restoreGear(stored?.gear),
       priorityF: priority.f,
       prioritySS: priority.ss,
       selectedZone: loadLastZoneFromStorage(),
     }
   })
 
-  useSaveOnChange(PRIORITY_KEY, JSON.stringify({ f: state.priorityF, ss: state.prioritySS }))
+  useSaveOnChange(PRIORITY_KEY, JSON.stringify({ f: state.priorityF, ss: state.prioritySS, gear: state.gear }))
   useSaveOnChange(LAST_ZONE_KEY, String(state.selectedZone))
   useSaveOnChange(THEME_KEY, state.theme)
 
@@ -196,8 +203,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [],
   )
   const setPriority = useCallback(
-    (f: FRange | null, ss: SSRange | null) =>
-      dispatch({ type: 'set-priority', priorityF: f, prioritySS: ss }),
+    (f: FRange | null, ss: SSRange | null, gear: Gear) =>
+      dispatch({ type: 'set-priority', gear, priorityF: f, prioritySS: ss }),
     [],
   )
   const setZoneSysEnabled = useCallback(
@@ -221,6 +228,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const preset: Preset = {
         id: `preset-${savedAt}`,
         name,
+        gear: state.gear,
         iso: state.iso,
         ec: state.ec,
         focalLength35mm: state.focalLength35mm,
@@ -231,7 +239,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const updated = [...state.presets, preset].slice(-MAX_PRESETS)
       return updatePresets(updated)
     },
-    [state.iso, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets, updatePresets],
+    [state.gear, state.iso, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets, updatePresets],
   )
 
   const loadPreset = useCallback(

@@ -16,29 +16,35 @@ import styles from './App.module.css'
 function AppShell() {
   const state = useAppState()
   const [camera, setCamera] = useState(false)
-  const [aperture, setAperture] = useState<number | null>(null)
+  const [selection, setSelection] = useState<number | null>(null)
   const [manual, setManual] = useState(12)
   const [reading, setReading] = useState<number | null>(null)
   const [panel, setPanel] = useState<'save' | 'load' | null>(null)
   const zone = camera && state.zoneSysEnabled ? state.selectedZone : undefined
   const raw = camera ? reading : manual
-  const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone)
+  const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone) - state.gear.nd
   const log = useMeterLog()
   const [showLog, setShowLog] = useState(false)
   function combinations(value: number) {
-    return sortByPriority(applyHighlight(generateCombos(value), state.priorityF, state.prioritySS))
+    return sortByPriority(applyHighlight(generateCombos(value, state.gear), state.priorityF, state.prioritySS))
   }
   const pairs = ev === null ? [] : combinations(ev)
 
+  // Reference edits belong to the exposure as captured, even after a dial change.
   function record(id: number, stops: number, absolute: number | null) {
-    const pair = absolute === null ? null : activePair(
-      combinations(exposureEV(absolute, state.iso, state.ec, zone)), aperture)
     const mode = zone === undefined
       ? state.focalLength35mm + ' mm · EC ' + state.ec
       : 'Spot → Zone ' + ZONE_ROMAN[zone]
-    const label = absolute === null ? stops.toFixed(1) + ' stops vs 18%' : '≈ ' + absolute.toFixed(1) + ' EV₁₀₀'
-    const settings = pair ? pair.apertureLabel + ' · ' + pair.shutterLabel : absolute === null ? 'Relative only' : 'Out of range'
-    log.update({ id, value: label + ' · ISO ' + state.iso, detail: mode + ' · ' + settings })
+    function write(value: number | null, replaceOnly: boolean) {
+      const pair = value === null ? null : activePair(
+        combinations(exposureEV(value, state.iso, state.ec, zone) - state.gear.nd), selection, state.gear.hold)
+      const label = value === null ? stops.toFixed(1) + ' stops vs 18%' : '≈ ' + value.toFixed(1) + ' EV₁₀₀'
+      const settings = pair ? pair.apertureLabel + ' · ' + pair.shutterLabel : value === null ? 'Relative only' : 'Out of range'
+      const nd = state.gear.nd ? ' · ND ' + state.gear.nd : ''
+      log.update({ id, value: label + ' · ISO ' + state.iso, detail: mode + nd + ' · ' + settings }, replaceOnly)
+    }
+    write(absolute, false)
+    return (value: number | null) => write(value, true)
   }
 
   useEffect(() => {
@@ -94,8 +100,8 @@ function AppShell() {
       </section>
       <main className={styles.rightPanel}>
         <ComboPairsList
-          aperture={aperture}
-          setAperture={setAperture}
+          selection={selection}
+          setSelection={setSelection}
           pairs={pairs}
           ev={ev}
           priorityF={state.priorityF}
@@ -121,7 +127,7 @@ function AppShell() {
         {panel && (
           <PresetPanel
             onLoad={(id) => {
-              setAperture(null)
+              setSelection(null)
               state.loadPreset(id)
             }}
             mode={panel}

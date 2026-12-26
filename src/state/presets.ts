@@ -1,3 +1,4 @@
+import { restoreGear } from '../lib/gear.ts'
 import { snapEC, snapISO } from '../lib/exposure-engine.ts'
 import { F_STOP_VALUES, SHUTTER_VALUES, FOCAL_ZOOM_MAX } from '../tokens.ts'
 import type { Preset } from '../types'
@@ -27,6 +28,7 @@ export function restorePresets(data: unknown, mainMm: number): Preset[] {
       : Number.isFinite(p.focalZoom) ? p.focalZoom * mainMm : mainMm
     presets.set(p.id, {
       id: p.id,
+      ...(p.gear ? { gear: restoreGear(p.gear) } : {}),
       name: p.name.trim() || 'Untitled',
       iso: snapISO(p.iso),
       ec: snapEC(p.ec),

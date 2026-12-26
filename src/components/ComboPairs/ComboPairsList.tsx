@@ -1,9 +1,12 @@
+import { ExposureTimer } from '../ExposureTimer'
+import { useAppState } from '../../state/context'
+import type { Gear } from '../../lib/gear'
 // AnalogMeter — Combination Pairs 리스트.
 // 하이라이트: matchF → 조리개 span, matchSS → 셔터 span 개별 강조.
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ComboPairHighlighted, FRange, SSRange } from '../../types'
-import { activePair, formatAperture } from '../../lib/exposure-engine'
+import { activePair, formatAperture, formatShutter } from '../../lib/exposure-engine'
 import { SettingsModal } from './SettingsModal'
 import type { Theme } from '../../state/appState'
 import styles from './ComboPairs.module.css'
@@ -13,12 +16,12 @@ function sameRange(a: FRange | SSRange | null, b: FRange | SSRange | null) {
 }
 
 interface ComboPairsListProps {
-  aperture: number | null
-  setAperture: (value: number | null) => void
+  selection: number | null
+  setSelection: (value: number | null) => void
   pairs: ComboPairHighlighted[]
   priorityF: FRange | null
   prioritySS: SSRange | null
-  onChangePriority: (f: FRange | null, ss: SSRange | null) => void
+  onChangePriority: (f: FRange | null, ss: SSRange | null, gear: Gear) => void
   presetCount: number
   onSaveClick: () => void
   onLoadClick: () => void
@@ -28,8 +31,8 @@ interface ComboPairsListProps {
 }
 
 export function ComboPairsList({
-  aperture,
-  setAperture,
+  selection,
+  setSelection,
   pairs,
   ev,
   priorityF,
@@ -42,10 +45,14 @@ export function ComboPairsList({
   onThemeChange,
 }: ComboPairsListProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const preferred = pairs.find((p) => p.aperture === aperture)
+  const { gear } = useAppState()
+  const [timer, setTimer] = useState<number | null>(null)
+  const byTime = gear.hold === 'shutter'
+  const axis = (p: ComboPairHighlighted) => byTime ? p.shutterSpeed : p.aperture
+  const preferred = pairs.find(p => axis(p) === selection)
   const best = pairs[0]
   const hasMatch = best?.matchF || best?.matchSS
-  const active = activePair(pairs, aperture)
+  const active = activePair(pairs, selection, gear.hold)
   const listRef = useRef<HTMLUListElement>(null)
   const activeIndex = active ? pairs.indexOf(active) : -1
 
@@ -66,7 +73,9 @@ export function ComboPairsList({
   const Readout = active ? 'output' : 'div'
   let caption = pairs.length === 1 ? '1 pair' : pairs.length + ' pairs'
   if ((priorityF || prioritySS) && !hasMatch) caption = 'No priority match'
-  if (aperture !== null && !preferred) caption = formatAperture(aperture) + ' out of range'
+  if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' out of range'
+  if (gear.nd) caption += ' · ND ' + gear.nd
+  const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
     <section className={styles.comboSection} aria-label="Exposure combinations">
       <header className={styles.header}>
@@ -79,14 +88,22 @@ export function ComboPairsList({
       </header>
       <Readout className={styles.feature} data-empty={!active || undefined}>
         <span>
-          <small>Aperture</small>
+          <small>{preferred && !byTime ? 'Aperture · held' : 'Aperture'}</small>
           {active?.apertureLabel ?? '—'}
         </span>
-        <span>
-          <small>Shutter · s</small>
-          {active?.shutterLabel ?? '—'}
-        </span>
+        {active && active.shutterSpeed >= 1 ? (
+          <button className={styles.timer} onClick={() => setTimer(active.shutterSpeed)}>
+            <small>{preferred && byTime ? 'Held · Timer' : 'Shutter · Timer'} ↗</small>
+            {active.shutterLabel}
+          </button>
+        ) : (
+          <span>
+            <small>{byTime ? preferred ? 'Shutter · held' : 'Hold shutter' : 'Shutter · s'}</small>
+            {active?.shutterLabel ?? '—'}
+          </span>
+        )}
       </Readout>
+      {timer !== null && <ExposureTimer seconds={timer} onClose={() => setTimer(null)} />}
       {ev === null && (
         <div className={styles.emptyState}>
           Hold a reading and set a known EV₁₀₀ to see exposure pairs.
@@ -94,7 +111,7 @@ export function ComboPairsList({
       )}
       {ev !== null && !active && (
         <div className={styles.emptyState}>
-          {ev > 0
+          {limited ? 'No pair · Check camera limits, filter and ISO' : ev > 0
             ? 'Too bright · Lower ISO or add an ND filter'
             : 'Too dark · Raise ISO or add light'}
         </div>
@@ -107,15 +124,15 @@ export function ComboPairsList({
           </div>
           <ul ref={listRef} className={styles.pairList} role="radiogroup" aria-label="Exposure pairs">
             {pairs.map((p) => (
-              <li key={p.aperture} role="none">
+              <li key={axis(p)} role="none">
                 <label className={p.matchF && p.matchSS ? styles.both : undefined}>
                   <input
                     type="radio"
                     name="exposure-pair"
                     checked={p === active}
-                    onChange={() => setAperture(p.aperture)}
+                    onChange={() => setSelection(axis(p))}
                     // A suggested fallback is already checked. Tapping it adopts it explicitly.
-                    onClick={p === active && !preferred ? () => setAperture(p.aperture) : undefined}
+                    onClick={p === active && !preferred ? () => setSelection(axis(p)) : undefined}
                   />
                   <span className={p.matchF ? styles.matchHighlight : ''}>{p.apertureLabel}</span>
                   <span className={p.matchSS ? styles.matchHighlight : ''}>{p.shutterLabel}</span>
@@ -130,11 +147,13 @@ export function ComboPairsList({
           priorityF={priorityF}
           prioritySS={prioritySS}
           theme={theme}
-          onApply={(f, ss) => {
+          onApply={(f, ss, next) => {
             if (!sameRange(f, priorityF) || !sameRange(ss, prioritySS)) {
-              setAperture(null)
-              onChangePriority(f, ss)
+              setSelection(null)
+            } else if (gear.hold !== next.hold) {
+              setSelection(active ? next.hold === 'shutter' ? active.shutterSpeed : active.aperture : null)
             }
+            onChangePriority(f, ss, next)
             setSettingsOpen(false)
           }}
           onThemeChange={onThemeChange}
