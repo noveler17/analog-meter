@@ -1,31 +1,11 @@
-// AnalogMeter — Global App State.
-// 모든 다이얼/프리셋/측정 로그 상태를 단일 트리에 보관한다.
+// AnalogMeter — Global App State (React Context).
 
-import {
-  useCallback,
-  useEffect,
-  useReducer,
-} from 'react'
-import type {
-  EC,
-  Point,
-  EVResult,
-  FRange,
-  FocalLength35mm,
-  ISO,
-  Preset,
-  SSRange,
-  Device,
-  ZoneIndex,
-} from '../types'
-import { detectDevice, getDeviceById } from '../lib/devices'
+import { useCallback, useEffect, useMemo, useReducer, type ReactNode } from 'react'
+import type { EC, FRange, FocalLength35mm, ISO, Preset, SSRange, Device, ZoneIndex } from '../types'
+import { AppStateContext } from './context'
+import { detectDevice, getMainFocalMm as mainFocal } from '../lib/devices'
 
 export type Theme = 'system' | 'dark' | 'light'
-
-// Main(1x) 렌즈의 35mm 환산 mm. fallback 24 (요즘 폰 기준).
-function mainFocal(device: Device | null): FocalLength35mm {
-  return device?.lenses.find((l) => l.zoomFactor === 1.0)?.focalLength35mm ?? 24
-}
 
 // ---------------------------------------------------------------------------
 // 1. localStorage helpers
@@ -37,13 +17,31 @@ const LAST_ZONE_KEY = 'analog-meter:last-zone'
 const THEME_KEY = 'analog-meter:theme'
 const MAX_PRESETS = 10
 
+function validRange(value: unknown) {
+  return (
+    value === null || (Array.isArray(value) && value.length === 2 && value.every(Number.isFinite))
+  )
+}
+
 function loadPresetsFromStorage(): Preset[] {
   try {
     const raw = localStorage.getItem(PRESET_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed as Preset[]
+    return parsed
+      .filter(
+        (p) =>
+          p &&
+          typeof p.name === 'string' &&
+          typeof p.id === 'string' &&
+          Number.isFinite(p.iso) &&
+          p.iso > 0 &&
+          Number.isFinite(p.ec) &&
+          validRange(p.priorityF) &&
+          validRange(p.prioritySS),
+      )
+      .slice(-MAX_PRESETS)
   } catch {
     return []
   }
@@ -68,8 +66,8 @@ function loadPriorityFromStorage(): PriorityPersist {
     if (!raw) return { f: null, ss: null }
     const parsed = JSON.parse(raw)
     return {
-      f: Array.isArray(parsed?.f) && parsed.f.length === 2 ? (parsed.f as FRange) : null,
-      ss: Array.isArray(parsed?.ss) && parsed.ss.length === 2 ? (parsed.ss as SSRange) : null,
+      f: validRange(parsed?.f) ? (parsed.f as FRange) : null,
+      ss: validRange(parsed?.ss) ? (parsed.ss as SSRange) : null,
     }
   } catch {
     return { f: null, ss: null }
@@ -89,7 +87,7 @@ function loadLastZoneFromStorage(): ZoneIndex {
     const raw = localStorage.getItem(LAST_ZONE_KEY)
     if (raw === null) return 5
     const n = Number(raw)
-    if (Number.isInteger(n) && n >= 0 && n <= 10) return n as ZoneIndex
+    if (Number.isInteger(n) && n >= 3 && n <= 7) return n as ZoneIndex
     return 5
   } catch {
     return 5
@@ -138,9 +136,7 @@ export interface AppStateValue {
   selectedZone: ZoneIndex | null
   /** 마지막으로 사용자가 선택했던 Zone — 다음에 ZS 켤 때 복원. 영속. */
   lastSelectedZone: ZoneIndex
-  measureLog: EVResult[]
   presets: Preset[]
-  reading: { result: EVResult; zone: ZoneIndex; spot?: Point } | null
   theme: Theme
 }
 
@@ -148,10 +144,10 @@ type Action =
   | { type: 'set-iso'; iso: ISO }
   | { type: 'set-ec'; ec: EC }
   | { type: 'set-focal-length'; focalLength35mm: FocalLength35mm }
+  | { type: 'set-device'; device: Device | null }
   | { type: 'set-priority'; priorityF: FRange | null; prioritySS: SSRange | null }
   | { type: 'set-zone-sys'; enabled: boolean }
   | { type: 'select-zone'; zone: ZoneIndex }
-  | { type: 'push-measure'; reading: NonNullable<AppStateValue['reading']> }
   | { type: 'set-presets'; presets: Preset[] }
   | { type: 'apply-preset'; preset: Preset; mainMm: FocalLength35mm }
   | { type: 'set-theme'; theme: Theme }
@@ -164,6 +160,11 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
       return { ...state, ec: action.ec }
     case 'set-focal-length':
       return { ...state, focalLength35mm: action.focalLength35mm }
+    case 'set-device': {
+      const nextMain = mainFocal(action.device)
+      const focal = state.focalLength35mm > 0 ? state.focalLength35mm : nextMain
+      return { ...state, device: action.device, focalLength35mm: focal }
+    }
     case 'set-priority':
       return {
         ...state,
@@ -171,23 +172,23 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
         prioritySS: action.prioritySS,
       }
     case 'set-zone-sys':
-      return {
-        ...state,
-        zoneSysEnabled: action.enabled,
-        selectedZone: action.enabled ? state.lastSelectedZone : null,
-        reading: null,
-      }
+      // 토글 ON 시 기본/마지막 zone 복원(기본 Zone V). OFF 시 spot/selection 정리.
+      return action.enabled
+        ? {
+            ...state,
+            zoneSysEnabled: true,
+            selectedZone: state.lastSelectedZone,
+          }
+        : {
+            ...state,
+            zoneSysEnabled: false,
+            selectedZone: null,
+          }
     case 'select-zone':
       return {
         ...state,
         selectedZone: action.zone,
         lastSelectedZone: action.zone,
-      }
-    case 'push-measure':
-      return {
-        ...state,
-        measureLog: [...state.measureLog, action.reading.result].slice(-50),
-        reading: action.reading,
       }
     case 'set-presets':
       return { ...state, presets: action.presets }
@@ -203,7 +204,7 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
         ...state,
         iso: p.iso,
         ec: p.ec,
-        focalLength35mm: focal,
+        focalLength35mm: Math.max(action.mainMm, focal),
         priorityF: p.priorityF,
         prioritySS: p.prioritySS,
       }
@@ -225,49 +226,45 @@ const initialState: AppStateValue = {
   zoneSysEnabled: false,
   selectedZone: null,
   lastSelectedZone: 5,
-  reading: null,
-  measureLog: [],
   presets: [],
   theme: 'system',
 }
 
 // ---------------------------------------------------------------------------
-// 3. App state
+// 3. Context
 // ---------------------------------------------------------------------------
 
 export interface AppStateAPI extends AppStateValue {
   setISO: (v: ISO) => void
   setEC: (v: EC) => void
   setFocalLength35mm: (v: FocalLength35mm) => void
+  setDevice: (d: Device | null) => void
   setPriority: (f: FRange | null, ss: SSRange | null) => void
   setZoneSysEnabled: (b: boolean) => void
   setSelectedZone: (z: ZoneIndex) => void
-  pushMeasure: (reading: NonNullable<AppStateValue['reading']>) => void
   setTheme: (t: Theme) => void
   savePreset: (name: string) => void
   loadPreset: (id: string) => void
   deletePreset: (id: string) => void
 }
 
-export function useAppState(): AppStateAPI {
-  // 첫 저장보다 먼저 복원해야 StrictMode 재마운트에서도 기본값으로 덮어쓰지 않는다.
-  const [state, dispatch] = useReducer(reducer, initialState, (base) => {
-    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
-    const device = detectDevice(ua) ?? getDeviceById('iphone-16')
+export function AppStateProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, initialState, (initial) => {
+    const device = detectDevice(navigator.userAgent)
     const priority = loadPriorityFromStorage()
     return {
-      ...base,
+      ...initial,
       device,
       focalLength35mm: mainFocal(device),
       presets: loadPresetsFromStorage(),
+      theme: loadThemeFromStorage(),
       priorityF: priority.f,
       prioritySS: priority.ss,
       lastSelectedZone: loadLastZoneFromStorage(),
-      theme: loadThemeFromStorage(),
     }
   })
 
-  // Preset/Priority/LastZone/Theme 변경 시 localStorage 동기화.
+  // 2) Preset/Priority/LastZone/Theme 변경 시 localStorage 동기화.
   useEffect(() => {
     savePresetsToStorage(state.presets)
   }, [state.presets])
@@ -291,6 +288,10 @@ export function useAppState(): AppStateAPI {
     (v: FocalLength35mm) => dispatch({ type: 'set-focal-length', focalLength35mm: v }),
     [],
   )
+  const setDevice = useCallback(
+    (d: Device | null) => dispatch({ type: 'set-device', device: d }),
+    [],
+  )
   const setPriority = useCallback(
     (f: FRange | null, ss: SSRange | null) =>
       dispatch({ type: 'set-priority', priorityF: f, prioritySS: ss }),
@@ -304,14 +305,7 @@ export function useAppState(): AppStateAPI {
     (z: ZoneIndex) => dispatch({ type: 'select-zone', zone: z }),
     [],
   )
-  const pushMeasure = useCallback(
-    (reading: NonNullable<AppStateValue['reading']>) => dispatch({ type: 'push-measure', reading }),
-    [],
-  )
-  const setTheme = useCallback(
-    (t: Theme) => dispatch({ type: 'set-theme', theme: t }),
-    [],
-  )
+  const setTheme = useCallback((t: Theme) => dispatch({ type: 'set-theme', theme: t }), [])
 
   const savePreset = useCallback(
     (name: string) => {
@@ -328,14 +322,7 @@ export function useAppState(): AppStateAPI {
       const updated = [...state.presets, preset].slice(-MAX_PRESETS)
       dispatch({ type: 'set-presets', presets: updated })
     },
-    [
-      state.iso,
-      state.ec,
-      state.focalLength35mm,
-      state.priorityF,
-      state.prioritySS,
-      state.presets,
-    ],
+    [state.iso, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets],
   )
 
   const loadPreset = useCallback(
@@ -360,18 +347,36 @@ export function useAppState(): AppStateAPI {
     [state.presets],
   )
 
-  return {
-    ...state,
-    setISO,
-    setEC,
-    setFocalLength35mm,
-    setPriority,
-    setZoneSysEnabled,
-    setSelectedZone,
-    pushMeasure,
-    setTheme,
-    savePreset,
-    loadPreset,
-    deletePreset,
-  }
+  const api = useMemo<AppStateAPI>(
+    () => ({
+      ...state,
+      setISO,
+      setEC,
+      setFocalLength35mm,
+      setDevice,
+      setPriority,
+      setZoneSysEnabled,
+      setSelectedZone,
+      setTheme,
+      savePreset,
+      loadPreset,
+      deletePreset,
+    }),
+    [
+      state,
+      setISO,
+      setEC,
+      setFocalLength35mm,
+      setDevice,
+      setPriority,
+      setZoneSysEnabled,
+      setSelectedZone,
+      setTheme,
+      savePreset,
+      loadPreset,
+      deletePreset,
+    ],
+  )
+
+  return <AppStateContext.Provider value={api}>{children}</AppStateContext.Provider>
 }

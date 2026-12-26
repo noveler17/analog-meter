@@ -1,141 +1,238 @@
-// AnalogMeter — Live camera preview + 가이드 박스 + 실시간 EV 텍스트.
-// 카메라 스트림은 src/lib/camera.ts (App.tsx 가 startCamera 호출 후 video ref 를 attach).
-
-import {
-  forwardRef,
-  useCallback,
-  useImperativeHandle,
-  useRef,
-  type PointerEvent,
-} from 'react'
-import type { EV, FocalZoom } from '../../types'
-import { FOCAL_ZOOM_MAX, FOCAL_ZOOM_MIN } from '../../tokens'
+import { useEffect, useRef, useState } from 'react'
+import { startCamera, capture } from '../../lib/camera'
+import { estimateEV100 } from '../../lib/exposure-engine'
+import type { Point } from '../../lib/geometry'
+import { ZSysToggle } from '../ZoneSystem/ZSysToggle'
+import { SpotMeter } from '../ZoneSystem/SpotMeter'
+import { ZoneBar } from '../ZoneSystem/ZoneBar'
+import { FocalDial } from '../Dials/FocalDial'
+import { useAppState } from '../../state/context'
+import { getMainFocalMm } from '../../lib/devices'
 import styles from './CameraPreview.module.css'
 
-interface CameraPreviewProps {
-  ev: EV | null
-  focalZoom: FocalZoom
-  /** Z-SYS 모드일 때 가이드 박스 색상이 변한다. */
-  zoneSysEnabled: boolean
-  /** 권한 거부 / 카메라 오류 시 표시할 문구. */
-  errorMessage?: string | null
-  /** 사용자가 프리뷰 영역을 탭했을 때 — 프리뷰 기준 0~1 정규화 좌표 콜백. */
-  onTap?: (nx: number, ny: number) => void
-  /** Spot Marker 등 자식 오버레이. */
-  children?: React.ReactNode
-}
+type Reading = { raw: number; spot?: Point; time: string }
 
-export interface CameraPreviewHandle {
-  /** App.tsx 에서 startCamera({ video }) 에 넘길 video 엘리먼트. */
-  getVideoElement: () => HTMLVideoElement | null
-  /** 프리뷰 좌표를 원본 좌표로 변환한다 (object-fit:cover 크롭 보정). */
-  containerToSource: (nx: number, ny: number) => { x: number; y: number }
-}
+export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void }) {
+  const state = useAppState()
+  const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
+  const zoom = Math.max(1, mm / getMainFocalMm(device))
+  const video = useRef<HTMLVideoElement>(null)
+  const sequence = useRef(0)
+  const [attempt, retry] = useState(0)
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [reading, setReading] = useState<Reading | null>(null)
+  const [offset, setOffset] = useState<number | null>(null)
+  const reference = useRef<HTMLDialogElement>(null)
 
-export const CameraPreview = forwardRef<CameraPreviewHandle, CameraPreviewProps>(
-  function CameraPreview(
-    { ev, focalZoom, zoneSysEnabled, errorMessage, onTap, children },
-    ref,
-  ) {
-    const videoRef = useRef<HTMLVideoElement | null>(null)
-    const containerRef = useRef<HTMLDivElement | null>(null)
-    const videoDimsRef = useRef<{ w: number; h: number } | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const fail = (message: string) => {
+      if (signal.aborted) return
+      controller.abort()
+      sequence.current++
+      setReady(false)
+      setBusy(false)
+      setError(message)
+      setReading(null)
+      setOffset(null)
+      reference.current?.close()
+      onRead(null)
+    }
+    setError('')
+    void startCamera(video.current!, signal, () => fail('Camera disconnected.'))
+      .then(() => {
+        if (!signal.aborted) setReady(true)
+      })
+      .catch((err) =>
+        fail(
+          err.name === 'NotAllowedError'
+            ? 'Allow camera access in site settings, then retry.'
+            : err.name === 'NotFoundError'
+              ? 'No camera found. Connect one or use Manual EV.'
+              : 'Camera unavailable. Check permissions and close other camera apps.',
+        ),
+      )
+    const pause = () => {
+      if (document.hidden) fail('Camera paused for privacy.')
+    }
+    document.addEventListener('visibilitychange', pause, { signal })
+    const cancel = () => {
+      controller.abort()
+      sequence.current++
+    }
+    return cancel
+  }, [attempt, onRead])
 
-    const getCoverTransform = useCallback(() => {
-      const container = containerRef.current
-      const dims = videoDimsRef.current
-      if (!container || !dims) return null
-      const rect = container.getBoundingClientRect()
-      if (rect.width === 0 || rect.height === 0) return null
-      const cAspect = rect.width / rect.height
-      const vAspect = dims.w / dims.h
-      return { cAspect, vAspect }
-    }, [])
+  useEffect(() => {
+    sequence.current++
+    setBusy(false)
+    setReading(null)
+    setNotice('')
+    onRead(null)
+  }, [zone, mm, onRead])
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        getVideoElement: () => videoRef.current,
-        containerToSource: (nx: number, ny: number) => {
-          const t = getCoverTransform()
-          if (!t) return { x: nx, y: ny }
-          const { cAspect, vAspect } = t
-          if (vAspect > cAspect) {
-            // 좌우 크롭 — x 축 변환
-            const visW = cAspect / vAspect
-            return { x: 0.5 + (nx - 0.5) * visW, y: ny }
-          } else {
-            // 상하 크롭 — y 축 변환
-            const visH = vAspect / cAspect
-            return { x: nx, y: 0.5 + (ny - 0.5) * visH }
-          }
-        },
-      }),
-      [getCoverTransform],
-    )
+  async function measure(spot?: Point) {
+    if (!ready || !video.current) return
+    const id = ++sequence.current
+    setBusy(true)
+    setNotice('')
+    setReading(null)
+    onRead(null)
+    try {
+      const light = await capture(video.current, zoom, spot)
+      if (sequence.current !== id) return
+      if (light < 0.0005 || light > 0.99) {
+        setNotice(light < 0.5 ? 'Too dark to read' : 'Highlights clipped')
+        return
+      }
+      const raw = estimateEV100(light)
+      setReading({ raw, spot, time: new Date().toLocaleTimeString([], { hour12: false }) })
+      onRead(raw + (offset ?? 0))
+    } catch {
+      if (sequence.current === id) {
+        setReady(false)
+        setOffset(null)
+        retry((n) => n + 1)
+      }
+    } finally {
+      if (sequence.current === id) setBusy(false)
+    }
+  }
 
-    const handleLoadedMetadata = useCallback(() => {
-      const v = videoRef.current
-      if (!v || !v.videoWidth || !v.videoHeight) return
-      videoDimsRef.current = { w: v.videoWidth, h: v.videoHeight }
-    }, [])
-
-    const handlePointerUp = useCallback(
-      (e: PointerEvent<HTMLDivElement>) => {
-        if (!onTap) return
-        const el = containerRef.current
-        if (!el) return
-        const rect = el.getBoundingClientRect()
-        if (rect.width === 0 || rect.height === 0) return
-        const nxC = (e.clientX - rect.left) / rect.width
-        const nyC = (e.clientY - rect.top) / rect.height
-        if (nxC < 0 || nxC > 1 || nyC < 0 || nyC > 1) return
-
-        onTap(nxC, nyC)
-      },
-      [onTap],
-    )
-
-    // 가이드 박스 크기: 1x → 100%, 5x → 20%. 클램프.
-    const clampedZoom = Math.max(
-      FOCAL_ZOOM_MIN,
-      Math.min(FOCAL_ZOOM_MAX, focalZoom || 1.0),
-    )
-    const boxPct = `${100 / clampedZoom}%`
-
-    return (
+  const ev = reading && reading.raw + (offset ?? 0)
+  return (
+    <>
       <div
-        ref={containerRef}
         className={styles.preview}
-        onPointerUp={handlePointerUp}
+        onClick={(e) => {
+          if (!zone || e.target !== e.currentTarget) return
+          const rect = e.currentTarget.getBoundingClientRect()
+          void measure({
+            x: (e.clientX - rect.left) / rect.width,
+            y: (e.clientY - rect.top) / rect.height,
+          })
+        }}
       >
-        <video
-          ref={videoRef}
-          className={styles.video}
-          playsInline
-          muted
-          autoPlay
-          onLoadedMetadata={handleLoadedMetadata}
-          onResize={handleLoadedMetadata}
-        />
-        {/* 가이드 박스 */}
-        <div
-          className={`${styles.guideBox} ${zoneSysEnabled ? styles.guideBoxZSys : ''}`}
-          style={{ width: boxPct, height: boxPct }}
-          aria-hidden="true"
-        />
-        <span className={styles.evLabel}>
-          EV {ev !== null && Number.isFinite(ev) ? ev.toFixed(1) : '—'}
-        </span>
-        {/* 자식 오버레이 (Spot markers, Zone bar 등) */}
-        {children}
-        {errorMessage && (
-          <div className={styles.errorOverlay} role="alert">
-            <strong>Camera unavailable</strong>
-            <span>{errorMessage}</span>
+        <video ref={video} className={styles.video} playsInline muted autoPlay />
+        {ready ? (
+          <>
+            {!zone && (
+              <div
+                className={styles.guideBox}
+                style={{ width: 100 / zoom + '%', height: 100 / zoom + '%' }}
+              />
+            )}
+            <ZSysToggle enabled={zone} onChange={state.setZoneSysEnabled} />
+            {reading?.spot && (
+              <SpotMeter
+                {...reading.spot}
+                zone={state.lastSelectedZone}
+                ev={ev!}
+                selected
+                onSelect={() => void measure(reading.spot)}
+              />
+            )}
+            <output className={styles.status}>
+              {notice ||
+                (busy
+                  ? 'Reading…'
+                  : ev !== null
+                    ? '≈ ' + ev.toFixed(1) + ' EV₁₀₀ · ' + reading?.time
+                    : zone
+                      ? 'Tap a spot or measure center'
+                      : 'Frame average · ' + zoom.toFixed(1) + '×')}
+            </output>
+          </>
+        ) : (
+          <div className={styles.errorOverlay} role="status">
+            {error || 'Waiting for camera access…'}
+            {error && <button onClick={() => retry((n) => n + 1)}>Retry camera</button>}
           </div>
         )}
       </div>
-    )
-  },
-)
+      {ready && (
+        <>
+          {zone ? (
+            <ZoneBar
+              orientation="horizontal"
+              currentZone={null}
+              selectedZone={state.selectedZone}
+              onSelectZone={state.setSelectedZone}
+            />
+          ) : (
+            <FocalDial value={mm} onChange={state.setFocalLength35mm} device={device} />
+          )}
+          <div className={styles.controls}>
+            <button
+              disabled={busy}
+              onClick={() => void measure(zone ? (reading?.spot ?? { x: 0.5, y: 0.5 }) : undefined)}
+            >
+              {busy ? 'Reading…' : zone ? (reading ? 'Remeasure spot' : 'Meter center') : 'Measure'}
+            </button>
+            <button
+              disabled={!reading}
+              onClick={() => {
+                reference.current?.querySelector('form')?.reset()
+                reference.current?.showModal()
+              }}
+            >
+              {offset === null
+                ? 'Set reference'
+                : 'Offset ' + (offset >= 0 ? '+' : '') + offset.toFixed(1)}
+            </button>
+          </div>
+          <small>
+            {offset === null ? 'Uncalibrated' : 'Estimate only'} · Auto exposure can distort
+            readings.
+          </small>
+          <dialog ref={reference} aria-label="Reference EV">
+            <form
+              method="dialog"
+              onSubmit={(e) => {
+                if (!reading) return
+                const value = Number(new FormData(e.currentTarget).get('ev'))
+                setOffset(value - reading.raw)
+                onRead(value)
+              }}
+            >
+              <label>
+                Reference EV at ISO 100
+                <input
+                  required
+                  type="number"
+                  step="0.1"
+                  name="ev"
+                  min="-10"
+                  max="25"
+                  placeholder="e.g. 12.3"
+                />
+              </label>
+              <p>
+                Enter a trusted reading for the same area and light. This offset lasts until the
+                camera closes. Check it again when lighting changes.
+              </p>
+              <button type="button" onClick={() => reference.current?.close()}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOffset(null)
+                  onRead(reading?.raw ?? null)
+                  reference.current?.close()
+                }}
+              >
+                Reset
+              </button>
+              <button>Apply</button>
+            </form>
+          </dialog>
+        </>
+      )}
+    </>
+  )
+}

@@ -1,99 +1,206 @@
-/* AnalogMeter — App layout: Fixed Top / Variable Center / Fixed Bottom. */
-
 .app {
   display: flex;
   flex-direction: column;
-  height: 100vh;
   height: 100dvh;
-  width: 100%;
-  background: var(--bg);
-  color: var(--green);
-  overflow-y: auto;
-  touch-action: manipulation;
-  padding-top: env(safe-area-inset-top, 0px);
+  max-width: 1260px;
+  margin: auto;
+  color: var(--white);
+  font: 14px var(--font-sans);
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  gap: 14px;
+  overflow: auto;
 }
-
-/* 다이얼과 조합 한 줄을 확보한 뒤 남는 공간을 배분한다. */
-.leftPanel, .rightPanel {
+.leftPanel,
+.rightPanel,
+.manual {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
-
-.leftPanel { flex: 3 1 130px; min-height: 110px; }
-.leftPanel:has(.zoneSection) { min-height: 168px; }
-.rightPanel { flex: 2 0 auto; }
-
-.topSection {
-  position: relative;
+.leftPanel {
+  flex: 0 0 auto;
+}
+.leftPanel:has(video) {
+  min-height: 48dvh;
+}
+.rightPanel {
   flex: 1;
-  min-height: 110px;
-  overflow: hidden;
+  min-height: 316px;
 }
-
-/* Zone System ON 시 카메라 아래 가로 스트립으로 노출되는 슬롯. */
-.zoneSection {
-  flex-shrink: 0;
-  padding: 6px 8px 4px;
-  background: var(--bg);
-}
-
-/* Variable Center — 스크롤 가능 조합 목록. */
-.centerSection {
-  flex: 1 0 116px;
-  min-height: 116px;
-  overflow: hidden;
+.brand {
   display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  border-top: 1px solid var(--gray-700);
-  border-bottom: 1px solid var(--gray-700);
+  align-items: center;
+  gap: 9px;
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: -0.7px;
 }
-
-/* Fixed Bottom — 컨트롤 (다이얼 + Measure + Preset). */
-.bottomSection {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
-  background: var(--bg);
+.brand::after {
+  content: '';
+  flex: 1;
+  height: 12px;
+  margin-left: 10px;
+  background: repeating-linear-gradient(90deg, var(--gray-700) 0 1px, transparent 1px 7px);
 }
-
-.dialStack {
+.modes {
   display: flex;
-  flex-direction: column;
+  padding: 3px;
+  background: var(--gray-900);
+  border-radius: 12px;
+}
+.modes button {
+  flex: 1;
+  color: var(--gray-300);
+  font-weight: 600;
+  border-radius: 9px;
+}
+.modes [aria-pressed='true'] {
+  background: var(--gray-800);
+  color: var(--green);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+}
+.manual {
+  align-items: center;
+  justify-content: center;
+  flex: 1;
   gap: 4px;
+}
+.manual svg {
+  font-family: var(--font-mono);
+  width: 100%;
+  height: clamp(105px, 20dvh, 184px);
+}
+.adjust {
+  display: flex;
+  width: min(100%, 460px);
+  align-items: center;
+  gap: 16px;
+}
+.adjust input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.adjust button {
+  font-size: 23px;
+  border-radius: 50%;
+  background: var(--gray-900);
+  color: var(--green);
+}
+.app small {
+  font-size: 12px;
+  text-align: center;
+  color: var(--gray-300);
+}
+.dialStack {
   background: var(--gray-900);
   border: 1px solid var(--gray-700);
-  border-radius: 8px;
-  padding: 4px 0;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
-
-.dialDivider {
-  height: 1px;
-  background: var(--gray-700);
-  margin: 0 12px;
+.dialStack > :last-child {
+  border-top: 1px solid var(--gray-700);
 }
-
-@media (min-width: 600px), (orientation: landscape) {
+.dialStack small {
+  padding: 14px 0;
+}
+@media (min-width: 720px), (orientation: landscape) and (min-width: 540px) {
   .app {
     flex-direction: row;
-    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    padding: clamp(12px, 3vw, 42px);
+    gap: clamp(20px, 4vw, 64px);
   }
-
-  .leftPanel, .rightPanel {
-    flex: 1 1 0;
-    overflow-y: auto;
+  .leftPanel,
+  .leftPanel:has(video) {
+    flex: 1;
+    min-height: 0;
   }
-
-  .leftPanel {
-    border-right: 1px solid var(--gray-700);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+  .rightPanel {
+    flex: 1;
+    min-height: 0;
+  }
+  .manual svg {
+    height: auto;
+    max-height: 42dvh;
+  }
+  .manual {
+    gap: 16px;
+  }
+  .leftPanel,
+  .rightPanel {
+    overflow: auto;
+  }
+  .rightPanel {
+    padding-top: 3px;
+  }
+}
+@media (max-height: 680px) {
+  .app,
+  .leftPanel,
+  .rightPanel,
+  .manual {
+    gap: 5px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .manual svg {
+    height: 104px;
+  }
+}
+@media (max-height: 610px) and (orientation: portrait) {
+  .app {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .manual svg {
+    height: 88px;
+  }
+  .manual small {
+    display: none;
+  }
+  .rightPanel {
+    min-height: 302px;
+  }
+}
+@media (orientation: landscape) {
+  .app {
+    padding-left: max(12px, env(safe-area-inset-left), 3vw);
+    padding-right: max(12px, env(safe-area-inset-right), 3vw);
   }
 }
 
-@media (max-height: 680px) {
-  .dialStack { gap: 1px; padding: 0; }
-  .bottomSection { padding-top: 4px; gap: 4px; }
+@media (max-height: 740px) and (orientation: portrait) {
+  .app:has(video) {
+    gap: 4px;
+    padding-block: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-bottom));
+  }
+  .leftPanel:has(video) {
+    flex: 1 0 auto;
+    min-height: 0;
+    gap: 4px;
+  }
+  .leftPanel:has(video) + .rightPanel {
+    flex: 0 0 max(276px, 44dvh);
+    min-height: 0;
+    gap: 4px;
+  }
+}
+
+@media (max-height: 640px) {
+  .leftPanel:has(video) .brand { display: none; }
+  .leftPanel:has(video) .modes { padding: 0; }
+  .leftPanel:has(video) small { font-size: 11px; }
+}
+
+@media (orientation: landscape) and (max-height: 420px) {
+  .app { padding-block: 6px; gap: 12px; }
+  .leftPanel, .rightPanel { gap: 4px; }
+  .rightPanel { padding-top: 0; }
+  .brand { display: none; }
 }

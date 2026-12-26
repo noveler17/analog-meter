@@ -1,248 +1,128 @@
-// AnalogMeter — App shell.
-// Fixed Top (카메라) / Zone Section (옵션) / Variable Center (콤보) / Fixed Bottom (다이얼) 레이아웃.
-// 측정은 스냅샷 모델 — MEASURE 버튼으로만 트리거 (첫 프레임 자동 측정 없음).
-// ZS 모드: Zone 먼저 선택 → 화면 탭 → 즉시 Measure.
-
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CameraPreview, type CameraPreviewHandle } from './components/CameraPreview/CameraPreview'
-import { ZoneBar } from './components/ZoneSystem/ZoneBar'
-import { SpotMeter } from './components/ZoneSystem/SpotMeter'
-import { ZSysToggle } from './components/ZoneSystem/ZSysToggle'
+import { useEffect, useState } from 'react'
+import { CameraPreview } from './components/CameraPreview/CameraPreview'
+import { ManualMeter } from './components/ManualMeter'
 import { ComboPairsList } from './components/ComboPairs/ComboPairsList'
 import { ISODial } from './components/Dials/ISODial'
 import { ECDial } from './components/Dials/ECDial'
-import { FocalDial } from './components/Dials/FocalDial'
-import { MeasureButton } from './components/MeasureButton/MeasureButton'
 import { PresetPanel } from './components/Presets/PresetPanel'
-import { useAppState, type AppStateValue, type Theme } from './state/appState'
-import { startCamera, type CameraSession } from './lib/camera'
-import { focalLengthToZoom, zoomToFocalLength } from './lib/devices'
-import {
-  applyHighlight,
-  generateCombos,
-  sortByPriority,
-} from './lib/exposure-engine'
-import type { EVResult, Point, ZoneIndex } from './types'
-
+import { AppStateProvider } from './state/appState'
+import { useAppState } from './state/context'
+import { applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
 import styles from './App.module.css'
 
-function exposure(evRaw: number, measuredAt: number, state: AppStateValue): EVResult {
-  const { iso, priorityF, prioritySS, selectedZone } = state
-  const ec = selectedZone === null ? state.ec : 0
-  const ev = evRaw + Math.log2(iso / 100) - ec - ((selectedZone ?? 5) - 5)
-  const pairs = sortByPriority(applyHighlight(generateCombos(ev), priorityF, prioritySS))
-  return { evRaw, measuredAt, targetZone: selectedZone, ev, iso, ec, priorityF, prioritySS, pairs }
-}
-
-export default function App() {
+function AppShell() {
   const state = useAppState()
-  // 안정 참조 — 비동기 onMessage 콜백에서 최신 state 읽기 위해 사용.
-  const stateRef = useRef(state)
-  stateRef.current = state
+  const [camera, setCamera] = useState(false)
+  const [aperture, setAperture] = useState<number | null>(null)
+  const [manual, setManual] = useState(12)
+  const [reading, setReading] = useState<number | null>(null)
+  const [panel, setPanel] = useState<'save' | 'load' | null>(null)
+  const zone = camera && state.zoneSysEnabled ? state.lastSelectedZone : undefined
+  const raw = camera ? reading : manual
+  const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone)
+  const pairs =
+    ev === null
+      ? []
+      : sortByPriority(applyHighlight(generateCombos(ev), state.priorityF, state.prioritySS))
 
-  const previewRef = useRef<CameraPreviewHandle | null>(null)
-  const sessionRef = useRef<CameraSession | null>(null)
-  const initialFocal = useRef(state.focalLength35mm)
-  const pendingSpot = useRef<Point>()
-  const reading = state.reading
-  function displayedResult() {
-    if (!reading) return null
-    const base = reading.result
-    const zone = state.selectedZone
-    if (base.iso === state.iso && base.priorityF === state.priorityF && base.prioritySS === state.prioritySS &&
-        base.ec === (zone === null ? state.ec : 0) && base.targetZone === zone) return base
-    return exposure(base.evRaw, base.measuredAt, state)
-  }
-  const result = displayedResult()
-  const needsSpot = state.zoneSysEnabled && !reading?.spot
-  const [attempt, retry] = useState(0)
-  const [ready, setReady] = useState(false)
-  const [cameraError, setCameraError] = useState<string | null>(null)
-
-  const [presetMode, setPresetMode] = useState<'save' | 'load' | null>(null)
-
-  const focalZoom = useMemo(
-    () => focalLengthToZoom(state.focalLength35mm, state.device),
-    [state.focalLength35mm, state.device],
-  )
-
-  // ---- 테마 적용 — document.documentElement.dataset.theme ----
   useEffect(() => {
-    if (state.theme === 'system') {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)')
-      const apply = () => {
-        document.documentElement.dataset.theme = mq.matches ? 'dark' : 'light'
-      }
-      apply()
-      mq.addEventListener('change', apply)
-      return () => mq.removeEventListener('change', apply)
-    } else {
-      document.documentElement.dataset.theme = state.theme
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      document.documentElement.dataset.theme =
+        state.theme === 'system' ? (mq.matches ? 'dark' : 'light') : state.theme
     }
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
   }, [state.theme])
-
-  // ---- 카메라 + Worker 부팅 (재시도마다 세션 교체) ----
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    const fail = (message: string) => {
-      controller.abort()
-      sessionRef.current = null
-      setReady(false)
-      setCameraError(message)
-    }
-    const video = previewRef.current?.getVideoElement()
-    if (!video) return
-
-    ;(async () => {
-      try {
-        const session = await startCamera({
-          video,
-          signal,
-          onError: fail,
-          onReading: (evRaw, zone, measuredAt) => {
-            const cur = stateRef.current
-            cur.pushMeasure({ result: exposure(evRaw, measuredAt, cur), zone, spot: pendingSpot.current })
-          },
-        })
-        if (signal.aborted) return
-        const current = stateRef.current
-        if (attempt === 0 && session.detectedZoom !== undefined && current.focalLength35mm === initialFocal.current) {
-          current.setFocalLength35mm(zoomToFocalLength(session.detectedZoom, current.device))
-        }
-        sessionRef.current = session
-        setReady(true)
-      } catch (err) {
-        if (signal.aborted) return
-        fail(err instanceof Error && err.name === 'NotAllowedError'
-          ? 'Allow camera access in site settings, then retry.'
-          : 'Check camera access and close other camera apps.')
-      }
-    })()
-
-    return () => {
-      controller.abort()
-      sessionRef.current = null
-    }
-  }, [attempt])
-
-  function measure(spot?: Point) {
-    pendingSpot.current = spot
-    const source = spot && previewRef.current?.containerToSource(spot.x, spot.y)
-    void sessionRef.current?.measure(source)
-  }
-
-  function handleMeasure() {
-    if (cameraError) {
-      setCameraError(null)
-      retry((count) => count + 1)
-    } else if (!needsSpot) {
-      measure(reading?.spot)
-    }
-  }
-
-  const spotDisplayZone: ZoneIndex = state.selectedZone ?? state.lastSelectedZone
-
-  // 테마 프롭
-  const handleThemeChange = useCallback(
-    (t: Theme) => state.setTheme(t),
-    [state],
-  )
 
   return (
     <div className={styles.app}>
-      {/* Fixed Top — 카메라 + Zone Bar (와이드 레이아웃에선 좌측 패널) */}
-      <div className={styles.leftPanel}>
-        <header className={styles.topSection}>
-          <CameraPreview
-            ref={previewRef}
-            ev={result?.ev ?? null}
-            focalZoom={focalZoom}
-            zoneSysEnabled={state.zoneSysEnabled}
-            errorMessage={cameraError}
-            onTap={state.zoneSysEnabled ? (x, y) => measure({ x, y }) : undefined}
-          >
-            <ZSysToggle
-              enabled={state.zoneSysEnabled}
-              onChange={(b) => {
-                sessionRef.current?.cancelPending()
-                state.setZoneSysEnabled(b)
-              }}
-            />
-            {reading?.spot && result && (
-              <SpotMeter {...reading.spot} zone={spotDisplayZone} ev={result.ev} />
-            )}
-          </CameraPreview>
+      <section className={styles.leftPanel}>
+        <header className={styles.brand}>
+          <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <path
+                key={i}
+                transform={'rotate(' + i * 60 + ')'}
+                d="M-11.314 -4 A12 12 0 0 1 -2.193 -11.798 L2.309 -4 Z"
+                stroke="var(--bg)"
+                strokeWidth=".55"
+                fill="var(--green)"
+              />
+            ))}
+          </svg>
+          AnalogMeter
         </header>
-
-        {/* Zone Section — ZS ON 시 카메라 아래 가로 스트립 */}
-        {state.zoneSysEnabled && (
-          <div className={styles.zoneSection}>
-            <ZoneBar
-              orientation="horizontal"
-              currentZone={reading?.zone ?? null}
-              selectedZone={state.selectedZone}
-              onSelectZone={state.setSelectedZone}
-            />
-          </div>
+        <nav className={styles.modes} aria-label="Meter mode">
+          <button
+            aria-pressed={!camera}
+            onClick={() => {
+              setCamera(false)
+              setReading(null)
+            }}
+          >
+            Manual EV
+          </button>
+          <button aria-pressed={camera} onClick={() => setCamera(true)}>
+            Camera
+          </button>
+        </nav>
+        {camera ? (
+          <CameraPreview onRead={setReading} />
+        ) : (
+          <ManualMeter value={manual} change={setManual} />
         )}
-      </div>
-
-      {/* 우측 패널 — Variable Center + Fixed Bottom (와이드 레이아웃) */}
-      <div className={styles.rightPanel}>
-        {/* Variable Center */}
-        <main className={styles.centerSection}>
-          <ComboPairsList
-            pairs={result?.pairs ?? []}
-            hint={cameraError ? 'CAMERA UNAVAILABLE' : !ready ? 'WAITING FOR CAMERA' :
-              needsSpot ? 'SELECT A ZONE AND TAP THE PREVIEW' : !result ? 'TAP MEASURE TO START' : undefined}
-            priorityF={state.priorityF}
-            prioritySS={state.prioritySS}
-            onChangePriority={(f, ss) => state.setPriority(f, ss)}
-            presetCount={state.presets.length}
-            onSaveClick={() => setPresetMode('save')}
-            onLoadClick={() => setPresetMode('load')}
-            theme={state.theme}
-            onThemeChange={handleThemeChange}
-          />
-        </main>
-
-        {/* Fixed Bottom */}
-        <footer className={styles.bottomSection}>
-          <MeasureButton
-            onMeasure={handleMeasure}
-            label={cameraError ? 'RETRY CAMERA' : !ready ? 'STARTING CAMERA…' :
-              needsSpot ? 'TAP PREVIEW' : reading?.spot ? 'REMEASURE SPOT' : 'MEASURE'}
-            disabled={!cameraError && (!ready || needsSpot)}
-            lastMeasuredAt={ready ? result?.measuredAt : null}
-          />
-          <div className={styles.dialStack}>
-            <FocalDial
-              value={state.focalLength35mm}
-              onChange={state.setFocalLength35mm}
-              device={state.device}
-            />
-            <div className={styles.dialDivider} />
-            <ISODial value={state.iso} onChange={state.setISO} />
-            {!state.zoneSysEnabled && (
-              <>
-                <div className={styles.dialDivider} />
-                <ECDial value={state.ec} onChange={state.setEC} />
-              </>
-            )}
-          </div>
-          {presetMode && (
-            <PresetPanel
-              mode={presetMode}
-              presets={state.presets}
-              onSave={state.savePreset}
-              onLoad={state.loadPreset}
-              onDelete={state.deletePreset}
-              onClose={() => setPresetMode(null)}
-            />
+      </section>
+      <main className={styles.rightPanel}>
+        <ComboPairsList
+          aperture={aperture}
+          setAperture={setAperture}
+          pairs={pairs}
+          unmeasured={ev === null}
+          ev={ev}
+          priorityF={state.priorityF}
+          prioritySS={state.prioritySS}
+          onChangePriority={state.setPriority}
+          presetCount={state.presets.length}
+          onSaveClick={() => setPanel('save')}
+          onLoadClick={() => setPanel('load')}
+          theme={state.theme}
+          onThemeChange={state.setTheme}
+        />
+        <footer className={styles.dialStack}>
+          <ISODial value={state.iso} onChange={state.setISO} />
+          {zone === undefined ? (
+            <ECDial value={state.ec} onChange={state.setEC} />
+          ) : (
+            <small>
+              Zone placement {zone - 5 > 0 ? '+' : ''}
+              {zone - 5} EV · EC paused
+            </small>
           )}
         </footer>
-      </div>
+        {panel && (
+          <PresetPanel
+            presets={state.presets}
+            onSave={state.savePreset}
+            onLoad={(id) => {
+              setAperture(null)
+              state.loadPreset(id)
+            }}
+            onDelete={state.deletePreset}
+            mode={panel}
+            onClose={() => setPanel(null)}
+          />
+        )}
+      </main>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <AppStateProvider>
+      <AppShell />
+    </AppStateProvider>
   )
 }

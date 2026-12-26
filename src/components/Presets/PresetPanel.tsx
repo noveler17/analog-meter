@@ -16,6 +16,7 @@ export function PresetPanel({ mode, presets, onSave, onLoad, onDelete, onClose }
   const [name, setName] = useState(`Preset ${presets.length + 1}`)
   return (
     <Modal title={mode === 'save' ? 'SAVE PRESET' : 'LOAD PRESET'} onClose={onClose}>
+      {mode === 'save' && presets.length >= 10 && <p>Saving will replace your oldest preset.</p>}
       {mode === 'save' ? (
         <form className={styles.namingRow} onSubmit={(event) => {
           event.preventDefault()
@@ -60,7 +61,9 @@ export function PresetPanel({ mode, presets, onSave, onLoad, onDelete, onClose }
                   <button
                     type="button"
                     className={styles.slotDelete}
-                    onClick={() => onDelete(p.id)}
+                    onClick={() => {
+                      if (window.confirm('Delete ' + p.name + '?')) onDelete(p.id)
+                    }}
                     aria-label={`Delete preset ${p.name}`}
                   >
                     ✕

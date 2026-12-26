@@ -1,13 +1,7 @@
 // AnalogMeter — ScrollDial: 횡스크롤 + 1/3 스탑 스냅 다이얼.
 // ISO/EC/Focal 다이얼이 모두 이 컴포넌트를 래핑한다.
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import styles from './Dials.module.css'
 
 export interface ScrollDialProps<T extends number> {
@@ -40,7 +34,7 @@ export function ScrollDial<T extends number>({
   ariaLabel,
 }: ScrollDialProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  const rafHandle = useRef<number | null>(null)
+  const scrollingTo = useRef<number | null>(null)
 
   const currentIndex = useMemo(() => {
     // 정확 일치 우선. 실패 시 가장 가까운 값으로 fallback.
@@ -58,35 +52,26 @@ export function ScrollDial<T extends number>({
     return best
   }, [stops, value])
 
-  // 여백은 CSS로 동기 계산한다. 회전 중에도 한 스톱의 스크롤 거리는 일정하다.
+  // 외부 value 변경 시 스크롤 위치 동기화.
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const target = currentIndex * cellWidth
-    if (Math.round(el.scrollLeft / cellWidth) !== currentIndex) el.scrollLeft = target
+    if (scrollingTo.current !== currentIndex) el.scrollLeft = currentIndex * cellWidth
+    scrollingTo.current = null
   }, [currentIndex, cellWidth])
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
-    if (rafHandle.current !== null) cancelAnimationFrame(rafHandle.current)
-    rafHandle.current = requestAnimationFrame(() => {
-      const idx = Math.round(el.scrollLeft / cellWidth)
-      const clamped = Math.max(0, Math.min(stops.length - 1, idx))
-      if (stops[clamped] !== value) onChange(stops[clamped])
-    })
-  }, [cellWidth, onChange, stops, value])
-
-  useEffect(() => {
-    return () => {
-      if (rafHandle.current !== null) cancelAnimationFrame(rafHandle.current)
+    const index = Math.max(0, Math.min(stops.length - 1, Math.round(el.scrollLeft / cellWidth)))
+    if (index !== currentIndex) {
+      scrollingTo.current = index
+      onChange(stops[index])
     }
-  }, [])
-
-  const spacer = <div aria-hidden="true" style={{ flex: `0 0 max(0px, 50% - ${cellWidth / 2}px)` }} />
+  }, [cellWidth, currentIndex, onChange, stops])
 
   return (
-    <div className={styles.dialWrapper}>
+    <div className={styles.dialWrapper} aria-label={ariaLabel}>
       {caption && <div className={styles.dialCaption}>{caption}</div>}
       <div
         ref={scrollRef}
@@ -96,37 +81,52 @@ export function ScrollDial<T extends number>({
         aria-label={ariaLabel}
         aria-valuetext={formatLabel(value)}
         onKeyDown={(event) => {
-          const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key]
-          if (!direction) return
+          const keys: Record<string, number> = {
+            ArrowLeft: currentIndex - 1,
+            ArrowDown: currentIndex - 1,
+            ArrowRight: currentIndex + 1,
+            ArrowUp: currentIndex + 1,
+            Home: 0,
+            End: stops.length - 1,
+          }
+          if (!Object.keys(keys).includes(event.key)) return
           event.preventDefault()
-          onChange(stops[currentIndex + direction] ?? value)
+          onChange(stops[Math.max(0, Math.min(stops.length - 1, keys[event.key]))])
         }}
         aria-valuemin={Number(stops[0])}
         aria-valuemax={Number(stops[stops.length - 1])}
         aria-valuenow={Number(value)}
         tabIndex={0}
       >
-        {spacer}
+        <Spacer cellWidth={cellWidth} />
         {stops.map((stop, idx) => {
           const active = idx === currentIndex
           return (
             <button
               key={`${idx}-${stop}`}
               type="button"
+              tabIndex={-1}
               className={`${styles.dialItem} ${active ? styles.dialItemActive : ''}`}
               style={{ minWidth: cellWidth, width: cellWidth }}
               onClick={() => onChange(stop)}
-              tabIndex={-1}
               aria-pressed={active}
             >
               {formatLabel(stop)}
             </button>
           )
         })}
-        {spacer}
+        <Spacer cellWidth={cellWidth} />
       </div>
       {/* 중앙 인디케이터 (캐럿). */}
       <div className={styles.dialCarat} aria-hidden="true" />
     </div>
   )
+}
+
+/**
+ * 스크롤 컨테이너 양옆에 두는 빈 공간.
+ * 컨테이너 너비 - cellWidth 의 절반 만큼 채워서 첫 셀이 중앙에 올 수 있게 한다.
+ */
+function Spacer({ cellWidth }: { cellWidth: number }) {
+  return <div aria-hidden="true" style={{ flex: '0 0 calc(50% - ' + cellWidth / 2 + 'px)' }} />
 }

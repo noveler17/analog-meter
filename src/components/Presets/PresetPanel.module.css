@@ -11,7 +11,10 @@
   font-size: var(--size-sm);
   letter-spacing: 0.1em;
   font-weight: 600;
-  transition: color 0.12s, border-color 0.12s, background 0.12s;
+  transition:
+    color 0.12s,
+    border-color 0.12s,
+    background 0.12s;
 }
 
 .actionBtn:active {
@@ -120,4 +123,11 @@
   font-family: var(--font-mono);
   font-size: var(--size-sm);
   text-align: center;
+}
+.nameInput,
+.slotLoad {
+  min-width: 0;
+}
+.slotName {
+  overflow-wrap: anywhere;
 }

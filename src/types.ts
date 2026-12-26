@@ -61,26 +61,6 @@ export interface ZoneReading {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Web Worker Messages — main ↔ worker 양방향 페이로드
-// ---------------------------------------------------------------------------
-
-export interface Point {
-  x: number
-  y: number
-}
-
-export interface WorkerRequest {
-  id: number
-  frame: ImageBitmap
-  /** 크롭 보정한 원본 프레임 좌표. 생략하면 전체 평균. */
-  spot?: Point
-}
-
-export type WorkerResult =
-  | { type: 'reading'; id: number; evRaw: EV; zone: ZoneIndex }
-  | { type: 'error'; id: number; error: string }
-
-// ---------------------------------------------------------------------------
 // 4. Device Database
 // ---------------------------------------------------------------------------
 
@@ -134,24 +114,6 @@ export interface ComboPairHighlighted extends ComboPair {
   matchSS: boolean
 }
 
-/** Worker가 계산하여 메인 스레드로 보내는 노출 결과 종합. */
-export interface EVResult {
-  targetZone: ZoneIndex | null
-  /** ISO/EC 보정 포함 최종 EV. */
-  ev: EV
-  /** ISO 100, EC 0 기준 원시 EV. */
-  evRaw: EV
-  iso: ISO
-  ec: EC
-  /** 모든 조합 쌍 + 하이라이트 플래그. */
-  pairs: ComboPairHighlighted[]
-  priorityF: FRange | null
-  prioritySS: SSRange | null
-  /** 측정 시각. Date.now(). */
-  measuredAt: number
-}
-
-// ---------------------------------------------------------------------------
 // 6. Presets
 // ---------------------------------------------------------------------------
 
@@ -168,27 +130,4 @@ export interface Preset {
   prioritySS: SSRange | null
   /** Date.now() 기준 저장 시각. */
   savedAt: number
-}
-
-// ---------------------------------------------------------------------------
-// 7. App State (UI 전역 상태)
-// ---------------------------------------------------------------------------
-
-export interface AppState {
-  iso: ISO
-  ec: EC
-  focalLength35mm: FocalLength35mm
-  device: Device | null
-  priorityF: FRange | null
-  prioritySS: SSRange | null
-  zoneSysEnabled: boolean
-  /** Zone System 모드에서 사용자가 목표로 지정한 Zone. */
-  selectedZone: ZoneIndex | null
-  /** Zone System 모드에서 보정 기준이 되는 spot 마커 id. */
-  selectedSpotId: string | null
-  /** 마지막 EV 측정값(없으면 null). */
-  lastEV: EV | null
-  /** MEASURE 버튼으로 확정 저장한 측정 로그. */
-  measureLog: EVResult[]
-  presets: Preset[]
 }

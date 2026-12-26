@@ -50,3 +50,7 @@
   background: transparent;
   border: none;
 }
+
+@media (max-width: 360px) {
+  .modalCard { padding: 10px; }
+}

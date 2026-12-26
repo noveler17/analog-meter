@@ -1,153 +1,112 @@
-/* AnalogMeter — ComboPairs styles. */
-
 .comboSection {
+  flex: 1;
+  min-height: 195px;
   display: flex;
   flex-direction: column;
-  width: 100%;
-  height: 100%;
-  container-type: inline-size;
-  background: var(--bg);
-  position: relative;
 }
-
-.header {
+.header,
+.caption {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--gray-700);
-  background: var(--gray-900);
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  flex-wrap: nowrap;
 }
-
-.headerTitle {
-  font-family: var(--font-mono);
-  font-size: var(--size-xs);
-  letter-spacing: 0.12em;
-  color: var(--gray-300);
-}
-
-.headerCount {
-  font-family: var(--font-mono);
-  font-size: var(--size-xs);
-  color: var(--green-dim);
-  /* 남은 공간 차지 → SAVE/LOAD/SETTINGS를 오른쪽으로 밀어냄 */
+.header strong {
   flex: 1;
-  margin-left: 4px;
+  font-size: 17px;
+  letter-spacing: -0.4px;
 }
-
-/* SAVE / LOAD 헤더 버튼 */
-.headerBtn {
-  min-height: var(--touch-target);
-  padding: 0 8px;
-  background: transparent;
+.header button {
+  padding: 0 5px;
+  font-size: 13px;
+  font-weight: 550;
   color: var(--gray-300);
-  border: 1px solid var(--gray-700);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: var(--size-xs);
-  letter-spacing: 0.08em;
-  white-space: nowrap;
 }
-
-.headerBtn:active {
+.header button:last-child {
   color: var(--green);
-  border-color: var(--green-dim);
-  background: var(--green-glow);
 }
-
-/* SETTINGS 버튼 */
-.settingsBtn {
-  min-height: var(--touch-target);
-  padding: 0 8px;
-  background: transparent;
-  color: var(--green);
-  border: 1px solid var(--green-dim);
-  border-radius: 4px;
+.feature,
+.pairList button {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: center;
+  align-items: center;
   font-family: var(--font-mono);
-  font-size: var(--size-xs);
-  letter-spacing: 0.1em;
-  font-weight: 600;
-  white-space: nowrap;
 }
-
-.settingsBtn:active {
-  background: var(--green-glow);
+.feature {
+  background: var(--green);
+  color: var(--bg);
+  border-radius: 12px;
+  padding: 14px 0;
+  font-size: clamp(25px, 6vw, 38px);
+  font-weight: bold;
+  letter-spacing: -1px;
 }
-
+.feature span + span {
+  border-left: 1px solid currentColor;
+}
+.feature span small {
+  display: block;
+  font: 600 12px var(--font-sans);
+  letter-spacing: 0.4px;
+  color: inherit;
+  margin-bottom: 4px;
+}
+.caption {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--gray-300);
+  padding: 10px 6px;
+}
+.caption span {
+  font-family: var(--font-mono);
+}
 .pairList {
   list-style: none;
-  margin: 0;
-  padding: 4px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   overflow-y: auto;
+  padding: 0;
+  margin: 0;
   flex: 1;
-  -webkit-overflow-scrolling: touch;
+  min-height: 44px;
 }
-
-.pairRow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  /* TOUCH_TARGET 보장. */
-  min-height: var(--touch-target);
-  padding: 0 16px;
-  margin: 0 8px;
-  font-family: var(--font-mono);
-  font-size: var(--size-lg);
-  color: var(--white);
-  border: 2px solid transparent;
-  border-radius: 6px;
-  transition: color 0.12s, border-color 0.12s, background 0.12s,
-    font-size 0.12s, font-weight 0.12s;
+.pairList button {
+  width: 100%;
+  padding: 0;
+  border-top: 1px solid var(--gray-700);
+  font-size: 17px;
 }
-
-/* 조리개 AND 셔터 모두 매칭 → 행 전체 테두리 강조. */
-.pairBothRow {
-  border-color: var(--green);
-  background: var(--green-glow);
-  box-shadow: 0 0 8px var(--green-glow);
+.pairList [aria-pressed='true'],
+.pairList button:hover {
+  background: var(--gray-900);
+  color: var(--green);
 }
-
-/* 개별 span 하이라이트 — matchF 또는 matchSS 에 적용. */
+.pairList [aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--green);
+}
 .matchHighlight {
   color: var(--green);
-  font-weight: 700;
-  text-shadow: 0 0 4px var(--green-glow);
+  font-weight: bold;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-
-.pairAperture,
-.pairShutter {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-}
-
-.pairDot {
-  color: var(--gray-500);
-}
-
 .emptyState {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  color: var(--gray-300);
-  font-size: var(--size-sm);
+  margin: auto;
+  padding: 20px;
   text-align: center;
-  padding: 4px;
+  color: var(--gray-300);
 }
-
-/* --- Modal --- */
-
+@media (max-height: 740px) {
+  .comboSection { min-height: 178px; }
+  .header { gap: 2px; }
+  .header strong { font-size: 15px; }
+  .feature {
+    padding: 5px 0;
+    font-size: 24px;
+  }
+  .caption {
+    padding: 6px 4px;
+  }
+}
 .modalGroup {
-  min-width: 0;
   border: 1px solid var(--gray-700);
   border-radius: 6px;
   padding: 8px 12px 12px;
@@ -185,7 +144,6 @@
 }
 
 .selectLabel {
-  min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -200,7 +158,6 @@
 }
 
 .selectInput {
-  width: 100%;
   min-height: var(--touch-target);
   padding: 0 8px;
   background: var(--gray-800);
@@ -225,7 +182,6 @@
 
 /* Theme 라디오 그룹 */
 .themeRow {
-  flex-wrap: wrap;
   display: flex;
   gap: 8px;
   margin-top: 8px;
@@ -298,13 +254,18 @@
   border-color: var(--green);
   background: var(--green-glow);
 }
-
-@container (max-width: 360px) {
-  .headerTitle { display: none; }
-  .headerCount::after { content: ' PAIRS'; }
+.themeRow {
+  flex-wrap: wrap;
 }
-@container (max-width: 276px) {
-  .headerCount { display: none; }
-  .header { justify-content: space-between; gap: 2px; }
-  .headerBtn, .settingsBtn { padding: 0 4px; }
+.modalGroup,
+.selectLabel {
+  min-width: 0;
+}
+.selectInput {
+  max-width: 100%;
+}
+@media (max-width: 360px) {
+  .themeRow {
+    gap: 2px;
+  }
 }

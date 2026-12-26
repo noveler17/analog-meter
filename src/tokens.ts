@@ -24,7 +24,7 @@ export const COLORS = {
   GRAY_800: '#1A1A1A',
   GRAY_700: '#2A2A2A',
   GRAY_500: '#555555',
-  GRAY_300: '#888888',
+  GRAY_300: '#aaa',
   /** 경고/오버레인지 인디케이터. */
   RED_WARN: '#FF3B30',
 } as const
@@ -32,15 +32,15 @@ export const COLORS = {
 /** 라이트 테마 색상 상수 (index.css [data-theme="light"] 와 1:1 대응). */
 export const LIGHT_COLORS = {
   BG: '#F2F2EE',
-  GREEN: '#1A7A2E',
-  GREEN_DIM: '#2E9E42',
-  GREEN_GLOW: '#1A7A2E22',
+  GREEN: '#116c32',
+  GREEN_DIM: '#166d35',
+  GREEN_GLOW: '#116c3222',
   WHITE: '#1A1A1A',
-  GRAY_900: '#EAEAE6',
-  GRAY_800: '#DFDFE0',
+  GRAY_900: '#e5e5e0',
+  GRAY_800: '#fff',
   GRAY_700: '#CACAC8',
   GRAY_500: '#999999',
-  GRAY_300: '#666666',
+  GRAY_300: '#555953',
   RED_WARN: '#C0392B',
 } as const
 
@@ -49,7 +49,7 @@ export const LIGHT_COLORS = {
 // ---------------------------------------------------------------------------
 
 export const TYPOGRAPHY = {
-  FONT_MONO: "'SF Mono', 'Courier New', monospace",
+  FONT_MONO: "'SF Mono', Menlo, Consolas, 'Courier New', monospace",
   FONT_SANS: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   SIZE_XS: '10px',
   SIZE_SM: '12px',
