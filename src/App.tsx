@@ -23,7 +23,14 @@ function AppShell() {
   const [manual, setManual] = useState(12)
   const [reading, setReading] = useState<CameraReading | null>(null)
   const [phoneAperture, setPhoneAperture] = useState<number>()
+  // Missing metadata in a single frame does not end the active lens session.
+  const [phoneSupported, setPhoneSupported] = useState(false)
+  const receiveReading = useCallback((next: CameraReading | null) => {
+    if (next?.needsAperture) setPhoneSupported(true)
+    setReading(next)
+  }, [])
   const endSession = useCallback(() => {
+    setPhoneSupported(false)
     setPhoneAperture(undefined)
     setReading(null)
   }, [])
@@ -93,7 +100,7 @@ function AppShell() {
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
         {camera ? (
           <CameraPreview
-            onRead={setReading}
+            onRead={receiveReading}
             record={record}
             phoneAperture={phoneAperture}
             onSessionEnd={endSession}
@@ -111,7 +118,7 @@ function AppShell() {
           reading={reading}
           camera={camera}
           phoneAperture={phoneAperture}
-          onPhoneApertureChange={reading?.needsAperture || phoneAperture !== undefined ? setPhoneAperture : undefined}
+          onPhoneApertureChange={phoneSupported ? setPhoneAperture : undefined}
           onLogClick={() => setShowLog(true)}
         />
         <footer className={styles.dialStack}>

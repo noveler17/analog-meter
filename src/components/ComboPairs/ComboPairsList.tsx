@@ -169,6 +169,7 @@ export function ComboPairsList({
             setSelection(null)
             state.loadPreset(id)
           }}
+          needsAperture={reading?.needsAperture}
           phoneAperture={phoneAperture}
           onPhoneApertureChange={onPhoneApertureChange}
           theme={state.theme}
