@@ -40,19 +40,3 @@
   background: white;
   box-shadow: 0 0 0 1px black;
 }
-
-.zsysToggle {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 0 12px;
-  color: white;
-  background: rgb(0 0 0 / 78%);
-  border: 1px solid white;
-  border-radius: 6px;
-  font: 600 12px var(--font-mono);
-}
-.zsysToggle[aria-pressed='true'] {
-  border-color: var(--signal);
-  color: var(--signal);
-}

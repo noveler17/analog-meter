@@ -18,18 +18,19 @@ type Settings = Pick<Preset, 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priori
 function Summary({ settings }: { settings: Settings }) {
   const { gear, iso, ec, focalLength35mm, priorityF, prioritySS } = settings
   const priorities = [
-    priorityF?.map(formatAperture).join('–'),
-    prioritySS?.map(formatShutter).join('–'),
+    priorityF?.map(formatAperture).join(' to '),
+    prioritySS?.map(formatShutter).join(' to '),
   ].filter(Boolean)
   return (
     <span className={styles.slotMeta}>
-      ISO {iso} · EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)} · {Math.round(focalLength35mm)}mm
+      ISO {iso}, EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)}, {Math.round(focalLength35mm)}mm
       {gear && <span>
-        {formatAperture(gear.wide)}–{formatAperture(gear.narrow)} · {formatShutter(gear.fastest)}–{formatShutter(gear.slowest)}
-        {' · '}{gear.hold} · 1/{gear.divisions} stop{gear.nd ? ' · ND ' + gear.nd : ''}
-        {gear.bulb && gear.hold === 'aperture' ? ' · Bulb' : ''}{gear.latitude ? ' · film ' + gear.latitude + ' EV' : ''}
+        <span>{formatAperture(gear.wide)} to {formatAperture(gear.narrow)}</span>
+        <span>{formatShutter(gear.fastest)} to {formatShutter(gear.slowest)}</span>
+        Hold {gear.hold}, {gear.divisions === 1 ? '1' : '1/' + gear.divisions} stop{gear.nd ? ', ND ' + gear.nd : ''}
+        {gear.bulb && gear.hold === 'aperture' ? ', Bulb' : ''}{gear.latitude ? ', film ' + gear.latitude + ' EV' : ''}
       </span>}
-      {priorities.length > 0 && <span>Priority {priorities.join(' · ')}</span>}
+      {priorities.length > 0 && <span>Priority {priorities.join(', ')}</span>}
     </span>
   )
 }

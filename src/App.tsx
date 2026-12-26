@@ -10,7 +10,7 @@ import { useAppState } from './state/context'
 import { useMeterLog } from './state/useMeterLog'
 import { MeterLog } from './components/MeterLog'
 import { ZONE_ROMAN } from './types'
-import { activePair, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
+import { activePair, formatRelativeLight, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
 import styles from './App.module.css'
 
 function AppShell() {
@@ -18,10 +18,10 @@ function AppShell() {
   const [camera, setCamera] = useState(false)
   const [selection, setSelection] = useState<number | null>(null)
   const [manual, setManual] = useState(12)
-  const [reading, setReading] = useState<number | null>(null)
+  const [reading, setReading] = useState<{ stops: number; ev: number | null } | null>(null)
   const [panel, setPanel] = useState<'save' | 'load' | null>(null)
   const zone = camera && state.zoneSysEnabled ? state.selectedZone : undefined
-  const raw = camera ? reading : manual
+  const raw = camera ? reading?.ev ?? null : manual
   const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone) - state.gear.nd
   const log = useMeterLog()
   const [showLog, setShowLog] = useState(false)
@@ -33,15 +33,15 @@ function AppShell() {
   // Reference edits belong to the exposure as captured, even after a dial change.
   function record(id: number, stops: number, absolute: number | null) {
     const mode = zone === undefined
-      ? state.focalLength35mm + ' mm · EC ' + state.ec
+      ? state.focalLength35mm + ' mm, EC ' + state.ec
       : 'Spot → Zone ' + ZONE_ROMAN[zone]
     function write(value: number | null, replaceOnly: boolean) {
       const pair = value === null ? null : activePair(
         combinations(exposureEV(value, state.iso, state.ec, zone) - state.gear.nd), selection, state.gear.hold)
-      const label = value === null ? stops.toFixed(1) + ' stops vs 18%' : '≈ ' + value.toFixed(1) + ' EV₁₀₀'
-      const settings = pair ? pair.apertureLabel + ' · ' + pair.shutterLabel : value === null ? 'Relative only' : 'Out of range'
-      const nd = state.gear.nd ? ' · ND ' + state.gear.nd : ''
-      log.update({ id, value: label + ' · ISO ' + state.iso, detail: mode + nd + ' · ' + settings }, replaceOnly)
+      const label = value === null ? formatRelativeLight(stops) : '≈ ' + value.toFixed(1) + ' EV₁₀₀'
+      const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : value === null ? 'Relative only' : 'Out of range'
+      const nd = state.gear.nd ? ', ND ' + state.gear.nd : ''
+      log.update({ id, value: label + ', ISO ' + state.iso, detail: mode + nd + ', ' + settings }, replaceOnly)
     }
     write(absolute, false)
     return (value: number | null) => write(value, true)
@@ -77,19 +77,24 @@ function AppShell() {
           AnalogMeter
         </header>
         <nav className={styles.modes} aria-label="Meter mode">
-          <button
-            aria-pressed={!camera}
-            onClick={() => {
-              setCamera(false)
-              setReading(null)
-            }}
-          >
-            Manual EV
+          <button aria-pressed={!camera} onClick={() => {
+            setCamera(false)
+            setReading(null)
+          }}>
+            Manual<span>EV</span>
           </button>
-          <button aria-pressed={camera} onClick={() => setCamera(true)}>
-            Camera
+          <button aria-pressed={camera && !state.zoneSysEnabled} onClick={() => {
+            state.setZoneSysEnabled(false)
+            setCamera(true)
+          }}>
+            Camera<span>Average</span>
           </button>
-          <button onClick={() => setShowLog(true)}>Log</button>
+          <button aria-pressed={camera && state.zoneSysEnabled} onClick={() => {
+            state.setZoneSysEnabled(true)
+            setCamera(true)
+          }}>
+            Zone System<span>Spot</span>
+          </button>
         </nav>
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
         {camera ? (
@@ -104,6 +109,8 @@ function AppShell() {
           setSelection={setSelection}
           pairs={pairs}
           ev={ev}
+          relative={camera ? reading?.stops : undefined}
+          onLogClick={() => setShowLog(true)}
           priorityF={state.priorityF}
           prioritySS={state.prioritySS}
           onChangePriority={state.setPriority}
@@ -119,8 +126,8 @@ function AppShell() {
             <ECDial value={state.ec} onChange={state.setEC} />
           ) : (
             <small>
-              Zone placement {zone - 5 > 0 ? '+' : ''}
-              {zone - 5} EV · EC paused
+              Zone {ZONE_ROMAN[zone]} ({zone - 5 > 0 ? '+' : ''}
+              {zone - 5} EV), EC paused
             </small>
           )}
         </footer>

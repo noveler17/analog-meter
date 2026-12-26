@@ -22,6 +22,11 @@ export function previewStops(linear: number): number {
   return Math.log2(linear / 0.18)
 }
 
+export function formatRelativeLight(stops: number) {
+  const rounded = Number(stops.toFixed(1))
+  return (rounded > 0 ? '+' : '') + rounded.toFixed(1) + ' stops vs 18%'
+}
+
 export function clipping(light: number) {
   if (!Number.isFinite(light) || light < 0.0005) return 'Too dark to read'
   return light > 0.99 ? 'Highlights clipped' : ''

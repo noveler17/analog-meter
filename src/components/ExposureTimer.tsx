@@ -36,7 +36,7 @@ export function ExposureTimer({ seconds, onClose }: Props) {
     <Modal title="Exposure timer" onClose={close}>
       <div className={modal.body}>
         <div role="timer" style={{ font: 'bold var(--size-2xl) var(--font-mono)', color: 'var(--green)' }}>
-          {valid ? (Math.ceil(remaining / 100) / 10).toFixed(1) + ' s' : '—'}
+          {valid ? (Math.ceil(remaining / 100) / 10).toFixed(1) + ' s' : 'Invalid time'}
         </div>
         <strong role="status">
           {running ? 'Exposing…' : deadline !== null ? 'Close shutter' : 'Start when you open the shutter'}

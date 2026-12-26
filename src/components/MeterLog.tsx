@@ -2,6 +2,11 @@ import type { useMeterLog } from '../state/useMeterLog'
 import { Modal } from './Modal'
 import styles from './Modal.module.css'
 
+// Older entries stored the separators as part of the formatted text.
+function displayEntry(text: string) {
+  return text.replace(/ \u00b7 /g, ', ')
+}
+
 export function MeterLog({ log, close }: { log: ReturnType<typeof useMeterLog>; close: () => void }) {
   return (
     <Modal title="Meter log" onClose={close}>
@@ -14,8 +19,8 @@ export function MeterLog({ log, close }: { log: ReturnType<typeof useMeterLog>; 
             {log.rows.map(row => (
               <li key={row.id}>
                 <small>{new Date(row.id).toLocaleString()}</small>
-                <div><strong>{row.value}</strong></div>
-                <div>{row.detail}</div>
+                <div><strong>{displayEntry(row.value)}</strong></div>
+                <div>{displayEntry(row.detail)}</div>
               </li>
             ))}
           </ol>

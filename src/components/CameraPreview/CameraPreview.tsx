@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { startCamera, capture, freezePreview, spotLight, exposureSettings, changedExposure } from '../../lib/camera'
 import { ZONE_ROMAN } from '../../types'
-import { clipping, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
+import { clipping, formatRelativeLight, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
 import type { Point } from '../../lib/geometry'
-import { ZSysToggle } from '../ZoneSystem/ZSysToggle'
 import { SpotMeter } from '../ZoneSystem/SpotMeter'
 import { ZoneBar } from '../ZoneSystem/ZoneBar'
 import { FocalDial } from '../Dials/FocalDial'
@@ -20,21 +19,21 @@ type Reading = {
 }
 type Probe = { point: Point; delta: number }
 type Props = {
-  onRead: (ev: number | null) => void
+  onRead: (reading: { stops: number; ev: number | null } | null) => void
   record: (id: number, stops: number, absolute: number | null) => Reading['revise']
 }
 
 function describe(raw: number, offset: number | null) {
-  return offset === null ? raw.toFixed(1) + ' stops vs 18%' : '≈ ' + (raw + offset).toFixed(1) + ' EV₁₀₀'
+  return offset === null ? formatRelativeLight(raw) : '≈ ' + (raw + offset).toFixed(1) + ' EV₁₀₀'
 }
 
 function describeSpan(probes: Probe[], latitude: number) {
-  if (!probes.length) return 'Frozen frame · Tap another point to compare'
+  if (!probes.length) return 'Tap another spot in the frozen frame'
   const stops = [0, ...probes.map(probe => probe.delta)]
   const span = Math.round((Math.max(...stops) - Math.min(...stops)) * 10) / 10
-  const summary = stops.length + ' spots · Span ' + span.toFixed(1) + ' EV'
+  const summary = stops.length + ' spots, span ' + span.toFixed(1) + ' EV'
   if (!latitude) return summary
-  return summary + (span > latitude ? ' · Over by ' + (span - latitude).toFixed(1) + ' EV' : ' · Within film')
+  return summary + (span > latitude ? ', over by ' + (span - latitude).toFixed(1) + ' EV' : ', within film range')
 }
 
 export function CameraPreview({ onRead, record }: Props) {
@@ -128,7 +127,7 @@ export function CameraPreview({ onRead, record }: Props) {
 
   // Frame size only affects the average, never the spot sample.
   const frame = zone ? null : mm
-  useEffect(clearMeasurement, [frame, clearMeasurement])
+  useLayoutEffect(clearMeasurement, [frame, clearMeasurement])
 
   useEffect(() => {
     if (!ready || reading || busy) return
@@ -198,7 +197,7 @@ export function CameraPreview({ onRead, record }: Props) {
       const absolute = stale || offset === null ? null : raw + offset
       const revise = record(timestamp, raw, absolute)
       setReading({ raw, image, settings, revise })
-      onRead(absolute)
+      onRead({ stops: raw, ev: absolute })
     } catch {
       if (pending.current === id) {
         endSession('Frame unavailable. Retry and check your reference.')
@@ -229,17 +228,21 @@ export function CameraPreview({ onRead, record }: Props) {
   const zoneAt = (delta: number) => classifyZoneByEV(delta + state.selectedZone, 5)
   const delta = probes[probes.length - 1]?.delta
   const comparison = delta !== undefined
-    ? 'Zone ' + ZONE_ROMAN[zoneAt(delta)] + ' · ' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV'
+    ? 'Zone ' + ZONE_ROMAN[zoneAt(delta)] + ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV)'
     : 'Tap to compare'
   const status = notice || (compare ? comparison : busy ? 'Reading…' : reading
-    ? 'Held · ' + describe(reading.raw, offset)
-    : 'Live · ' + (live || 'Waiting…'))
+    ? 'Held ' + describe(reading.raw, offset)
+    : 'Live ' + (live || 'Waiting…'))
   return (
     <>
       <div
         className={styles.preview}
         onClick={(e) => {
-          if (!zone || e.target !== e.currentTarget) return
+          if (e.target !== e.currentTarget || busy) return
+          if (!zone) {
+            void measure()
+            return
+          }
           const rect = (frozen.current ?? e.currentTarget).getBoundingClientRect()
           if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return
           const point = {
@@ -276,7 +279,6 @@ export function CameraPreview({ onRead, record }: Props) {
                 </div>
               </div>
             ) : spot && <SpotMeter {...spot} zone={state.selectedZone} />}
-            <ZSysToggle enabled={zone} onChange={state.setZoneSysEnabled} />
             {reading && (
               <button className={styles.resume} onClick={() => {
                 if (zone && !compare) setCompare(true)
@@ -319,10 +321,10 @@ export function CameraPreview({ onRead, record }: Props) {
           </div>
           <small>
             {compare ? describeSpan(probes, state.gear.latitude) :
-              offset !== null ? 'Estimate only · Auto exposure may bias EV' :
-              expired ? 'Camera exposure changed · Set a new reference' :
-              reading ? 'Set reference for shutter and aperture' :
-              zone ? 'Tap a spot or meter the center' : 'Frame ' + zoom.toFixed(1) + '× · Measure, then set reference'}
+              offset !== null ? 'Auto exposure can affect the EV estimate' :
+              expired ? 'Camera exposure changed. Set a new reference' :
+              reading ? (zone ? 'Choose a target zone or compare spots' : 'Tap to measure again or resume live') :
+              zone ? 'Tap a spot or meter the center' : 'Tap to meter the ' + zoom.toFixed(1) + '× frame'}
           </small>
           {referenceOpen && reading && (
             <ReferenceModal
@@ -331,7 +333,7 @@ export function CameraPreview({ onRead, record }: Props) {
               onApply={(value) => {
                 setExpired(false)
                 setReference(value === null ? null : { offset: value - reading.raw, settings: reading.settings })
-                onRead(value)
+                onRead({ stops: reading.raw, ev: value })
                 reading.revise(value)
                 setReferenceOpen(false)
               }}

@@ -1,12 +1,12 @@
 import { ExposureTimer } from '../ExposureTimer'
 import { useAppState } from '../../state/context'
 import type { Gear } from '../../lib/gear'
-// AnalogMeter — Combination Pairs 리스트.
+// AnalogMeter Combination Pairs 리스트.
 // 하이라이트: matchF → 조리개 span, matchSS → 셔터 span 개별 강조.
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ComboPairHighlighted, FRange, SSRange } from '../../types'
-import { activePair, formatAperture, formatShutter } from '../../lib/exposure-engine'
+import { activePair, formatRelativeLight, formatAperture, formatShutter } from '../../lib/exposure-engine'
 import { SettingsModal } from './SettingsModal'
 import type { Theme } from '../../state/appState'
 import styles from './ComboPairs.module.css'
@@ -22,6 +22,8 @@ interface ComboPairsListProps {
   priorityF: FRange | null
   prioritySS: SSRange | null
   onChangePriority: (f: FRange | null, ss: SSRange | null, gear: Gear) => void
+  relative?: number
+  onLogClick: () => void
   presetCount: number
   onSaveClick: () => void
   onLoadClick: () => void
@@ -38,6 +40,8 @@ export function ComboPairsList({
   priorityF,
   prioritySS,
   onChangePriority,
+  relative,
+  onLogClick,
   presetCount,
   onSaveClick,
   onLoadClick,
@@ -70,50 +74,67 @@ export function ComboPairsList({
     return () => observer.disconnect()
   }, [activeIndex, active?.aperture])
 
-  const Readout = active ? 'output' : 'div'
   let caption = pairs.length === 1 ? '1 pair' : pairs.length + ' pairs'
   if ((priorityF || prioritySS) && !hasMatch) caption = 'No priority match'
   if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' out of range'
-  if (gear.nd) caption += ' · ND ' + gear.nd
+  if (gear.nd) caption += ', ND ' + gear.nd
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
     <section className={styles.comboSection} aria-label="Exposure combinations">
-      <header className={styles.header}>
+      <header className={styles.header} aria-label="Meter tools">
         <strong>Exposure</strong>
         <button onClick={onSaveClick}>Save</button>
         <button disabled={!presetCount} onClick={onLoadClick}>
           Load
         </button>
+        <button onClick={onLogClick}>Log</button>
         <button onClick={() => setSettingsOpen(true)}>Settings</button>
       </header>
-      <Readout className={styles.feature} data-empty={!active || undefined}>
-        <span>
-          <small>{preferred && !byTime ? 'Aperture · held' : 'Aperture'}</small>
-          {active?.apertureLabel ?? '—'}
-        </span>
-        {active && active.shutterSpeed >= 1 ? (
-          <button className={styles.timer} onClick={() => setTimer(active.shutterSpeed)}>
-            <small>{preferred && byTime ? 'Held · Timer' : 'Shutter · Timer'} ↗</small>
-            {active.shutterLabel}
-          </button>
-        ) : (
-          <span>
-            <small>{byTime ? preferred ? 'Shutter · held' : 'Hold shutter' : 'Shutter · s'}</small>
-            {active?.shutterLabel ?? '—'}
+      {ev === null && relative !== undefined ? (
+        <div className={styles.feature} role="status">
+          <span className={styles.relative}>
+            <small>Relative light</small>
+            {formatRelativeLight(relative)}
           </span>
-        )}
-      </Readout>
+        </div>
+      ) : active ? (
+        <output className={styles.feature}>
+          <span>
+            <small>{preferred && !byTime ? 'Held aperture' : 'Aperture'}</small>
+            {active.apertureLabel}
+          </span>
+          {active.shutterSpeed >= 1 ? (
+            <button className={styles.timer} onClick={() => setTimer(active.shutterSpeed)}>
+              <small>{preferred && byTime ? 'Held (Timer)' : 'Shutter Timer'} ↗</small>
+              {active.shutterLabel}
+            </button>
+          ) : (
+            <span>
+              <small>{byTime ? preferred ? 'Held shutter' : 'Hold shutter' : 'Shutter (s)'}</small>
+              {active.shutterLabel}
+            </span>
+          )}
+        </output>
+      ) : (
+        <div className={styles.feature} data-empty>
+          <span className={styles.relative}>
+            <small>Exposure</small>
+            {ev === null ? 'No reading' : 'No matching pair'}
+          </span>
+        </div>
+      )}
       {timer !== null && <ExposureTimer seconds={timer} onClose={() => setTimer(null)} />}
       {ev === null && (
         <div className={styles.emptyState}>
-          Hold a reading and set a known EV₁₀₀ to see exposure pairs.
+          {relative === undefined ? 'Take a reading to hold the current light.' :
+            'Use Set reference with EV or metered camera settings to see exposure pairs.'}
         </div>
       )}
       {ev !== null && !active && (
         <div className={styles.emptyState}>
-          {limited ? 'No pair · Check camera limits, filter and ISO' : ev > 0
-            ? 'Too bright · Lower ISO or add an ND filter'
-            : 'Too dark · Raise ISO or add light'}
+          {limited ? 'Check camera limits, filter and ISO.' : ev > 0
+            ? 'Too bright. Lower ISO or add an ND filter.'
+            : 'Too dark. Raise ISO or add light.'}
         </div>
       )}
       {ev !== null && active && (
