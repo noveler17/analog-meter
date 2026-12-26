@@ -501,27 +501,19 @@ test('mode switches keep shared controls in place', async t => {
   }
 })
 
-test('frame corners follow the preview at every focal length', async t => {
+test('preview and metering frame keep square corners when zooming', async t => {
   const { page, retry } = await meter(t)
   await retry()
   const dial = page.getByRole('slider', { name: /Focal length/ })
-  await dial.press('Home')
   const guide = page.locator('video + div')
   const radius = el => getComputedStyle(el).borderRadius
-  const previewRadius = await guide.locator('..').evaluate(radius)
-  assert.notEqual(previewRadius, '0px')
   const video = await page.locator('video').boundingBox()
-  assert.deepEqual(await guide.boundingBox(), video)
-  for (const key of ['ArrowRight', 'End', 'ArrowLeft', 'Home']) {
+  for (const key of ['Home', 'ArrowRight', 'End', 'ArrowLeft', 'Home']) {
     await dial.press(key)
+    assert.equal(await guide.locator('..').evaluate(radius), '0px', key)
+    assert.equal(await guide.evaluate(radius), '0px', key)
     const frame = await guide.boundingBox()
-    const corner = await guide.evaluate(radius)
-    if (key === 'Home') {
-      assert.deepEqual(frame, video)
-      assert.equal(corner, previewRadius)
-    } else {
-      assert(frame.width < video.width)
-      assert(parseFloat(corner) > 0 && parseFloat(corner) < frame.height / 2, key)
-    }
+    if (key === 'Home') assert.deepEqual(frame, video)
+    else assert(frame.width < video.width)
   }
 })

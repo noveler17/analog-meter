@@ -4,8 +4,6 @@
   min-height: 104px;
   overflow: hidden;
   background: black;
-  --preview-radius: 12px;
-  border-radius: var(--preview-radius);
 }
 .video,
 .guideBox {

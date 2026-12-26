@@ -146,7 +146,6 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
                 style={{
                   width: 100 / zoom + '%',
                   height: 100 / zoom + '%',
-                  borderRadius: `max(2px, var(--preview-radius) / ${zoom})`,
                 }}
               />
             )}
