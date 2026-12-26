@@ -115,6 +115,9 @@ export interface ComboPairHighlighted extends ComboPair {
 // ---------------------------------------------------------------------------
 
 export interface Preset {
+  /** Omitted in earlier presets. Loading never requests camera permission. */
+  zoneSysEnabled?: boolean
+  selectedZone?: ZoneIndex
   gear?: import('./lib/gear').Gear
   id: string
   name: string

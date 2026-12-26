@@ -87,6 +87,7 @@ export interface AppStateValue {
   /** Target retained when Zone System is switched off. */
   selectedZone: ZoneIndex
   presets: Preset[]
+  activePresetId?: string
   theme: Theme
 }
 
@@ -97,7 +98,7 @@ type Action =
   | { type: 'set-priority'; gear: Gear; priorityF: FRange | null; prioritySS: SSRange | null }
   | { type: 'set-zone-sys'; enabled: boolean }
   | { type: 'select-zone'; zone: ZoneIndex }
-  | { type: 'set-presets'; presets: Preset[] }
+  | { type: 'set-presets'; presets: Preset[]; savedId?: string }
   | { type: 'apply-preset'; preset: Preset }
   | { type: 'set-theme'; theme: Theme }
 
@@ -121,11 +122,14 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
     case 'select-zone':
       return { ...state, selectedZone: action.zone }
     case 'set-presets':
-      return { ...state, presets: action.presets }
+      return { ...state, presets: action.presets, activePresetId: action.savedId ?? state.activePresetId }
     case 'apply-preset': {
       const p = action.preset
       return {
         ...state,
+        activePresetId: p.id,
+        zoneSysEnabled: p.zoneSysEnabled ?? state.zoneSysEnabled,
+        selectedZone: p.selectedZone ?? state.selectedZone,
         gear: p.gear ?? standardGear,
         iso: p.iso,
         ec: p.ec,
@@ -177,14 +181,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const device = detectDevice(navigator.userAgent)
     const mainMm = mainFocal(device)
     const stored = readJSON(PRIORITY_KEY) as Partial<PriorityPersist> | null
-    const priority = priorities(stored?.f, stored?.ss)
+    const gear = restoreGear(stored?.gear)
+    const priority = priorities(stored?.f, stored?.ss, gear)
     return {
       ...initial,
       device,
       focalLength35mm: mainMm,
       presets: restorePresets(readJSON(PRESET_KEY), mainMm),
       theme: loadThemeFromStorage(),
-      gear: restoreGear(stored?.gear),
+      gear,
       priorityF: priority.f,
       prioritySS: priority.ss,
       selectedZone: loadLastZoneFromStorage(),
@@ -217,8 +222,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   )
   const setTheme = useCallback((t: Theme) => dispatch({ type: 'set-theme', theme: t }), [])
 
-  const updatePresets = useCallback((presets: Preset[]) => {
-    dispatch({ type: 'set-presets', presets })
+  const updatePresets = useCallback((presets: Preset[], savedId?: string) => {
+    dispatch({ type: 'set-presets', presets, savedId })
     return writeSetting(PRESET_KEY, JSON.stringify(presets))
   }, [])
 
@@ -229,6 +234,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         id: `preset-${savedAt}`,
         name,
         gear: state.gear,
+        zoneSysEnabled: state.zoneSysEnabled,
+        selectedZone: state.selectedZone,
         iso: state.iso,
         ec: state.ec,
         focalLength35mm: state.focalLength35mm,
@@ -237,9 +244,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         savedAt,
       }
       const updated = [...state.presets, preset].slice(-MAX_PRESETS)
-      return updatePresets(updated)
+      return updatePresets(updated, preset.id)
     },
-    [state.gear, state.iso, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets, updatePresets],
+    [state.zoneSysEnabled, state.selectedZone, state.gear, state.iso, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets, updatePresets],
   )
 
   const loadPreset = useCallback(

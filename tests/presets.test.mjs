@@ -39,3 +39,17 @@ test('restored frames stay within five times the main focal length', () => {
     assert.equal(restorePresets([{ ...legacy, focalLength35mm: 400 }], mm)[0].focalLength35mm, mm * 5)
   }
 })
+
+test('camera pattern, zone and half-stop preferences survive a preset round trip', () => {
+  const [p] = restorePresets([{ ...legacy, gear: { divisions: 2 }, priorityF: [1.7, 4.8],
+    prioritySS: [1/45, 1/6], zoneSysEnabled: true, selectedZone: 3, phoneAperture: 1.8 }], 24)
+  assert.equal(p.zoneSysEnabled, true)
+  assert.equal(p.selectedZone, 3)
+  assert.deepEqual(p.priorityF, [1.7, 4.8])
+  assert.deepEqual(p.prioritySS, [1/45, 1/6])
+  assert.equal('phoneAperture' in p, false)
+  assert.deepEqual(restorePresets([p], 24), [p])
+  const [invalid] = restorePresets([{ ...p, zoneSysEnabled: 'false', selectedZone: 8 }], 24)
+  assert.equal(invalid.selectedZone, undefined)
+  assert.equal(invalid.zoneSysEnabled, undefined)
+})
