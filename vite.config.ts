@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 // base는 GitHub Pages 배포 경로(noveler17/analog-meter)를 따른다.
 export default defineConfig(({ mode }) => ({
   base: mode === 'native' ? '/' : '/analog-meter/',
-  optimizeDeps: { include: ['@capacitor/core'] },
+  optimizeDeps: { include: ['@capacitor/core', 'exifr'] },
   build: { outDir: mode === 'native' ? 'dist-native' : 'dist' },
   plugins: [
     react(),

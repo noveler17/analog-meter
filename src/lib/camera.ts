@@ -119,7 +119,7 @@ export async function capture(video: Preview, zoom: number, spot?: Point, live =
   }
 }
 
-export type ReadingSource = 'camera' | 'reference' | 'relative'
+export type ReadingSource = 'camera' | 'photo' | 'reference' | 'relative'
 export type CameraReading = { heldId?: number; stops: number; ev: number | null; source: ReadingSource; live: boolean; needsAperture: boolean }
 
 export function exposureSettings(video: Preview) {

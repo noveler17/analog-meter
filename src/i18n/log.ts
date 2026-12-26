@@ -8,6 +8,7 @@ import { ZONE_ROMAN, type ZoneIndex, type ComboPair } from '../types.ts'
 const tokens = {
   relativeUnit: 'stops vs 18%',
   logCamera: 'Camera estimate',
+  logPhoto: 'Photo EXIF',
   logReference: 'Reference estimate',
   logRelative: 'Relative only',
   logRange: 'Out of range',
@@ -31,7 +32,7 @@ export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Cap
   const mode = 'zone' in area ? spotPrefix + ' ' + ZONE_ROMAN[area.zone] : area.mm + ' mm, EC ' + area.ec
   const label = ev === null ? formatRelativeLight(stops, tokens.relativeUnit) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
   const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : ev === null ? tokens.logRelative : tokens.logRange
-  const method = source === 'camera' ? tokens.logCamera : source === 'reference' ? tokens.logReference : ''
+  const method = source === 'photo' ? tokens.logPhoto : source === 'camera' ? tokens.logCamera : source === 'reference' ? tokens.logReference : ''
   const format = 'mm' in area && area.portrait !== undefined ? (area.portrait ? '2:3' : '3:2') : null
   return { id, value: label + ', ISO ' + iso + (ei ? ', EI ' + ei : ''), detail: [method, mode, nd ? `ND ${nd}` : null, settings, format].filter(Boolean).join(', ') }
 }

@@ -2310,3 +2310,107 @@ test('native permission denial can be retried and an interrupted feed clears the
   await page.getByRole('button', { name: 'Retry camera' }).waitFor()
   assert.equal(await result.count(), 0)
 })
+
+// A small JPEG APP1 segment with a little-endian TIFF ExifIFD. The photo
+// has different pixels and exposure from the live track.
+async function mockPhoto(page) {
+  await page.evaluate(() => {
+    window.allowed = true
+    window.photos = []
+    window.ImageCapture = class {
+      constructor(track) {
+        if (track !== window.lastTrack) throw new Error('Wrong track')
+      }
+      async takePhoto(settings) {
+        window.photos.push(settings)
+        if (window.badShot === 'reject') throw new Error('Unavailable')
+        if (window.badShot === 'late') return new Promise(resolve => { window.finish = resolve })
+        const canvas = document.createElement('canvas')
+        canvas.width = 320
+        canvas.height = 240
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#777'
+        ctx.fillRect(0, 0, 320, 240)
+        if (window.split) {
+          ctx.fillStyle = '#bbb'
+          ctx.fillRect(160, 0, 160, 240)
+        }
+        const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'))
+        if (window.badShot === 'missing') return jpeg
+        const data = new Uint8Array(102)
+        const view = new DataView(data.buffer)
+        data.set([255, 225, 0, 100, 69, 120, 105, 102, 0, 0, 73, 73, 42, 0, 8, 0, 0, 0])
+        const short = (offset, n) => view.setUint16(10 + offset, n, true)
+        const long = (offset, n) => view.setUint32(10 + offset, n, true)
+        const entry = (offset, tag, type, value) => {
+          short(offset, tag)
+          short(offset + 2, type)
+          long(offset + 4, 1)
+          long(offset + 8, value)
+        }
+        short(8, 1)
+        entry(10, 0x8769, 4, 26)
+        short(26, 4)
+        entry(28, 0x829a, 5, 76)
+        entry(40, 0x829d, 5, 84)
+        entry(52, 0x8827, 3, window.badShot === 'invalid' ? 0 : 100)
+        entry(64, 0x9209, 3, window.badShot === 'flash' ? 1 : 0)
+        long(76, 1)
+        long(80, 100)
+        long(84, 2)
+        long(88, 1)
+        return new Blob([jpeg.slice(0, 2), data, jpeg.slice(2)], { type: 'image/jpeg' })
+      }
+    }
+  })
+}
+
+test('one in-memory photo supplies EV and same-shot spot pixels without storing JPEG data', async t => {
+  const { page, click, ev } = await meter(t)
+  await mockPhoto(page)
+  await click(/^Camera$/)
+  await page.getByText(/^Live .*stops/).waitFor()
+  assert.equal(await page.evaluate(() => window.photos.length), 0)
+  await click(/^Meter and save$/)
+  await page.getByText(/^Held /).waitFor()
+  assert.equal(await ev(), 8.6)
+  await page.getByText(/Photo EXIF/).first().waitFor()
+  await click('Resume live')
+  await page.getByText(/^Live .*stops/).waitFor()
+  await click(/^Spot$/)
+  await page.evaluate(() => { window.split = true })
+  const box = await page.locator('video').boundingBox()
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.5)
+  await page.getByText(/^Held .*EV/).waitFor()
+  assert(await ev() > 9)
+  await click('Select Zone III')
+  assert(await ev() > 11)
+  await click(/^Log$/)
+  const rows = page.locator('#panel-log li')
+  assert.equal(await rows.count(), 2)
+  assert.match(await rows.first().innerText(), /Photo EXIF/)
+  assert.deepEqual(await page.evaluate(() => window.photos), [{ fillLightMode: 'off' }, { fillLightMode: 'off' }])
+  const stored = await page.evaluate(() => localStorage['analog-meter:readings'])
+  assert(stored.length < 4000 && !/jpeg|base64|blob:/.test(stored))
+})
+
+test('unusable photos fall back to the tap frame and a late photo cannot revive a closed session', async t => {
+  const { page, click, result } = await meter(t)
+  await mockPhoto(page)
+  await click(/^Camera$/)
+  for (const bad of ['missing', 'reject', 'invalid', 'flash']) {
+    await page.evaluate(value => { window.badShot = value }, bad)
+    await page.getByText(/^Live .*stops/).waitFor()
+    await click(/^Meter and save$/)
+    await page.getByText(/^Held .*stops/).waitFor()
+    assert.equal(await result.count(), 0)
+    await click('Resume live')
+  }
+  await page.evaluate(() => { window.badShot = 'late' })
+  await click(/^Meter and save$/)
+  await page.waitForFunction(() => !!window.finish)
+  await click(/^Manual EV$/)
+  await page.evaluate(() => window.finish(new Blob()))
+  await click(/^Log$/)
+  assert.equal(await page.locator('dialog li').count(), 4)
+})

@@ -3,6 +3,7 @@ import { displayEntry } from '../../i18n/log'
 import type { Messages } from '../../i18n/en'
 import { useLocale } from '../../i18n/context'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { meterPhoto, supportsPhoto } from '../../lib/photo-meter'
 import { nativeCamera } from '../../lib/native-camera'
 import { dimensions, type Preview, startCamera, sampleFrame, spotLight, exposureSettings, type CameraReading, type ReadingSource } from '../../lib/camera'
 import { changedExposure, estimateEV100, withLens } from '../../lib/camera-exposure'
@@ -39,6 +40,7 @@ function frameSize(ratio: number, zoom = 1, aspect = ratio) {
 type Reading = {
   id: number
   raw: number
+  photo: boolean
   sensor: ReturnType<typeof exposureSettings>
   light: number
   average: number
@@ -59,10 +61,10 @@ type Props = {
 }
 
 function readingFor(stops: number, estimate: number | null, offset: number | null, live: boolean,
-  settings: Reading['settings']): CameraReading {
+  settings: Reading['settings'], photo = false): CameraReading {
   const needsAperture = !!settings.seconds && !!settings.iso && settings.aperture === null
   if (offset !== null) return { stops, ev: stops + offset, source: 'reference', live, needsAperture }
-  return { stops, ev: estimate, source: estimate === null ? 'relative' : 'camera', live, needsAperture }
+  return { stops, ev: estimate, source: estimate === null ? 'relative' : photo ? 'photo' : 'camera', live, needsAperture }
 }
 
 type CameraError = 'privacy' | 'disconnected' | 'paused' | 'unsupported' | 'insecure' |
@@ -254,14 +256,23 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
     setReading(null)
     onRead(null)
     try {
-      const sensor = exposureSettings(video.current)
+      const preview = video.current
+      const sensor = exposureSettings(preview)
       const settings = withLens(sensor, phoneAperture)
       const stale = reference && changedExposure(reference.settings, settings)
       if (stale) {
         setReference(null)
         setExpired(true)
       }
-      const { image, light, average, estimate } = await sampleFrame(video.current, zoom, target, false, settings, aspect)
+      // Start the fallback synchronously to preserve the tap, even if the
+      // camera is temporarily interrupted while producing the still.
+      const usePhoto = preview instanceof HTMLVideoElement && !forReference && (!reference || stale)
+        && !(settings.iso && settings.seconds && settings.aperture)
+      const [fallback, shot] = await Promise.all([
+        sampleFrame(preview, zoom, target, false, settings, aspect),
+        usePhoto ? meterPhoto(preview, zoom, target, aspect, () => pending.current !== id) : undefined,
+      ])
+      const { image, light, average, estimate } = shot ?? fallback
       if (pending.current !== id) return
       const warning = clipping(light)
       if (warning) {
@@ -270,9 +281,10 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       }
       const raw = previewStops(light)
       const timestamp = Date.now()
-      const next = readingFor(raw, estimate, stale ? null : offset, false, settings)
+      const measured = shot?.settings ?? settings
+      const next = readingFor(raw, estimate, stale ? null : offset, false, measured, !!shot)
       const revise = record(timestamp, raw, next.ev, next.source)
-      setReading({ id: timestamp, raw, image, sensor, light, average, settings, estimate, revise })
+      setReading({ id: timestamp, raw, image, photo: !!shot, sensor: shot?.settings ?? sensor, light, average, settings: measured, estimate, revise })
       if (forReference) setEditor('settings')
       onRead({ ...next, heldId: timestamp })
     } catch {
@@ -343,7 +355,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       const calibration = value === null ? null : unchanged ? reference :
         { offset: value - reading.raw, settings: reading.settings }
       setReference(calibration)
-      const next = readingFor(reading.raw, reading.estimate, calibration?.offset ?? null, false, reading.settings)
+      const next = readingFor(reading.raw, reading.estimate, calibration?.offset ?? null, false, reading.settings, reading.photo)
       onRead({ ...next, heldId: reading.id })
       if (!unchanged || setup) reading.revise(next.ev, next.source, setup)
     } else {
@@ -362,7 +374,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
     if (reading) {
       const settings = withLens(reading.sensor, value)
       const estimate = estimateEV100(settings, reading.light, reading.average)
-      const next = readingFor(reading.raw, estimate, null, false, settings)
+      const next = readingFor(reading.raw, estimate, null, false, settings, reading.photo)
       setReading({ ...reading, settings, estimate })
       onRead({ ...next, heldId: reading.id })
       if (estimate !== reading.estimate || current?.source !== next.source || setup) {
@@ -396,6 +408,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   )
   const latest = log.rows[0]?.capture
   const logged = latest && latest.id === current?.heldId && latest.ev === current.ev
+  const offerPhoto = !nativeCamera && current?.live && supportsPhoto()
   const canSetReference = reading && !current?.needsAperture
   const pendingFrame = !tab && !notice
   const showShutter = ready && !pendingFrame && !reviewing && !editor && !dirty &&
@@ -555,7 +568,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           {current?.ev != null ? children : (
             <div className={panel.setup}>
               <h2>{current ? t.relative : t.noReading}</h2>
-              {!recovery && !expired && <p>{current?.needsAperture ? t.confirmPhone :
+              {!recovery && !expired && <p>{offerPhoto ? t.photoHint : current?.needsAperture ? t.confirmPhone :
                 !current ? t.liveWaiting : t.incomplete}</p>}
               {current && <button className={panel.link} onClick={canSetReference ? editReference : openSetup}>
                 {canSetReference ? t.reference : t.prepare}
@@ -568,6 +581,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
               expired ? t.expired : current?.source === 'reference' && offset !== null && reading ?
                 <button className={panel.link} onClick={editReference}>{t.adjustReference}</button> :
               current?.source === 'reference' ? t.referenceEstimate :
+              current?.source === 'photo' ? t.photoEstimate :
               current?.source === 'camera' ? t.cameraEstimate :
               reading ? (zone ? t.chooseZone : t.again) : zone ? t.tapSpot : t.tapFrame(zoom.toFixed(1)))}
           </small>
