@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { formatAperture, formatShutter } from '../../lib/exposure-engine'
 import { MAX_PRESETS, nextPresetName } from '../../state/presets'
 import { useAppState } from '../../state/context'
-import type { Preset } from '../../types'
+import { ZONE_ROMAN, type Preset } from '../../types'
 import { Modal } from '../Modal'
 import modal from '../Modal.module.css'
 import styles from './PresetPanel.module.css'
@@ -13,7 +13,7 @@ interface PresetPanelProps {
   onClose: () => void
 }
 
-type Settings = Pick<Preset, 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS'>
+type Settings = Pick<Preset, 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' | 'zoneSysEnabled' | 'selectedZone'>
 
 function Summary({ settings }: { settings: Settings }) {
   const { gear, iso, ec, focalLength35mm, priorityF, prioritySS } = settings
@@ -24,6 +24,15 @@ function Summary({ settings }: { settings: Settings }) {
   return (
     <span className={styles.slotMeta}>
       ISO {iso}, EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)}, {Math.round(focalLength35mm)}mm
+      {settings.zoneSysEnabled !== undefined && (
+        <span>
+          {settings.zoneSysEnabled ? 'Spot' : 'Average'}
+          {settings.selectedZone !== undefined && (settings.zoneSysEnabled
+            ? ', Zone ' + ZONE_ROMAN[settings.selectedZone]
+            : ', saved Zone ' + ZONE_ROMAN[settings.selectedZone])}
+          {settings.zoneSysEnabled && ', EC paused'}
+        </span>
+      )}
       {gear && <span>
         <span>{formatAperture(gear.wide)} to {formatAperture(gear.narrow)}</span>
         <span>{formatShutter(gear.fastest)} to {formatShutter(gear.slowest)}</span>
@@ -58,7 +67,6 @@ export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
             }}
           >
             <div className={modal.body}>
-              <Summary settings={state} />
               <label className={modal.field}>
                 Preset name
                 <input
@@ -69,8 +77,9 @@ export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
                   maxLength={32}
                 />
               </label>
-              <p className={modal.hint}>Excludes readings and reference offsets.</p>
               {replacing && <strong>Replace oldest preset “{replacing.name}”?</strong>}
+              <Summary settings={state} />
+              <p className={modal.hint}>Excludes readings, phone lens settings and reference offsets.</p>
             </div>
             <footer className={modal.actions}>
               <button className={modal.primary} type="submit">

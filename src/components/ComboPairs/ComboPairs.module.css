@@ -13,6 +13,10 @@
 }
 .header strong {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 17px;
   letter-spacing: -0.4px;
 }
@@ -22,12 +26,31 @@
   font-weight: 550;
   color: var(--gray-300);
 }
-.header button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.header button:last-child {
+.header > button:last-child {
   color: var(--green);
+}
+.pattern {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+}
+.pattern button {
+  flex: 1;
+  max-width: 120px;
+  white-space: nowrap;
+  position: relative;
+}
+.pattern [aria-pressed='true'] {
+  color: var(--green);
+  background: var(--gray-900);
+  border-radius: 8px 8px 0 0;
+}
+.pattern [aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 20% 3px;
+  height: 2px;
+  background: currentColor;
 }
 .feature,
 .pairList label {
@@ -325,17 +348,13 @@
     gap: 2px;
   }
 }
-@container (max-width: 350px) {
-  .header {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(var(--touch-target), 1fr)) minmax(max-content, 1fr);
-    gap: 0;
-  }
-  .header strong { display: none; }
-  .header button { padding: 0 2px; }
+@container (max-width: 310px) {
+  .header { gap: 0; }
+  .header button { padding: 0 2px; font-size: 12px; }
+  .pattern button { flex: 1 0 auto; }
 }
-@container (max-width: 280px) {
-  .header button { font-size: 12px; }
+@container (max-width: 245px) {
+  .header button { padding: 0; font-size: 11px; }
 }
 
 .selectLabel, .selectInput { min-width: 0; }

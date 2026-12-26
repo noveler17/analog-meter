@@ -68,10 +68,10 @@
   .status { bottom: 4px; padding: 5px; font-size: 12px; }
   .errorOverlay { padding: 4px; gap: 4px; }
 }
+.compare,
 .resume {
   position: absolute;
   top: 8px;
-  right: 8px;
   color: white;
   background: rgb(0 0 0 / 80%);
   border: 1px solid var(--signal);
@@ -79,6 +79,8 @@
   border-radius: 6px;
   font: 600 12px var(--font-mono);
 }
+.compare { left: 8px; }
+.resume { right: 8px; }
 .frozen {
   position: absolute;
   inset: 0;
