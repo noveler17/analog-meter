@@ -125,7 +125,8 @@
   .modes { padding: 0; }
   .leftPanel small { font-size: 11px; }
 }
-@media (min-width: 720px), (orientation: landscape) and (min-width: 480px) {
+@media (min-width: 720px), (min-width: 600px) and (min-aspect-ratio: 3/4),
+  (orientation: landscape) and (min-width: 480px) {
   .app {
     max-width: 1260px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -227,4 +228,30 @@
 @media (max-height: 390px) and (orientation: landscape) {
   .manual { gap: 4px; }
   .manual small { line-height: 1.2; font-size: 11px; }
+}
+
+/* Keep each primary action on its own side on wide, nearly square screens. */
+@media (min-width: 600px) and (min-aspect-ratio: 3/4) {
+  .launch {
+    --spread-gap: clamp(32px, 6vw, 64px);
+    max-width: 960px;
+    padding-inline: max(24px, env(safe-area-inset-left), env(safe-area-inset-right), 4vw);
+  }
+  .launch .modes { gap: var(--spread-gap); }
+  .launch .modes button:last-child { flex: 1; }
+}
+@media (max-width: 479px) and (max-height: 500px) {
+  .launch {
+    gap: 4px;
+    padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .launch .modes button { min-height: 44px; font-size: 15px; }
+  .app {
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    grid-template-rows: minmax(262px, calc(100dvh - 70px)) 230px;
+    scroll-padding-bottom: 10px;
+  }
+  .manual { gap: 4px; }
+  .manual small { font-size: 13px; }
 }

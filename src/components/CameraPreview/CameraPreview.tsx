@@ -341,7 +341,7 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
           ) : (
             <FocalDial />
           )}
-          <div className={styles.controls}>
+          <div className={styles.controls} data-reference={!!reading && current?.source === 'relative'}>
             <button
               disabled={busy}
               onClick={() => void measure(zone ? (spot ?? { x: 0.5, y: 0.5 }) : undefined)}

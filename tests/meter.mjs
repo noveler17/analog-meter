@@ -1492,3 +1492,69 @@ test('film setup fits small screens in each language with a saved roll', async t
     }
   }
 })
+
+// Representative CSS windows based on screen proportions. Actual browser chrome,
+// display zoom and split-screen change the available size independently of model.
+const flagshipWindows = [
+  ['iPhone 17 Pro', [402, 874]],
+  ['Galaxy S26 Ultra', [432, 936]],
+  ['Pixel 10 Pro', [412, 919]],
+  ['Galaxy Z Fold7', [344, 803], [656, 728], [728, 656]],
+  ['Galaxy Z Fold8', [416, 657], [816, 616], [616, 816]],
+  ['Galaxy Z Fold8 Ultra', [360, 840], [752, 835], [835, 752]],
+  ['Galaxy Z Flip6', [320, 332], [360, 880]],
+  ['Galaxy Z Flip7', [382, 346], [396, 924]],
+  ['Galaxy Z Flip8', [399, 361], [412, 961]],
+]
+
+test('flagship and foldable windows keep the first action visible and large layouts clear of the center', async t => {
+  const { page } = await meter(t)
+  const issues = []
+  for (const [name, ...screens] of flagshipWindows) {
+    for (const [width, height] of screens) {
+      await page.setViewportSize({ width, height })
+      const nav = await page.locator('nav').boundingBox()
+      if (nav.y + nav.height > height) issues.push(name + ' camera below fold')
+      if (width >= 600) {
+        const speed = await page.getByRole('group', { name: 'Film speed' }).boundingBox()
+        if (speed.x < width / 2) issues.push(name + ' controls cross center')
+      }
+    }
+  }
+  assert.deepEqual(issues, [])
+})
+
+test('fold and unfold retain the held reading, framing, camera session and pending film choice', async t => {
+  const { page, retry, ev, click } = await meter(t)
+  await page.setViewportSize({ width: 344, height: 803 })
+  await retry(true)
+  const before = await ev()
+  await click(/^Film speed/)
+  await page.getByRole('group', { name: 'Film speed' }).getByText('400', { exact: true }).click()
+  for (const [name, ...screens] of flagshipWindows) {
+    for (const [width, height] of screens) {
+      await page.setViewportSize({ width, height })
+      const dialog = page.getByRole('dialog')
+      const apply = await dialog.getByRole('button', { name: 'Apply ISO 400' }).boundingBox()
+      assert(apply.y + apply.height <= height && apply.x + apply.width <= width, name)
+      const preview = await page.locator('video').boundingBox()
+      assert(Math.abs(preview.width - preview.height * 4 / 3) < 1, name)
+      const panels = await page.locator('main').boundingBox()
+      if (width >= 600) assert(panels.x >= width / 2, name)
+      if (width >= 600) assert((await dialog.boundingBox()).x >= width / 2, name)
+      const pair = await page.locator('main output').boundingBox()
+      assert(pair.y + pair.height <= height, name + ' held result below screen')
+    }
+  }
+  await click('Apply ISO 400')
+  assert.equal(await ev(), before + 2)
+  assert.equal(await page.evaluate(() => window.cameraRequests), 2)
+  await page.getByText(/^Held .*EV/).waitFor()
+  for (const [width, height] of [[320, 332], [752, 835], [344, 803]]) {
+    await page.setViewportSize({ width, height })
+    const pair = await page.locator('main output').boundingBox()
+    const hint = await page.locator('section > small').boundingBox()
+    assert(hint.y + hint.height <= pair.y || hint.x + hint.width <= pair.x)
+    assert.equal(await ev(), before + 2)
+  }
+})

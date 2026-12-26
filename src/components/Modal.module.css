@@ -87,7 +87,7 @@
   border: none;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 360px), (min-width: 600px) and (max-width: 720px) {
   .modalCard { padding: 10px; }
 }
 
@@ -156,4 +156,12 @@
 
 @media (max-height: 600px) {
   .modalCard { --section-gap: 6px; padding-block: 8px; }
+}
+
+/* Put the whole dialog beside the central gutter when two panes fit. */
+@media (min-width: 600px) and (min-aspect-ratio: 3/4) and (max-aspect-ratio: 3/2) {
+  .modal {
+    width: min(360px, 50vw - 32px);
+    margin-left: max(50vw + 16px, 75vw - 180px);
+  }
 }

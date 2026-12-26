@@ -251,3 +251,11 @@
   .pairList label { height: 44px; }
   .emptyState { font-size: 13px; padding: 3px; }
 }
+
+/* Keep the exposure visible above the tools on short cover screens. */
+@media (max-width: 479px) and (max-height: 500px) {
+  .feature { order: -1; }
+}
+@container (min-height: 360px) {
+  .emptyState { margin: 24px auto auto; max-width: 36ch; font-size: 16px; }
+}
