@@ -1,7 +1,7 @@
 .preview {
   position: relative;
   flex: 1;
-  min-height: 180px;
+  min-height: 104px;
   overflow: hidden;
   background: black;
   border-radius: 12px;
@@ -15,9 +15,8 @@
   pointer-events: none;
 }
 .guideBox {
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  margin: auto;
   border: 1px solid var(--signal);
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 42%);
 }
@@ -66,9 +65,6 @@
   opacity: 0.5;
 }
 
-@media (max-height: 830px) {
-  .preview { min-height: 104px; }
-}
 @media (max-height: 740px) {
   .status { bottom: 4px; padding: 5px; font-size: 12px; }
   .errorOverlay { padding: 4px; gap: 4px; }

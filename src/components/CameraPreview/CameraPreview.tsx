@@ -143,7 +143,9 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
             {!zone && (
               <div
                 className={styles.guideBox}
-                style={{ width: 100 / zoom + '%', height: 100 / zoom + '%' }}
+                style={zoom === 1
+                  ? { borderRadius: 'inherit' }
+                  : { width: 100 / zoom + '%', height: 100 / zoom + '%' }}
               />
             )}
             <ZSysToggle enabled={zone} onChange={state.setZoneSysEnabled} />

@@ -473,3 +473,44 @@ test('landscape menus keep close and submit reachable while browsing settings', 
   await click(/^Reset$/i)
   assert.equal(await ev(), originalEV)
 })
+
+test('mode switches keep shared controls in place', async t => {
+  const { page, click, button } = await meter(t)
+  const positions = () => page.evaluate(() =>
+    ['nav', 'main header', 'footer'].map(selector => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+      return [x, y, width, height]
+    }))
+  for (const [width, height] of [[375, 667], [320, 500], [320, 568], [390, 741], [390, 844], [480, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    const manual = await positions()
+    await page.evaluate(() => { window.allowed = false })
+    await click(/^Camera$/)
+    await button('Retry camera').waitFor()
+    assert.deepEqual(await positions(), manual, `permission denied at ${width}×${height}`)
+    await page.evaluate(() => { window.allowed = true })
+    await click('Retry camera')
+    await button(/^Measure$/).waitFor()
+    assert.deepEqual(await positions(), manual, `preview at ${width}×${height}`)
+    assert(await page.locator('section > small').evaluate(el =>
+      el.getBoundingClientRect().bottom <= document.querySelector('main').getBoundingClientRect().top ||
+      el.getBoundingClientRect().right <= document.querySelector('main').getBoundingClientRect().left
+    ), `camera controls overlap exposure at ${width}×${height}`)
+    await click(/^Manual EV$/)
+    assert.deepEqual(await positions(), manual)
+  }
+})
+
+test('full frame follows preview corners and cropped frames stay rectangular', async t => {
+  const { page, retry } = await meter(t)
+  await retry()
+  const dial = page.getByRole('slider', { name: /Focal length/ })
+  await dial.press('Home')
+  const guide = page.locator('video + div')
+  const radius = el => getComputedStyle(el).borderTopLeftRadius
+  assert.equal(await guide.evaluate(radius), await guide.locator('..').evaluate(radius))
+  assert.deepEqual(await guide.boundingBox(), await page.locator('video').boundingBox())
+  await dial.press('ArrowRight')
+  assert.equal(await guide.evaluate(radius), '0px')
+  assert((await guide.boundingBox()).width < (await page.locator('video').boundingBox()).width)
+})

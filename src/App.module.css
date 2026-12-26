@@ -20,10 +20,9 @@
   min-width: 0;
 }
 .leftPanel {
-  flex: 0 0 auto;
-}
-.leftPanel:has(video) {
-  min-height: 48dvh;
+  flex: 0 0 48dvh;
+  /* Reserve space for the preview and controls even before permission is granted. */
+  min-height: 266px;
 }
 .rightPanel {
   flex: 1;
@@ -116,13 +115,10 @@
     gap: clamp(20px, 4vw, 64px);
   }
   .leftPanel,
-  .leftPanel:has(video) {
-    flex: 1;
-    min-height: 0;
-  }
   .rightPanel {
     flex: 1;
     min-height: 0;
+    overflow: auto;
   }
   .manual svg {
     height: auto;
@@ -130,10 +126,6 @@
   }
   .manual {
     gap: 16px;
-  }
-  .leftPanel,
-  .rightPanel {
-    overflow: auto;
   }
   .rightPanel {
     padding-top: 3px;
@@ -154,18 +146,11 @@
   }
 }
 @media (max-height: 610px) and (orientation: portrait) {
-  .app {
-    padding-top: max(6px, env(safe-area-inset-top));
-    padding-bottom: max(6px, env(safe-area-inset-bottom));
-  }
   .manual svg {
     height: 88px;
   }
   .manual small {
     display: none;
-  }
-  .rightPanel {
-    min-height: 302px;
   }
 }
 @media (orientation: landscape) {
@@ -176,16 +161,15 @@
 }
 
 @media (max-height: 830px) and (orientation: portrait) and (max-width: 719px) {
-  .app:has(video) {
+  .app {
     gap: 4px;
     padding-block: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-bottom));
   }
-  .leftPanel:has(video) {
+  .leftPanel {
     flex: 1 0 auto;
-    min-height: 0;
     gap: 4px;
   }
-  .leftPanel:has(video) + .rightPanel {
+  .rightPanel {
     flex: 0 0 max(276px, 44dvh);
     min-height: 0;
     gap: 4px;
@@ -193,9 +177,9 @@
 }
 
 @media (max-height: 640px) {
-  .leftPanel:has(video) .brand { display: none; }
-  .leftPanel:has(video) .modes { padding: 0; }
-  .leftPanel:has(video) small { font-size: 11px; }
+  .leftPanel .brand { display: none; }
+  .leftPanel .modes { padding: 0; }
+  .leftPanel small { font-size: 11px; }
 }
 
 @media (orientation: landscape) and (max-height: 420px) {
