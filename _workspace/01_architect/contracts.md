@@ -40,49 +40,9 @@
 
 ## C. Worker Messages
 
-### `WorkerRequest` (`= WorkerMessageIn`)
-메인 → Worker로 전달되는 요청.
-
-| 필드          | 타입                                                                                                    | 설명                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `type`        | `'start' \| 'stop' \| 'frame' \| 'set-iso' \| 'set-ec' \| 'set-focal' \| 'set-priority' \| 'sample-spot'` | 메시지 타입                          |
-| `iso?`        | `ISO`                                                                                                   | `set-iso` / `start` 시                |
-| `ec?`         | `EC`                                                                                                    | `set-ec` / `start` 시                 |
-| `focalZoom?`  | `FocalZoom`                                                                                             | `set-focal` 시                        |
-| `priorityF?`  | `FRange \| null`                                                                                        | `set-priority` 시                     |
-| `prioritySS?` | `SSRange \| null`                                                                                       | `set-priority` 시                     |
-| `spotX?`      | `number`                                                                                                | `sample-spot` 시 (0~1 정규화 좌표)    |
-| `spotY?`      | `number`                                                                                                | `sample-spot` 시                      |
-| `frame?`      | `ImageBitmap`                                                                                           | `frame` / `sample-spot` 시. 카메라 프레임. transferable 로 전달. |
-
-### `WorkerResult` (`= WorkerMessageOut`)
-Worker → 메인 응답.
-
-| 필드          | 타입                                                  | 설명                              |
-| ------------- | ----------------------------------------------------- | --------------------------------- |
-| `type`        | `'ev-update' \| 'spot-result' \| 'error' \| 'ready'`  | 메시지 타입                       |
-| `ev?`         | `EV`                                                  | ISO/EC 보정 후 최종 EV            |
-| `evRaw?`      | `EV`                                                  | ISO 100, EC 0 기준 원시 EV        |
-| `zone?`       | `ZoneIndex`                                           | 메인 피사체 Zone                  |
-| `luminance?`  | `number`                                              | 0~1 정규화 평균 휘도              |
-| `timestamp`   | `number`                                              | `performance.now()` (필수)        |
-| `spot?`       | `SpotResult`                                          | `spot-result` 시                  |
-| `error?`      | `string`                                              | `error` 시                        |
-| `pairs?`      | `ComboPairHighlighted[]`                              | `ev-update` 시. 우선순위 하이라이트 적용 완료. UI는 추가 계산 금지 |
-| `iso?`        | `ISO`                                                 | `ev-update` 시. Worker 내부 ISO 그대로 echo |
-| `ec?`         | `EC`                                                  | `ev-update` 시                    |
-| `priorityF?`  | `FRange \| null`                                      | `ev-update` 시                    |
-| `prioritySS?` | `SSRange \| null`                                     | `ev-update` 시                    |
-| `measuredAt?` | `number`                                              | `ev-update` 시. `Date.now()`      |
-
-> 60fps 보장을 위해 Worker는 `ev-update`를 30fps(`PERF.WORKER_INTERVAL_MS`) 주기로 송신.
-> `ev-update` 페이로드는 `EVResult`와 1:1 매핑되며, UI는 그대로 store에 보관할 수 있다.
-
-### `SpotResult`
-사용자가 화면을 탭했을 때 반환.
-- `zone, ev, x, y` — 탭 좌표는 0~1 정규화.
-
----
+메인 스레드가 현재 가이드 또는 스폿 영역을 긴 변 최대 640px로 추출한다.
+측정마다 Worker에 RGBA 순서의 Uint8ClampedArray를 보내며 응답은 선형화한 상대 휘도(number)다.
+Worker가 실패하면 같은 함수를 메인에서 실행한다. 카메라 종료, 영역 변경, 후속 요청 이후 도착한 응답은 무시한다.
 
 ## D. Device DB
 
@@ -114,23 +74,15 @@ Worker → 메인 응답.
 ### `ComboPairHighlighted extends ComboPair`
 - `matchF: boolean` — F 범위 만족.
 - `matchSS: boolean` — SS 범위 만족.
-- ui-engineer: `matchF XOR matchSS` → 글씨 초록, `matchF && matchSS` → 테두리 초록 (PRD 2.2).
 
-### `EVResult`
-Worker가 계산한 노출 결과 종합.
-- `ev`, `evRaw`, `iso`, `ec`.
-- `pairs: ComboPairHighlighted[]` — 모든 조합 + 하이라이트.
-- `priorityF, prioritySS` — 현재 적용된 우선순위.
-- `measuredAt: number` — `Date.now()`.
-
----
+일치하는 값은 밑줄과 색상으로 구별한다. App에서 ISO, EC 또는 목표 Zone이 바뀔 때마다 원본 EV100으로부터 조합을 계산한다.
 
 ## F. Presets
 
 ### `Preset`
 `SAVE PRESET`으로 저장된 슬롯.
 - `id, name`.
-- `iso, ec, focalZoom`.
+- `iso, ec, focalLength35mm`.
 - `priorityF, prioritySS`.
 - `savedAt: number` — `Date.now()`.
 
@@ -140,16 +92,14 @@ Worker가 계산한 노출 결과 종합.
 
 ## G. App State
 
-### `AppState`
-React 전역 상태 (Context 또는 Zustand).
-- `iso, ec, focalZoom, device`.
+### `AppStateValue`
+React Context에서 아래 설정을 관리한다.
+- `iso, ec, focalLength35mm, device`.
 - `priorityF, prioritySS`.
 - `zoneSysEnabled: boolean` — Z-SYS 토글.
-- `lastEV: EV | null`.
-- `measureLog: EVResult[]` — MEASURE 버튼이 push.
-- `presets: Preset[]`.
-
----
+- `selectedZone, lastSelectedZone` — 목표 Zone과 다음 진입 시 복원할 Zone.
+- `theme, presets` — 테마와 프리셋.
+- 원본 측정값과 기준 오프셋은 CameraPreview 세션에서만 유지한다.
 
 ## H. Design Tokens (`src/tokens.ts`)
 
@@ -179,12 +129,3 @@ React 전역 상태 (Context 또는 Zustand).
 ### Performance
 - `PERF.WORKER_INTERVAL_MS` — Worker 송신 주기 (33.3ms).
 - `PERF.UI_THROTTLE_MS` — UI throttle (16.7ms).
-
----
-
-## 바인딩 규칙
-
-1. **하드코딩 금지**: 색상 hex / `44`px / 1/3 스탑 값 등을 토큰 외부에서 직접 쓰지 않는다.
-2. **Worker 양방향 메시지**는 반드시 `WorkerMessageIn` / `WorkerMessageOut` 으로 타입 단언 (`postMessage(msg as WorkerMessageIn)`).
-3. **EVResult.pairs**는 항상 우선순위 하이라이트가 적용된 상태로 메인에 도착해야 한다 (UI는 추가 계산하지 않는다).
-4. **Worker 입력 프레임**은 `ImageBitmap`으로만 전달 (메인에서 `createImageBitmap(video)` 후 transferable로 전송).

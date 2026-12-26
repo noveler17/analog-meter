@@ -29,8 +29,7 @@ export function ZoneBar({
     segments.push(z as ZoneIndex)
   }
 
-  const containerCls =
-    orientation === 'horizontal' ? styles.zoneBarHorizontal : styles.zoneBar
+  const containerCls = orientation === 'horizontal' ? styles.zoneBarHorizontal : styles.zoneBar
 
   return (
     <div

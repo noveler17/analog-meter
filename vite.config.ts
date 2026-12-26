@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'AnalogMeter',
         short_name: 'AnalogMeter',
         description: '전문 사진가를 위한 PWA 노출계',
-        // 디자인 토큰과 일치: 배경=BG_BLACK, 테마=CLOVER_GREEN
-        theme_color: '#00FF41',
+        // 디자인 토큰과 일치: 배경과 상단 브라우저 영역은 BG_BLACK
+        theme_color: '#000000',
         background_color: '#000000',
         display: 'standalone',
         orientation: 'any',

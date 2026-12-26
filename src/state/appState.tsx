@@ -1,36 +1,11 @@
 // AnalogMeter — Global App State (React Context).
-// 모든 다이얼/프리셋/측정 로그 상태를 단일 트리에 보관한다.
-// EVResult shape 은 contracts.md (Section E) 와 1:1 일치.
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useReducer,
-  type ReactNode,
-} from 'react'
-import type {
-  EC,
-  EV,
-  EVResult,
-  FRange,
-  FocalLength35mm,
-  ISO,
-  Preset,
-  SSRange,
-  Device,
-  ZoneIndex,
-} from '../types'
-import { detectDevice, getDeviceById } from '../lib/devices'
+import { useCallback, useEffect, useMemo, useReducer, type ReactNode } from 'react'
+import type { EC, FRange, FocalLength35mm, ISO, Preset, SSRange, Device, ZoneIndex } from '../types'
+import { AppStateContext } from './context'
+import { detectDevice, getMainFocalMm as mainFocal } from '../lib/devices'
 
 export type Theme = 'system' | 'dark' | 'light'
-
-// Main(1x) 렌즈의 35mm 환산 mm. fallback 24 (요즘 폰 기준).
-function mainFocal(device: Device | null): FocalLength35mm {
-  return device?.lenses.find((l) => l.zoomFactor === 1.0)?.focalLength35mm ?? 24
-}
 
 // ---------------------------------------------------------------------------
 // 1. localStorage helpers
@@ -42,13 +17,31 @@ const LAST_ZONE_KEY = 'analog-meter:last-zone'
 const THEME_KEY = 'analog-meter:theme'
 const MAX_PRESETS = 10
 
+function validRange(value: unknown) {
+  return (
+    value === null || (Array.isArray(value) && value.length === 2 && value.every(Number.isFinite))
+  )
+}
+
 function loadPresetsFromStorage(): Preset[] {
   try {
     const raw = localStorage.getItem(PRESET_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed as Preset[]
+    return parsed
+      .filter(
+        (p) =>
+          p &&
+          typeof p.name === 'string' &&
+          typeof p.id === 'string' &&
+          Number.isFinite(p.iso) &&
+          p.iso > 0 &&
+          Number.isFinite(p.ec) &&
+          validRange(p.priorityF) &&
+          validRange(p.prioritySS),
+      )
+      .slice(-MAX_PRESETS)
   } catch {
     return []
   }
@@ -73,8 +66,8 @@ function loadPriorityFromStorage(): PriorityPersist {
     if (!raw) return { f: null, ss: null }
     const parsed = JSON.parse(raw)
     return {
-      f: Array.isArray(parsed?.f) && parsed.f.length === 2 ? (parsed.f as FRange) : null,
-      ss: Array.isArray(parsed?.ss) && parsed.ss.length === 2 ? (parsed.ss as SSRange) : null,
+      f: validRange(parsed?.f) ? (parsed.f as FRange) : null,
+      ss: validRange(parsed?.ss) ? (parsed.ss as SSRange) : null,
     }
   } catch {
     return { f: null, ss: null }
@@ -94,7 +87,7 @@ function loadLastZoneFromStorage(): ZoneIndex {
     const raw = localStorage.getItem(LAST_ZONE_KEY)
     if (raw === null) return 5
     const n = Number(raw)
-    if (Number.isInteger(n) && n >= 0 && n <= 10) return n as ZoneIndex
+    if (Number.isInteger(n) && n >= 3 && n <= 7) return n as ZoneIndex
     return 5
   } catch {
     return 5
@@ -131,16 +124,6 @@ function saveThemeToStorage(t: Theme): void {
 // 2. State shape & reducer
 // ---------------------------------------------------------------------------
 
-export interface SpotMarker {
-  id: string
-  x: number
-  y: number
-  /** ISO/EC 가 반영된 EV (UI 표시용). */
-  ev: EV
-  /** ISO 100 / EC 0 기준 raw EV — Zone 보정에 사용. */
-  evRaw: EV
-}
-
 export interface AppStateValue {
   iso: ISO
   ec: EC
@@ -153,14 +136,7 @@ export interface AppStateValue {
   selectedZone: ZoneIndex | null
   /** 마지막으로 사용자가 선택했던 Zone — 다음에 ZS 켤 때 복원. 영속. */
   lastSelectedZone: ZoneIndex
-  lastEV: EV | null
-  currentZone: ZoneIndex | null
-  measureLog: EVResult[]
   presets: Preset[]
-  /** 마지막으로 수신한 EVResult — MEASURE 버튼이 push 할 페이로드 후보. */
-  liveResult: EVResult | null
-  /** Zone System 모드의 단일 Spot marker (단일 지점만 허용). */
-  spotMarker: SpotMarker | null
   theme: Theme
 }
 
@@ -172,20 +148,9 @@ type Action =
   | { type: 'set-priority'; priorityF: FRange | null; prioritySS: SSRange | null }
   | { type: 'set-zone-sys'; enabled: boolean }
   | { type: 'select-zone'; zone: ZoneIndex }
-  | { type: 'apply-live'; result: EVResult; zone: ZoneIndex }
-  | { type: 'push-measure'; result: EVResult }
-  | { type: 'set-spot'; marker: SpotMarker }
-  | { type: 'clear-spots' }
   | { type: 'set-presets'; presets: Preset[] }
   | { type: 'apply-preset'; preset: Preset; mainMm: FocalLength35mm }
   | { type: 'set-theme'; theme: Theme }
-  | {
-      type: 'init-persist'
-      priorityF: FRange | null
-      prioritySS: SSRange | null
-      lastZone: ZoneIndex
-      theme: Theme
-    }
 
 function reducer(state: AppStateValue, action: Action): AppStateValue {
   switch (action.type) {
@@ -213,13 +178,11 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
             ...state,
             zoneSysEnabled: true,
             selectedZone: state.lastSelectedZone,
-            spotMarker: null,
           }
         : {
             ...state,
             zoneSysEnabled: false,
             selectedZone: null,
-            spotMarker: null,
           }
     case 'select-zone':
       return {
@@ -227,27 +190,6 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
         selectedZone: action.zone,
         lastSelectedZone: action.zone,
       }
-    case 'apply-live':
-      return {
-        ...state,
-        lastEV: action.result.ev,
-        currentZone: action.zone,
-        liveResult: action.result,
-      }
-    case 'push-measure':
-      return {
-        ...state,
-        measureLog: [...state.measureLog, action.result].slice(-50),
-        liveResult: action.result,
-        lastEV: action.result.ev,
-      }
-    case 'set-spot':
-      return {
-        ...state,
-        spotMarker: action.marker,
-      }
-    case 'clear-spots':
-      return { ...state, spotMarker: null }
     case 'set-presets':
       return { ...state, presets: action.presets }
     case 'apply-preset': {
@@ -262,21 +204,13 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
         ...state,
         iso: p.iso,
         ec: p.ec,
-        focalLength35mm: focal,
+        focalLength35mm: Math.max(action.mainMm, focal),
         priorityF: p.priorityF,
         prioritySS: p.prioritySS,
       }
     }
     case 'set-theme':
       return { ...state, theme: action.theme }
-    case 'init-persist':
-      return {
-        ...state,
-        priorityF: action.priorityF,
-        prioritySS: action.prioritySS,
-        lastSelectedZone: action.lastZone,
-        theme: action.theme,
-      }
     default:
       return state
   }
@@ -292,12 +226,7 @@ const initialState: AppStateValue = {
   zoneSysEnabled: false,
   selectedZone: null,
   lastSelectedZone: 5,
-  lastEV: null,
-  currentZone: null,
-  measureLog: [],
   presets: [],
-  liveResult: null,
-  spotMarker: null,
   theme: 'system',
 }
 
@@ -313,38 +242,27 @@ export interface AppStateAPI extends AppStateValue {
   setPriority: (f: FRange | null, ss: SSRange | null) => void
   setZoneSysEnabled: (b: boolean) => void
   setSelectedZone: (z: ZoneIndex) => void
-  applyLive: (result: EVResult, zone: ZoneIndex) => void
-  pushMeasure: (result: EVResult) => void
-  setSpot: (marker: SpotMarker) => void
-  clearSpots: () => void
   setTheme: (t: Theme) => void
   savePreset: (name: string) => void
   loadPreset: (id: string) => void
   deletePreset: (id: string) => void
 }
 
-const AppStateContext = createContext<AppStateAPI | null>(null)
-
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, initialState)
-
-  // 1) 부팅: 디바이스 자동 감지 + Preset/Priority/LastZone/Theme 영속 복원.
-  useEffect(() => {
-    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
-    const detected = detectDevice(ua) ?? getDeviceById('iphone-16')
-    dispatch({ type: 'set-device', device: detected })
-    dispatch({ type: 'set-presets', presets: loadPresetsFromStorage() })
+  const [state, dispatch] = useReducer(reducer, initialState, (initial) => {
+    const device = detectDevice(navigator.userAgent)
     const priority = loadPriorityFromStorage()
-    const lastZone = loadLastZoneFromStorage()
-    const theme = loadThemeFromStorage()
-    dispatch({
-      type: 'init-persist',
+    return {
+      ...initial,
+      device,
+      focalLength35mm: mainFocal(device),
+      presets: loadPresetsFromStorage(),
+      theme: loadThemeFromStorage(),
       priorityF: priority.f,
       prioritySS: priority.ss,
-      lastZone,
-      theme,
-    })
-  }, [])
+      lastSelectedZone: loadLastZoneFromStorage(),
+    }
+  })
 
   // 2) Preset/Priority/LastZone/Theme 변경 시 localStorage 동기화.
   useEffect(() => {
@@ -387,24 +305,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     (z: ZoneIndex) => dispatch({ type: 'select-zone', zone: z }),
     [],
   )
-  const applyLive = useCallback(
-    (result: EVResult, zone: ZoneIndex) =>
-      dispatch({ type: 'apply-live', result, zone }),
-    [],
-  )
-  const pushMeasure = useCallback(
-    (result: EVResult) => dispatch({ type: 'push-measure', result }),
-    [],
-  )
-  const setSpot = useCallback(
-    (marker: SpotMarker) => dispatch({ type: 'set-spot', marker }),
-    [],
-  )
-  const clearSpots = useCallback(() => dispatch({ type: 'clear-spots' }), [])
-  const setTheme = useCallback(
-    (t: Theme) => dispatch({ type: 'set-theme', theme: t }),
-    [],
-  )
+  const setTheme = useCallback((t: Theme) => dispatch({ type: 'set-theme', theme: t }), [])
 
   const savePreset = useCallback(
     (name: string) => {
@@ -421,14 +322,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const updated = [...state.presets, preset].slice(-MAX_PRESETS)
       dispatch({ type: 'set-presets', presets: updated })
     },
-    [
-      state.iso,
-      state.ec,
-      state.focalLength35mm,
-      state.priorityF,
-      state.prioritySS,
-      state.presets,
-    ],
+    [state.iso, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets],
   )
 
   const loadPreset = useCallback(
@@ -463,10 +357,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setPriority,
       setZoneSysEnabled,
       setSelectedZone,
-      applyLive,
-      pushMeasure,
-      setSpot,
-      clearSpots,
       setTheme,
       savePreset,
       loadPreset,
@@ -481,10 +371,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setPriority,
       setZoneSysEnabled,
       setSelectedZone,
-      applyLive,
-      pushMeasure,
-      setSpot,
-      clearSpots,
       setTheme,
       savePreset,
       loadPreset,
@@ -492,15 +378,5 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     ],
   )
 
-  return (
-    <AppStateContext.Provider value={api}>{children}</AppStateContext.Provider>
-  )
-}
-
-export function useAppState(): AppStateAPI {
-  const ctx = useContext(AppStateContext)
-  if (!ctx) {
-    throw new Error('useAppState must be used within AppStateProvider')
-  }
-  return ctx
+  return <AppStateContext.Provider value={api}>{children}</AppStateContext.Provider>
 }
