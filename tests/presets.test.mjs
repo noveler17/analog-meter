@@ -33,3 +33,9 @@ test('keep the newest ten and reuse gaps in suggested names', () => {
   assert.equal(presets[0].name, 'Preset 2')
   assert.equal(nextPresetName(presets), 'Preset 1')
 })
+
+test('restored frames stay within five times the main focal length', () => {
+  for (const mm of [24, 26]) {
+    assert.equal(restorePresets([{ ...legacy, focalLength35mm: 400 }], mm)[0].focalLength35mm, mm * 5)
+  }
+})

@@ -1,5 +1,5 @@
 import { snapEC, snapISO } from '../lib/exposure-engine.ts'
-import { F_STOP_VALUES, SHUTTER_VALUES, STANDARD_FOCALS } from '../tokens.ts'
+import { F_STOP_VALUES, SHUTTER_VALUES, FOCAL_ZOOM_MAX } from '../tokens.ts'
 import type { Preset } from '../types'
 
 export const MAX_PRESETS = 10
@@ -30,7 +30,7 @@ export function restorePresets(data: unknown, mainMm: number): Preset[] {
       name: p.name.trim() || 'Untitled',
       iso: snapISO(p.iso),
       ec: snapEC(p.ec),
-      focalLength35mm: Math.max(mainMm, Math.min(Math.round(mm), Math.max(...STANDARD_FOCALS))),
+      focalLength35mm: Math.max(mainMm, Math.min(Math.round(mm), mainMm * FOCAL_ZOOM_MAX)),
       priorityF: f,
       prioritySS: ss,
       savedAt: Number.isFinite(p.savedAt) ? p.savedAt : 0,

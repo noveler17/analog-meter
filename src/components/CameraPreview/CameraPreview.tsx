@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { startCamera, capture } from '../../lib/camera'
-import { estimateEV100 } from '../../lib/exposure-engine'
+import { startCamera, capture, freezePreview, spotLight, exposureSettings, changedExposure } from '../../lib/camera'
+import { ZONE_ROMAN } from '../../types'
+import { clipping, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
 import type { Point } from '../../lib/geometry'
 import { ZSysToggle } from '../ZoneSystem/ZSysToggle'
 import { SpotMeter } from '../ZoneSystem/SpotMeter'
@@ -11,9 +12,17 @@ import { getMainFocalMm } from '../../lib/devices'
 import { ReferenceModal } from './ReferenceModal'
 import styles from './CameraPreview.module.css'
 
-type Reading = { raw: number; time: string }
+type Reading = { raw: number; id: number; settings: ReturnType<typeof exposureSettings>; image?: HTMLCanvasElement }
+type Props = {
+  onRead: (ev: number | null) => void
+  record: (id: number, stops: number, absolute: number | null) => void
+}
 
-export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void }) {
+function describe(raw: number, offset: number | null) {
+  return offset === null ? raw.toFixed(1) + ' stops vs 18%' : '≈ ' + (raw + offset).toFixed(1) + ' EV₁₀₀'
+}
+
+export function CameraPreview({ onRead, record }: Props) {
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
   const zoom = Math.max(1, mm / getMainFocalMm(device))
@@ -26,11 +35,21 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
   const [notice, setNotice] = useState('')
   const [spot, setSpot] = useState<Point>()
   const [reading, setReading] = useState<Reading | null>(null)
-  const [offset, setOffset] = useState<number | null>(null)
+  const [reference, setReference] = useState<{ offset: number; settings: Reading['settings'] } | null>(null)
+  const offset = reference?.offset ?? null
+  const [expired, setExpired] = useState(false)
   const [referenceOpen, setReferenceOpen] = useState(false)
+
+  const [live, setLive] = useState('')
+  const [compare, setCompare] = useState(false)
+  const [probe, setProbe] = useState<{ point: Point; light: number }>()
+  const frozen = useRef<HTMLCanvasElement>(null)
 
   const clearMeasurement = useCallback(() => {
     pending.current = undefined
+    setLive('')
+    setCompare(false)
+    setProbe(undefined)
     setBusy(false)
     setReferenceOpen(false)
     setSpot(undefined)
@@ -43,7 +62,8 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
     clearMeasurement()
     setReady(false)
     setError(message)
-    setOffset(null)
+    setReference(null)
+    setExpired(false)
   }, [clearMeasurement])
 
   useEffect(() => {
@@ -95,25 +115,71 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
   const frame = zone ? null : mm
   useEffect(clearMeasurement, [frame, clearMeasurement])
 
+  useEffect(() => {
+    if (!ready || reading || busy || notice) return
+    let stopped = false
+    async function sample() {
+      try {
+        if (reference && changedExposure(reference.settings, exposureSettings(video.current!))) {
+          setReference(null)
+          setExpired(true)
+          setLive('')
+          return
+        }
+        const light = await capture(video.current!, zoom, zone ? { x: 0.5, y: 0.5 } : undefined, true)
+        if (!stopped) setLive(clipping(light) || describe(previewStops(light), offset))
+      } catch {
+        if (!stopped) setLive('Waiting for frame…')
+      }
+    }
+    void sample()
+    const timer = window.setInterval(sample, 350)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+    }
+  }, [ready, reading, busy, notice, zoom, zone, offset, reference])
+
+  useEffect(() => {
+    if (!compare || !reading?.image || !frozen.current) return
+    const canvas = frozen.current
+    canvas.width = reading.image.width
+    canvas.height = reading.image.height
+    canvas.getContext('2d')?.drawImage(reading.image, 0, 0)
+  }, [compare, reading])
+
   async function measure(target?: Point) {
     if (!ready || !video.current) return
     const id = Symbol()
     pending.current = id
+    setCompare(false)
+    setProbe(undefined)
     setSpot(target)
+    setLive('')
     setBusy(true)
     setNotice('')
     setReading(null)
     onRead(null)
     try {
-      const light = await capture(video.current, zoom, target)
+      const settings = exposureSettings(video.current)
+      const stale = reference && changedExposure(reference.settings, settings)
+      if (stale) {
+        setReference(null)
+        setExpired(true)
+      }
+      const image = target ? freezePreview(video.current) : undefined
+      const light = image && target ? spotLight(image, target) : await capture(video.current, zoom)
       if (pending.current !== id) return
-      if (light < 0.0005 || light > 0.99) {
-        setNotice(light < 0.5 ? 'Too dark to read' : 'Highlights clipped')
+      if (clipping(light)) {
+        setNotice(clipping(light))
         return
       }
-      const raw = estimateEV100(light)
-      setReading({ raw, time: new Date().toLocaleTimeString([], { hour12: false }) })
-      onRead(raw + (offset ?? 0))
+      const raw = previewStops(light)
+      const timestamp = Date.now()
+      const absolute = stale || offset === null ? null : raw + offset
+      setReading({ raw, id: timestamp, image, settings })
+      onRead(absolute)
+      record(timestamp, raw, absolute)
     } catch {
       if (pending.current === id) {
         endSession('Frame unavailable. Retry and check your reference.')
@@ -123,7 +189,14 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
     }
   }
 
-  const ev = reading && reading.raw + (offset ?? 0)
+  const delta = probe && reading && !clipping(probe.light) ? previewStops(probe.light) - reading.raw : null
+  const mapped = delta === null ? null : classifyZoneByEV(delta + state.selectedZone, 5)
+  const comparison = mapped !== null && delta !== null
+    ? 'Zone ' + ZONE_ROMAN[mapped] + ' · ' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV'
+    : probe ? clipping(probe.light) : 'Tap to compare'
+  const status = compare ? comparison : notice || (busy ? 'Reading…' : reading
+    ? 'Held · ' + describe(reading.raw, offset)
+    : 'Live · ' + (live || 'Waiting…'))
   return (
     <>
       <div
@@ -131,10 +204,13 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
         onClick={(e) => {
           if (!zone || e.target !== e.currentTarget) return
           const rect = e.currentTarget.getBoundingClientRect()
-          void measure({
+          const point = {
             x: (e.clientX - rect.left) / rect.width,
             y: (e.clientY - rect.top) / rect.height,
-          })
+          }
+          if (compare && reading?.image) {
+            setProbe({ point, light: spotLight(reading.image, point) })
+          } else void measure(point)
         }}
       >
         <video ref={video} className={styles.video} playsInline muted autoPlay />
@@ -149,18 +225,17 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
                 }}
               />
             )}
+            {compare && <canvas className={styles.frozen} ref={frozen} />}
             <ZSysToggle enabled={zone} onChange={state.setZoneSysEnabled} />
             {spot && <SpotMeter {...spot} zone={state.selectedZone} />}
-            <output className={styles.status} data-top={spot && spot.y > 0.6}>
-              {notice ||
-                (busy
-                  ? 'Reading…'
-                  : ev !== null
-                    ? '≈ ' + ev.toFixed(1) + ' EV₁₀₀ · ' + reading?.time
-                    : zone
-                      ? 'Tap a spot or measure center'
-                      : 'Frame average · ' + zoom.toFixed(1) + '×')}
-            </output>
+            {probe && mapped !== null && <SpotMeter {...probe.point} zone={mapped} />}
+            {reading && (
+              <button className={styles.resume} onClick={() => {
+                if (zone && !compare) setCompare(true)
+                else clearMeasurement()
+              }}>{zone && !compare ? 'Compare' : 'Resume live'}</button>
+            )}
+            <output className={styles.status} aria-live="off">{status}</output>
           </>
         ) : (
           <div className={styles.errorOverlay} role="status">
@@ -195,15 +270,21 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
             </button>
           </div>
           <small>
-            {offset === null ? 'Uncalibrated' : 'Estimate only'} · Auto exposure may bias EV
+            {compare ? 'Frozen frame · Tap another point to compare' :
+              offset !== null ? 'Estimate only · Auto exposure may bias EV' :
+              expired ? 'Camera exposure changed · Set a new reference' :
+              reading ? 'Set reference for shutter and aperture' :
+              zone ? 'Tap a spot or meter the center' : 'Frame ' + zoom.toFixed(1) + '× · Measure, then set reference'}
           </small>
           {referenceOpen && reading && (
             <ReferenceModal
               calibrated={offset !== null}
               onClose={() => setReferenceOpen(false)}
               onApply={(value) => {
-                setOffset(value === null ? null : value - reading.raw)
-                onRead(value ?? reading.raw)
+                setExpired(false)
+                setReference(value === null ? null : { offset: value - reading.raw, settings: reading.settings })
+                onRead(value)
+                record(reading.id, reading.raw, value)
                 setReferenceOpen(false)
               }}
             />

@@ -3,7 +3,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ComboPairHighlighted, FRange, SSRange } from '../../types'
-import { formatAperture } from '../../lib/exposure-engine'
+import { activePair, formatAperture } from '../../lib/exposure-engine'
 import { SettingsModal } from './SettingsModal'
 import type { Theme } from '../../state/appState'
 import styles from './ComboPairs.module.css'
@@ -45,7 +45,7 @@ export function ComboPairsList({
   const preferred = pairs.find((p) => p.aperture === aperture)
   const best = pairs[0]
   const hasMatch = best?.matchF || best?.matchSS
-  const active = preferred ?? (hasMatch ? best : pairs.find((p) => p.aperture === 8) ?? best)
+  const active = activePair(pairs, aperture)
   const listRef = useRef<HTMLUListElement>(null)
   const activeIndex = active ? pairs.indexOf(active) : -1
 
@@ -87,6 +87,11 @@ export function ComboPairsList({
           {active?.shutterLabel ?? '—'}
         </span>
       </Readout>
+      {ev === null && (
+        <div className={styles.emptyState}>
+          Hold a reading and set a known EV₁₀₀ to see exposure pairs.
+        </div>
+      )}
       {ev !== null && !active && (
         <div className={styles.emptyState}>
           {ev > 0

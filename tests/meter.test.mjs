@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   exposureEV,
   averageLuminance,
-  estimateEV100,
+  previewStops,
   generateCombos,
   formatShutter,
   snapShutter,
@@ -50,7 +50,7 @@ test('linearize before averaging all pixels, including non-stride samples', () =
   const gray = (n) => [n, n, n, 255]
   assert.ok(Math.abs(averageLuminance(Uint8ClampedArray.from(gray(128))) - 0.21586) < 1e-5)
   assert.equal(averageLuminance(Uint8ClampedArray.from([...gray(0), ...gray(255)])), 0.5)
-  assert.equal(estimateEV100(0.25) - estimateEV100(0.125), 1)
+  assert.equal(previewStops(0.25) - previewStops(0.125), 1)
 })
 test('cover crop and zoom exclude invisible edges in both orientations', () => {
   assert.deepEqual(sampleRect(1600, 900, 300, 300, 2), { x: 575, y: 225, width: 450, height: 450 })

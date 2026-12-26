@@ -17,10 +17,14 @@ import type {
 } from '../types'
 
 // ---------------------------------------------------------------------------
-// Encoded preview pixels are not scene luminance. Keep the legacy scale only
-// as a starting estimate, and allow a reference reading for this session.
-export function estimateEV100(linear: number): EV {
-  return Math.log2(linear * 800)
+// Relative preview stops. Absolute EV requires a matching external reading.
+export function previewStops(linear: number): number {
+  return Math.log2(linear / 0.18)
+}
+
+export function clipping(light: number) {
+  if (!Number.isFinite(light) || light < 0.0005) return 'Too dark to read'
+  return light > 0.99 ? 'Highlights clipped' : ''
 }
 
 export function exposureEV(ev100: EV, iso: ISO, ec: EC, zone?: ZoneIndex): EV {
@@ -205,4 +209,10 @@ export function averageLuminance(data: Uint8ClampedArray): number {
     sum += 0.2126 * linear[data[i]] + 0.7152 * linear[data[i + 1]] + 0.0722 * linear[data[i + 2]]
   }
   return data.length ? (sum * 4) / data.length : 0
+}
+
+export function activePair(pairs: ComboPairHighlighted[], aperture: number | null) {
+  const best = pairs[0]
+  return pairs.find(p => p.aperture === aperture) ??
+    (best?.matchF || best?.matchSS ? best : pairs.find(p => p.aperture === 8) ?? best)
 }
