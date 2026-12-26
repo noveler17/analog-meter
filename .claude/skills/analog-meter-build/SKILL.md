@@ -3,21 +3,15 @@ name: analog-meter-build
 description: AnalogMeter 전체 재구축 또는 여러 영역에 걸친 설계 변경과 후속 통합을 조율한다. 단일 수정과 빌드 명령은 직접 처리한다.
 ---
 
-# 통합 작업
+1. 현재 변경분과 실패 지점부터 확인한다. _workspace는 과거 자료다.
+2. 필요한 행과 스킬만 고른다. 기본은 직접 처리하고 독립적인 작업의 위임이 허용될 때만 역할 파일을 읽는다.
 
-1. 현재 소스와 요청을 대조해 바뀌는 경계를 정한다. 부분 재실행은 이전 변경과 실패 지점부터 확인한다. _workspace는 과거 자료로만 참조한다.
-2. 아래에서 필요한 행만 선택한다. 기본은 직접 실행한다. 독립적으로 진행할 일이 있고 위임이 허용된 경우에만 해당 역할에 변경 범위와 검증 조건을 전달한다.
-
-| 변경 범위 | 역할 | 필요한 경우만 읽을 스킬 |
+| 변경 | 스킬 | 위임 시 역할 |
 |---|---|---|
-| 배포 또는 공유 계약 | architect | pwa-scaffold 또는 contracts-design |
-| 카메라와 노출 계산 | engine-engineer | exposure-engine |
-| 조작과 표시 | ui-engineer | analog-ui |
-| 경계 검증 | qa-inspector | integration-verify |
+| 공유 타입·토큰 | contracts-design | architect |
+| 설치·배포 | pwa-scaffold | architect |
+| 카메라·노출 계산 | exposure-engine | engine-engineer |
+| 조작·표시 | analog-ui | ui-engineer |
+| 모듈 간 회귀 | integration-verify | qa-inspector |
 
-3. 공유 계약이 바뀌면 생산자와 소비자에 먼저 알린다. 변경된 동작별로 검증하고 실패 시 해당 경계만 고쳐 재검증한다. 결과와 미검증 범위를 요약한다.
-
-## 테스트 시나리오
-
-- 측정 응답 변경은 Worker 출력부터 화면 표시까지 대조한다.
-- 권한 거부 후 재시도 시 이전 세션의 응답이 새 결과에 섞이지 않는지 확인한다.
+3. 계약 변경은 생산자와 소비자에 함께 반영한다. 결과와 미검증 범위를 요약한다.

@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { formatAperture, formatShutter } from '../../lib/exposure-engine'
+import { MAX_PRESETS, nextPresetName } from '../../state/presets'
+import { useAppState } from '../../state/context'
 import type { Preset } from '../../types'
 import { Modal } from '../Modal'
 import modal from '../Modal.module.css'
@@ -6,81 +9,102 @@ import styles from './PresetPanel.module.css'
 
 interface PresetPanelProps {
   mode: 'save' | 'load'
-  presets: Preset[]
-  onSave: (name: string) => void
   onLoad: (id: string) => void
-  onDelete: (id: string) => void
   onClose: () => void
 }
 
-export function PresetPanel({ mode, presets, onSave, onLoad, onDelete, onClose }: PresetPanelProps) {
-  const [name, setName] = useState(`Preset ${presets.length + 1}`)
+type Settings = Pick<Preset, 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS'>
+
+function Summary({ settings }: { settings: Settings }) {
+  const { iso, ec, focalLength35mm, priorityF, prioritySS } = settings
+  const priorities = [
+    priorityF?.map(formatAperture).join('–'),
+    prioritySS?.map(formatShutter).join('–'),
+  ].filter(Boolean)
+  return (
+    <span className={styles.slotMeta}>
+      ISO {iso} · EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)} · {Math.round(focalLength35mm)}mm
+      {priorities.length > 0 && <span>Priority {priorities.join(' · ')}</span>}
+    </span>
+  )
+}
+
+export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
+  const state = useAppState()
+  const { presets } = state
+  const [name, setName] = useState(() => nextPresetName(presets))
+  const [temporary, setTemporary] = useState(false)
+  const replacing = presets.length >= MAX_PRESETS ? presets[0] : null
+
   return (
     <Modal title={mode === 'save' ? 'SAVE PRESET' : 'LOAD PRESET'} onClose={onClose}>
+      {temporary && (
+        <p role="alert">Storage unavailable. This change lasts only until you reload.</p>
+      )}
       {mode === 'save' ? (
-        <form className={modal.form} onSubmit={(event) => {
-          event.preventDefault()
-          onSave(name.trim())
-          onClose()
-        }}>
-          <div className={modal.body}>
-            <label className={modal.field}>
-              Preset name
-              <input
-                className={modal.input}
-                type="text"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Preset name"
-                maxLength={32}
-              />
-            </label>
-            {presets.length >= 10 && <strong>Saving will replace your oldest preset.</strong>}
-          </div>
-          <footer className={modal.actions}>
-            <button className={modal.primary} type="submit">{presets.length >= 10 ? 'Replace' : 'Save'}</button>
-          </footer>
-        </form>
+        !temporary && (
+          <form
+            className={modal.form}
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (state.savePreset(name.trim() || nextPresetName(presets))) onClose()
+              else setTemporary(true)
+            }}
+          >
+            <div className={modal.body}>
+              <Summary settings={state} />
+              <label className={modal.field}>
+                Preset name
+                <input
+                  className={modal.input}
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Preset name"
+                  maxLength={32}
+                />
+              </label>
+              <p className={modal.hint}>Settings only. Readings and reference offsets are excluded.</p>
+              {replacing && <strong>Replace oldest preset “{replacing.name}”?</strong>}
+            </div>
+            <footer className={modal.actions}>
+              <button className={modal.primary} type="submit">
+                {replacing ? 'Replace' : 'Save'}
+              </button>
+            </footer>
+          </form>
+        )
       ) : (
         <ul className={styles.slotList}>
-          {presets.length === 0 ? (
-            <li className={styles.slotEmpty}>No presets saved.</li>
-          ) : (
-            presets
-              .slice()
-              .sort((a, b) => b.savedAt - a.savedAt)
-              .map((p) => (
-                <li key={p.id} className={styles.slot}>
-                  <button
-                    type="button"
-                    className={styles.slotLoad}
-                    onClick={() => {
-                      onLoad(p.id)
-                      onClose()
-                    }}
-                  >
-                    <span className={styles.slotName}>{p.name}</span>
-                    <span className={styles.slotMeta}>
-                      ISO {p.iso} · EC {p.ec >= 0 ? '+' : ''}
-                      {p.ec.toFixed(1)} · {Math.round(p.focalLength35mm)}mm
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.slotDelete}
-                    onClick={() => {
-                      if (window.confirm('Delete ' + p.name + '?')) onDelete(p.id)
-                    }}
-                    aria-label={`Delete preset ${p.name}`}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
-                    </svg>
-                  </button>
-                </li>
-              ))
-          )}
+          {presets.length === 0 && <li className={styles.slotEmpty}>No presets saved.</li>}
+          {presets.slice().reverse().map((p) => (
+            <li key={p.id} className={styles.slot}>
+              <button
+                type="button"
+                className={styles.slotLoad}
+                onClick={() => {
+                  onLoad(p.id)
+                  onClose()
+                }}
+              >
+                <span className={styles.slotName}>{p.name}</span>
+                <Summary settings={p} />
+              </button>
+              <button
+                type="button"
+                className={styles.slotDelete}
+                onClick={() => {
+                  if (window.confirm('Delete ' + p.name + '?')) setTemporary(!state.deletePreset(p.id))
+                }}
+                aria-label={`Delete preset ${p.name}`}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                </svg>
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </Modal>

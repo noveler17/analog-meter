@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { startCamera, capture } from '../../lib/camera'
 import { estimateEV100 } from '../../lib/exposure-engine'
 import type { Point } from '../../lib/geometry'
@@ -11,96 +11,115 @@ import { getMainFocalMm } from '../../lib/devices'
 import { ReferenceModal } from './ReferenceModal'
 import styles from './CameraPreview.module.css'
 
-type Reading = { raw: number; spot?: Point; time: string }
+type Reading = { raw: number; time: string }
 
 export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void }) {
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
   const zoom = Math.max(1, mm / getMainFocalMm(device))
   const video = useRef<HTMLVideoElement>(null)
-  const sequence = useRef(0)
-  const [attempt, retry] = useState(0)
+  const pending = useRef<symbol>()
+  const supported = typeof navigator.mediaDevices?.getUserMedia === 'function'
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [spot, setSpot] = useState<Point>()
   const [reading, setReading] = useState<Reading | null>(null)
   const [offset, setOffset] = useState<number | null>(null)
   const [referenceOpen, setReferenceOpen] = useState(false)
 
+  const clearMeasurement = useCallback(() => {
+    pending.current = undefined
+    setBusy(false)
+    setReferenceOpen(false)
+    setSpot(undefined)
+    setReading(null)
+    setNotice('')
+    onRead(null)
+  }, [onRead])
+
+  const endSession = useCallback((message: string) => {
+    clearMeasurement()
+    setReady(false)
+    setError(message)
+    setOffset(null)
+  }, [clearMeasurement])
+
   useEffect(() => {
+    if (error) return
     const controller = new AbortController()
     const { signal } = controller
     const fail = (message: string) => {
       if (signal.aborted) return
       controller.abort()
-      sequence.current++
-      setReady(false)
-      setBusy(false)
-      setError(message)
-      setReading(null)
-      setOffset(null)
-      setReferenceOpen(false)
-      onRead(null)
+      endSession(message)
     }
-    setError('')
-    void startCamera(video.current!, signal, () => fail('Camera disconnected.'))
-      .then(() => {
-        if (!signal.aborted) setReady(true)
-      })
-      .catch((err) =>
-        fail(
-          err.name === 'NotAllowedError'
-            ? 'Allow camera access in site settings, then retry.'
-            : err.name === 'NotFoundError'
-              ? 'No camera found. Connect one or use Manual EV.'
-              : 'Camera unavailable. Check permissions and close other camera apps.',
-        ),
-      )
     const pause = () => {
-      if (document.hidden) fail('Camera paused for privacy.')
+      if (document.hidden) fail('Camera paused for privacy. Reference cleared.')
+    }
+    const player = video.current!
+    async function connect() {
+      // Skip a mount that was immediately cleaned up (including React StrictMode).
+      await Promise.resolve()
+      if (signal.aborted) return
+      if (document.hidden) return pause()
+      try {
+        await startCamera(player, signal, () => fail('Camera disconnected. Reference cleared.'))
+        if (signal.aborted) return
+        player.addEventListener('pause', () => fail('Video paused. Reference cleared.'), { signal })
+        setReady(true)
+      } catch (err) {
+        if (!supported) {
+          fail(window.isSecureContext
+            ? 'Camera access is unavailable in this browser. Use Manual EV.'
+            : 'Camera requires HTTPS or localhost. Use Manual EV.')
+        } else if (err instanceof DOMException && err.name === 'NotAllowedError') {
+          fail('Allow camera access in site settings, then retry.')
+        } else if (err instanceof DOMException && err.name === 'NotFoundError') {
+          fail('No camera found. Connect one or use Manual EV.')
+        } else {
+          fail('Camera unavailable. Close other camera apps and retry.')
+        }
+      }
     }
     document.addEventListener('visibilitychange', pause, { signal })
-    const cancel = () => {
+    void connect()
+    return () => {
       controller.abort()
-      sequence.current++
+      pending.current = undefined
     }
-    return cancel
-  }, [attempt, onRead])
+  }, [error, endSession, supported])
 
-  useEffect(() => {
-    sequence.current++
-    setBusy(false)
-    setReading(null)
-    setNotice('')
-    onRead(null)
-  }, [zone, mm, onRead])
+  // Frame size only affects the average, never the spot sample.
+  const frame = zone ? null : mm
+  useEffect(clearMeasurement, [frame, clearMeasurement])
 
-  async function measure(spot?: Point) {
+  async function measure(target?: Point) {
     if (!ready || !video.current) return
-    const id = ++sequence.current
+    const id = Symbol()
+    pending.current = id
+    setSpot(target)
     setBusy(true)
     setNotice('')
     setReading(null)
     onRead(null)
     try {
-      const light = await capture(video.current, zoom, spot)
-      if (sequence.current !== id) return
+      const light = await capture(video.current, zoom, target)
+      if (pending.current !== id) return
       if (light < 0.0005 || light > 0.99) {
         setNotice(light < 0.5 ? 'Too dark to read' : 'Highlights clipped')
         return
       }
       const raw = estimateEV100(light)
-      setReading({ raw, spot, time: new Date().toLocaleTimeString([], { hour12: false }) })
+      setReading({ raw, time: new Date().toLocaleTimeString([], { hour12: false }) })
       onRead(raw + (offset ?? 0))
     } catch {
-      if (sequence.current === id) {
-        setReady(false)
-        setOffset(null)
-        retry((n) => n + 1)
+      if (pending.current === id) {
+        endSession('Frame unavailable. Retry and check your reference.')
       }
     } finally {
-      if (sequence.current === id) setBusy(false)
+      if (pending.current === id) setBusy(false)
     }
   }
 
@@ -128,16 +147,8 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
               />
             )}
             <ZSysToggle enabled={zone} onChange={state.setZoneSysEnabled} />
-            {reading?.spot && (
-              <SpotMeter
-                {...reading.spot}
-                zone={state.lastSelectedZone}
-                ev={ev!}
-                selected
-                onSelect={() => void measure(reading.spot)}
-              />
-            )}
-            <output className={styles.status}>
+            {spot && <SpotMeter {...spot} zone={state.selectedZone} />}
+            <output className={styles.status} data-top={spot && spot.y > 0.6}>
               {notice ||
                 (busy
                   ? 'Reading…'
@@ -151,7 +162,9 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
         ) : (
           <div className={styles.errorOverlay} role="status">
             {error || 'Waiting for camera access…'}
-            {error && <button onClick={() => retry((n) => n + 1)}>Retry camera</button>}
+            {error && supported && (
+              <button onClick={() => setError('')}>Retry camera</button>
+            )}
           </div>
         )}
       </div>
@@ -159,20 +172,18 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
         <>
           {zone ? (
             <ZoneBar
-              orientation="horizontal"
-              currentZone={null}
               selectedZone={state.selectedZone}
               onSelectZone={state.setSelectedZone}
             />
           ) : (
-            <FocalDial value={mm} onChange={state.setFocalLength35mm} device={device} />
+            <FocalDial />
           )}
           <div className={styles.controls}>
             <button
               disabled={busy}
-              onClick={() => void measure(zone ? (reading?.spot ?? { x: 0.5, y: 0.5 }) : undefined)}
+              onClick={() => void measure(zone ? (spot ?? { x: 0.5, y: 0.5 }) : undefined)}
             >
-              {busy ? 'Reading…' : zone ? (reading ? 'Remeasure spot' : 'Meter center') : 'Measure'}
+              {busy ? 'Reading…' : zone ? (spot ? 'Remeasure spot' : 'Meter center') : 'Measure'}
             </button>
             <button disabled={!reading} onClick={() => setReferenceOpen(true)}>
               {offset === null

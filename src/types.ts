@@ -1,7 +1,4 @@
 // AnalogMeter — Shared Type Contracts
-// 이 파일은 engine-engineer (Web Worker)와 ui-engineer (React) 양쪽이
-// 바인딩 참조로 사용한다. 변경 시 반드시 _workspace/01_architect/contracts.md
-// 도 함께 갱신할 것.
 
 // ---------------------------------------------------------------------------
 // 1. Scalar aliases — 의미 있는 이름으로 number를 재포장하여 가독성 확보

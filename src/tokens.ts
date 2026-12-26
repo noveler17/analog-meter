@@ -145,7 +145,9 @@ export const SHUTTER_VALUES = [
   1 / 4000, 1 / 5000, 1 / 6400, 1 / 8000,
 ] as const
 
-/** 줌 배율 범위 (PRD 2.3). */
+/** Frame 다이얼의 표준 35mm 환산 초점 거리(mm). */
+export const STANDARD_FOCALS: readonly number[] = [13, 18, 24, 28, 35, 50, 70, 85, 120, 200, 400]
+
 export const FOCAL_ZOOM_MIN = 1.0 as const
 export const FOCAL_ZOOM_MAX = 5.0 as const
 

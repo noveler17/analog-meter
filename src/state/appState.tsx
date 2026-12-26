@@ -1,7 +1,8 @@
 // AnalogMeter — Global App State (React Context).
 
-import { useCallback, useEffect, useMemo, useReducer, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 import type { EC, FRange, FocalLength35mm, ISO, Preset, SSRange, Device, ZoneIndex } from '../types'
+import { MAX_PRESETS, priorities, restorePresets } from './presets'
 import { AppStateContext } from './context'
 import { detectDevice, getMainFocalMm as mainFocal } from '../lib/devices'
 
@@ -15,43 +16,12 @@ const PRESET_KEY = 'analog-meter:presets'
 const PRIORITY_KEY = 'analog-meter:priority'
 const LAST_ZONE_KEY = 'analog-meter:last-zone'
 const THEME_KEY = 'analog-meter:theme'
-const MAX_PRESETS = 10
 
-function validRange(value: unknown) {
-  return (
-    value === null || (Array.isArray(value) && value.length === 2 && value.every(Number.isFinite))
-  )
-}
-
-function loadPresetsFromStorage(): Preset[] {
+function readJSON(key: string): unknown {
   try {
-    const raw = localStorage.getItem(PRESET_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed
-      .filter(
-        (p) =>
-          p &&
-          typeof p.name === 'string' &&
-          typeof p.id === 'string' &&
-          Number.isFinite(p.iso) &&
-          p.iso > 0 &&
-          Number.isFinite(p.ec) &&
-          validRange(p.priorityF) &&
-          validRange(p.prioritySS),
-      )
-      .slice(-MAX_PRESETS)
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
   } catch {
-    return []
-  }
-}
-
-function savePresetsToStorage(presets: Preset[]): void {
-  try {
-    localStorage.setItem(PRESET_KEY, JSON.stringify(presets))
-  } catch {
-    // private mode / quota — 메모리 폴백 (state 는 유지됨).
+    return null
   }
 }
 
@@ -60,26 +30,21 @@ interface PriorityPersist {
   ss: SSRange | null
 }
 
-function loadPriorityFromStorage(): PriorityPersist {
+function writeSetting(key: string, value: string) {
   try {
-    const raw = localStorage.getItem(PRIORITY_KEY)
-    if (!raw) return { f: null, ss: null }
-    const parsed = JSON.parse(raw)
-    return {
-      f: validRange(parsed?.f) ? (parsed.f as FRange) : null,
-      ss: validRange(parsed?.ss) ? (parsed.ss as SSRange) : null,
-    }
+    localStorage.setItem(key, value)
+    return true
   } catch {
-    return { f: null, ss: null }
+    return false
   }
 }
 
-function savePriorityToStorage(p: PriorityPersist): void {
-  try {
-    localStorage.setItem(PRIORITY_KEY, JSON.stringify(p))
-  } catch {
-    /* ignore */
-  }
+// A fallback from a failed read must never replace the saved value on mount.
+function useSaveOnChange(key: string, value: string) {
+  const previous = useRef(value)
+  useEffect(() => {
+    if (value !== previous.current && writeSetting(key, value)) previous.current = value
+  }, [key, value])
 }
 
 function loadLastZoneFromStorage(): ZoneIndex {
@@ -94,14 +59,6 @@ function loadLastZoneFromStorage(): ZoneIndex {
   }
 }
 
-function saveLastZoneToStorage(z: ZoneIndex): void {
-  try {
-    localStorage.setItem(LAST_ZONE_KEY, String(z))
-  } catch {
-    /* ignore */
-  }
-}
-
 function loadThemeFromStorage(): Theme {
   try {
     const raw = localStorage.getItem(THEME_KEY)
@@ -109,14 +66,6 @@ function loadThemeFromStorage(): Theme {
     return 'system'
   } catch {
     return 'system'
-  }
-}
-
-function saveThemeToStorage(t: Theme): void {
-  try {
-    localStorage.setItem(THEME_KEY, t)
-  } catch {
-    /* ignore */
   }
 }
 
@@ -132,10 +81,8 @@ export interface AppStateValue {
   priorityF: FRange | null
   prioritySS: SSRange | null
   zoneSysEnabled: boolean
-  /** Zone System 모드에서 사용자가 선택한 목표 Zone. */
-  selectedZone: ZoneIndex | null
-  /** 마지막으로 사용자가 선택했던 Zone — 다음에 ZS 켤 때 복원. 영속. */
-  lastSelectedZone: ZoneIndex
+  /** Target retained when Zone System is switched off. */
+  selectedZone: ZoneIndex
   presets: Preset[]
   theme: Theme
 }
@@ -144,12 +91,11 @@ type Action =
   | { type: 'set-iso'; iso: ISO }
   | { type: 'set-ec'; ec: EC }
   | { type: 'set-focal-length'; focalLength35mm: FocalLength35mm }
-  | { type: 'set-device'; device: Device | null }
   | { type: 'set-priority'; priorityF: FRange | null; prioritySS: SSRange | null }
   | { type: 'set-zone-sys'; enabled: boolean }
   | { type: 'select-zone'; zone: ZoneIndex }
   | { type: 'set-presets'; presets: Preset[] }
-  | { type: 'apply-preset'; preset: Preset; mainMm: FocalLength35mm }
+  | { type: 'apply-preset'; preset: Preset }
   | { type: 'set-theme'; theme: Theme }
 
 function reducer(state: AppStateValue, action: Action): AppStateValue {
@@ -160,11 +106,6 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
       return { ...state, ec: action.ec }
     case 'set-focal-length':
       return { ...state, focalLength35mm: action.focalLength35mm }
-    case 'set-device': {
-      const nextMain = mainFocal(action.device)
-      const focal = state.focalLength35mm > 0 ? state.focalLength35mm : nextMain
-      return { ...state, device: action.device, focalLength35mm: focal }
-    }
     case 'set-priority':
       return {
         ...state,
@@ -172,39 +113,18 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
         prioritySS: action.prioritySS,
       }
     case 'set-zone-sys':
-      // 토글 ON 시 기본/마지막 zone 복원(기본 Zone V). OFF 시 spot/selection 정리.
-      return action.enabled
-        ? {
-            ...state,
-            zoneSysEnabled: true,
-            selectedZone: state.lastSelectedZone,
-          }
-        : {
-            ...state,
-            zoneSysEnabled: false,
-            selectedZone: null,
-          }
+      return { ...state, zoneSysEnabled: action.enabled }
     case 'select-zone':
-      return {
-        ...state,
-        selectedZone: action.zone,
-        lastSelectedZone: action.zone,
-      }
+      return { ...state, selectedZone: action.zone }
     case 'set-presets':
       return { ...state, presets: action.presets }
     case 'apply-preset': {
       const p = action.preset
-      const focal =
-        typeof p.focalLength35mm === 'number' && p.focalLength35mm > 0
-          ? p.focalLength35mm
-          : typeof p.focalZoom === 'number'
-            ? p.focalZoom * action.mainMm
-            : action.mainMm
       return {
         ...state,
         iso: p.iso,
         ec: p.ec,
-        focalLength35mm: Math.max(action.mainMm, focal),
+        focalLength35mm: p.focalLength35mm,
         priorityF: p.priorityF,
         prioritySS: p.prioritySS,
       }
@@ -224,8 +144,7 @@ const initialState: AppStateValue = {
   priorityF: null,
   prioritySS: null,
   zoneSysEnabled: false,
-  selectedZone: null,
-  lastSelectedZone: 5,
+  selectedZone: 5,
   presets: [],
   theme: 'system',
 }
@@ -238,58 +157,42 @@ export interface AppStateAPI extends AppStateValue {
   setISO: (v: ISO) => void
   setEC: (v: EC) => void
   setFocalLength35mm: (v: FocalLength35mm) => void
-  setDevice: (d: Device | null) => void
   setPriority: (f: FRange | null, ss: SSRange | null) => void
   setZoneSysEnabled: (b: boolean) => void
   setSelectedZone: (z: ZoneIndex) => void
   setTheme: (t: Theme) => void
-  savePreset: (name: string) => void
+  savePreset: (name: string) => boolean
   loadPreset: (id: string) => void
-  deletePreset: (id: string) => void
+  deletePreset: (id: string) => boolean
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState, (initial) => {
     const device = detectDevice(navigator.userAgent)
-    const priority = loadPriorityFromStorage()
+    const mainMm = mainFocal(device)
+    const stored = readJSON(PRIORITY_KEY) as Partial<PriorityPersist> | null
+    const priority = priorities(stored?.f, stored?.ss)
     return {
       ...initial,
       device,
-      focalLength35mm: mainFocal(device),
-      presets: loadPresetsFromStorage(),
+      focalLength35mm: mainMm,
+      presets: restorePresets(readJSON(PRESET_KEY), mainMm),
       theme: loadThemeFromStorage(),
       priorityF: priority.f,
       prioritySS: priority.ss,
-      lastSelectedZone: loadLastZoneFromStorage(),
+      selectedZone: loadLastZoneFromStorage(),
     }
   })
 
-  // 2) Preset/Priority/LastZone/Theme 변경 시 localStorage 동기화.
-  useEffect(() => {
-    savePresetsToStorage(state.presets)
-  }, [state.presets])
-
-  useEffect(() => {
-    savePriorityToStorage({ f: state.priorityF, ss: state.prioritySS })
-  }, [state.priorityF, state.prioritySS])
-
-  useEffect(() => {
-    saveLastZoneToStorage(state.lastSelectedZone)
-  }, [state.lastSelectedZone])
-
-  useEffect(() => {
-    saveThemeToStorage(state.theme)
-  }, [state.theme])
+  useSaveOnChange(PRIORITY_KEY, JSON.stringify({ f: state.priorityF, ss: state.prioritySS }))
+  useSaveOnChange(LAST_ZONE_KEY, String(state.selectedZone))
+  useSaveOnChange(THEME_KEY, state.theme)
 
   // 3) 액션 디스패처 — 안정 참조.
   const setISO = useCallback((v: ISO) => dispatch({ type: 'set-iso', iso: v }), [])
   const setEC = useCallback((v: EC) => dispatch({ type: 'set-ec', ec: v }), [])
   const setFocalLength35mm = useCallback(
     (v: FocalLength35mm) => dispatch({ type: 'set-focal-length', focalLength35mm: v }),
-    [],
-  )
-  const setDevice = useCallback(
-    (d: Device | null) => dispatch({ type: 'set-device', device: d }),
     [],
   )
   const setPriority = useCallback(
@@ -307,44 +210,44 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   )
   const setTheme = useCallback((t: Theme) => dispatch({ type: 'set-theme', theme: t }), [])
 
+  const updatePresets = useCallback((presets: Preset[]) => {
+    dispatch({ type: 'set-presets', presets })
+    return writeSetting(PRESET_KEY, JSON.stringify(presets))
+  }, [])
+
   const savePreset = useCallback(
     (name: string) => {
+      const savedAt = Date.now()
       const preset: Preset = {
-        id: `preset-${Date.now()}`,
-        name: name || `Preset ${state.presets.length + 1}`,
+        id: `preset-${savedAt}`,
+        name,
         iso: state.iso,
         ec: state.ec,
         focalLength35mm: state.focalLength35mm,
         priorityF: state.priorityF,
         prioritySS: state.prioritySS,
-        savedAt: Date.now(),
+        savedAt,
       }
       const updated = [...state.presets, preset].slice(-MAX_PRESETS)
-      dispatch({ type: 'set-presets', presets: updated })
+      return updatePresets(updated)
     },
-    [state.iso, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets],
+    [state.iso, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets, updatePresets],
   )
 
   const loadPreset = useCallback(
     (id: string) => {
       const preset = state.presets.find((p) => p.id === id)
-      if (preset) {
-        dispatch({
-          type: 'apply-preset',
-          preset,
-          mainMm: mainFocal(state.device),
-        })
-      }
+      if (preset) dispatch({ type: 'apply-preset', preset })
     },
-    [state.presets, state.device],
+    [state.presets],
   )
 
   const deletePreset = useCallback(
     (id: string) => {
       const updated = state.presets.filter((p) => p.id !== id)
-      dispatch({ type: 'set-presets', presets: updated })
+      return updatePresets(updated)
     },
-    [state.presets],
+    [state.presets, updatePresets],
   )
 
   const api = useMemo<AppStateAPI>(
@@ -353,7 +256,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setISO,
       setEC,
       setFocalLength35mm,
-      setDevice,
       setPriority,
       setZoneSysEnabled,
       setSelectedZone,
@@ -367,7 +269,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setISO,
       setEC,
       setFocalLength35mm,
-      setDevice,
       setPriority,
       setZoneSysEnabled,
       setSelectedZone,

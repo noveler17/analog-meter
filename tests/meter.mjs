@@ -1,21 +1,33 @@
+import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { webkit } from 'playwright'
 import { createServer } from 'vite'
 
 const browser = await webkit.launch()
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
-try {
-  await server.listen()
+
+before(() => server.listen())
+after(async () => {
+  await browser.close()
+  await server.close()
+})
+
+async function meter(t) {
   const page = await browser.newPage({ viewport: { width: 375, height: 667 } })
   page.setDefaultTimeout(5000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  t.after(async () => {
+    await page.close()
+    assert.deepEqual(errors, [])
+  })
 
   // 실제 장치 없이 거부 → 허용 → 영상 밝기 변경을 재현한다.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'mediaDevices', {
       value: {
         async getUserMedia() {
+          window.cameraRequests = (window.cameraRequests || 0) + 1
           if (!window.allowed) throw new DOMException('blocked', 'NotAllowedError')
           const canvas = document.createElement('canvas')
           canvas.width = 640
@@ -24,10 +36,16 @@ try {
           const paint = () => {
             context.fillStyle = window.light || '#777'
             context.fillRect(0, 0, 640, 480)
+            if (window.right) {
+              context.fillStyle = window.right
+              context.fillRect(430, 0, 210, 480)
+            }
           }
           paint()
-          setInterval(paint, 50)
-          return canvas.captureStream(12)
+          const stream = canvas.captureStream(12)
+          const timer = setInterval(() => stream.active ? paint() : clearInterval(timer), 50)
+          window.lastTrack = stream.getVideoTracks()[0]
+          return stream
         },
       },
     })
@@ -38,22 +56,121 @@ try {
   const retry = async () => {
     await click(/^Camera$/)
     await button('Retry camera').waitFor()
+    assert.equal(await page.evaluate(() => window.cameraRequests), 1)
     await page.evaluate(() => { window.allowed = true })
     await click('Retry camera')
     await click(/^Measure$/)
     await page.locator('main li').first().waitFor()
   }
-  const ev = async () => Number((await page.getByText(/^EV /).innerText()).slice(3))
+  const ev = async () => Number((await page.locator('main').getByText(/^EV /).innerText()).slice(3))
   const values = () => page.getByRole('slider').evaluateAll(items => items.map(el => el.getAttribute('aria-valuenow')))
 
+  const result = page.locator('main output')
+  const activePair = page.getByRole('radiogroup').getByRole('radio', { checked: true })
+  const iso = page.getByRole('slider', { name: 'ISO sensitivity' })
+  return { page, button, click, retry, ev, values, result, activePair, iso }
+}
+
+test('manual EV limits, fallback selection and keyboard navigation', async t => {
+  const { page, button, activePair, result } = await meter(t)
+  await activePair.press('ArrowRight')
+  assert.match(await result.innerText(), /f\/9/)
+  await activePair.press('Tab')
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'ISO sensitivity')
+  const manual = page.getByRole('slider', { name: /Manual EV/ })
+  await manual.press('Home')
+  assert(await button(/Decrease by/).isDisabled())
+  await page.getByText('f/9 out of range').waitFor()
+  await activePair.click()
+  await page.getByText('2 pairs · Select an aperture').waitFor()
+  assert.match(await page.locator('main li').last().innerText(), /f\/1\.4\s*30"/)
+  await manual.press('End')
+  assert(await button(/Increase by/).isDisabled())
+  await page.getByText('f/1.2 out of range').waitFor()
+  await manual.press('Home')
+  assert.match(await result.innerText(), /f\/1\.2/)
+  const compensation = page.getByRole('slider', { name: 'Exposure compensation' })
+  await compensation.press('ArrowRight')
+  await page.getByText('Only available pair').waitFor()
+  await compensation.press('ArrowRight')
+  await page.getByText(/Too dark · Raise ISO/).waitFor()
+  await compensation.press('ArrowLeft')
+  assert.match(await result.innerText(), /f\/1\.2/)
+})
+
+test('theme and priority changes preserve or reset the aperture independently', async t => {
+  const { page, click, result } = await meter(t)
+  const choose = async aperture => page.locator('main li label')
+    .filter({ has: page.getByText(aperture, { exact: true }) }).click()
+  await choose('f/1.6')
+  const chosen = await result.innerText()
+  await click(/^Settings$/)
+  await page.getByRole('radio', { name: 'DARK' }).check()
+  await click('APPLY')
+  assert.equal(await result.innerText(), chosen)
+
+  await click(/^Settings$/)
+  await page.getByRole('radio', { name: 'SYSTEM' }).check()
+  await page.getByRole('checkbox', { name: /Aperture/i }).check()
+  assert(await page.getByRole('combobox').evaluateAll(items => items.every(el => el.offsetHeight >= 44)))
+  await page.getByRole('combobox').first().selectOption('4')
+  await click('APPLY')
+  assert.match(await result.innerText(), /f\/4\n/)
+  await choose('f/5.6')
+  await click(/^Settings$/)
+  await click('APPLY')
+  assert.match(await result.innerText(), /f\/5\.6/)
+  await click(/^Settings$/)
+  await page.getByRole('checkbox', { name: /Aperture/i }).uncheck()
+  await click('APPLY')
+  assert.match(await result.innerText(), /f\/8/)
+})
+
+test('camera permission, reference validation, reset and interrupted video', async t => {
+  const { page, retry, button, click, ev, result, iso } = await meter(t)
   await retry()
   const normal = await ev()
-  const iso = page.getByRole('slider', { name: 'ISO sensitivity' })
+  const reference = button('Set reference')
+  const referenceInput = page.getByRole('spinbutton')
+  await reference.press('Enter')
+  assert(await referenceInput.evaluate(el => el === document.activeElement))
+  await referenceInput.fill('26')
+  await page.keyboard.press('Enter')
+  assert(await referenceInput.evaluate(el => !el.validity.valid))
+  await referenceInput.fill('15')
+  await page.keyboard.press('Enter')
+  assert.equal(await ev(), 15)
+  assert(await button(/^Offset/).evaluate(el => el === document.activeElement))
+  await click(/^Offset/)
+  await referenceInput.fill('12')
+  await click(/^Cancel$/i)
+  assert.equal(await ev(), 15)
+  await click(/^Offset/)
+  await click(/^Reset$/i)
+  assert.equal(await ev(), normal)
+
+  await click('Set reference')
+  await referenceInput.fill('13')
+  await page.keyboard.press('Enter')
+  await page.locator('video').evaluate(video => video.pause())
+  await button('Retry camera').waitFor()
+  assert.equal(await result.count(), 0)
+  assert.equal(await page.evaluate(() => window.lastTrack.readyState), 'ended')
+  await click('Retry camera')
+  await click(/^Measure$/)
+  assert.equal(await ev(), normal)
+  assert(await reference.isEnabled())
+
   await iso.press('ArrowRight')
   assert.equal(await iso.getAttribute('aria-valuenow'), '125')
   await iso.press('ArrowLeft')
   assert.equal(await ev(), normal)
+})
 
+test('zone placement, failed spot recovery and disconnect', async t => {
+  const { page, retry, button, click, ev, result } = await meter(t)
+  await retry()
+  const normal = await ev()
   await click('Toggle Zone System')
   await button('Meter center').waitFor()
   await click('Select Zone III')
@@ -62,17 +179,47 @@ try {
   assert.equal(await ev(), normal + 2)
   await click('Select Zone VII')
   assert.equal(await ev(), normal - 2)
-  await page.evaluate(() => { window.light = '#eee' })
-  await page.locator('video').evaluate(async video => {
-    for (let i = 0; i < 3; i++) await new Promise(resolve => video.requestVideoFrameCallback(resolve))
-  })
+  const scene = async (light, right) => {
+    await page.locator('video').evaluate(async (video, colors) => {
+      Object.assign(window, colors)
+      for (let i = 0; i < 3; i++) await new Promise(resolve => video.requestVideoFrameCallback(resolve))
+    }, { light, right })
+  }
+  await scene('#eee')
   assert.equal(await ev(), normal - 2)
   await click('Remeasure spot')
   await button('Remeasure spot').waitFor()
-  assert(await ev() > normal - 2)
-  await click('Toggle Zone System')
-  await page.getByText('Measure to see exposure pairs').waitFor()
+  const bright = await ev()
+  assert(bright > normal - 2)
 
+  // A rejected spot retains the target, never the previous exposure.
+  await scene('#777', '#000')
+  const preview = page.locator('video').locator('..')
+  const box = await preview.boundingBox()
+  await preview.click({ position: { x: box.width * 0.85, y: box.height * 0.55 } })
+  await page.getByText('Too dark to read').waitFor()
+  assert.equal(await result.count(), 0)
+  assert(await button('Remeasure spot').isVisible())
+  await scene('#777', '#eee')
+  await click('Remeasure spot')
+  assert.equal(await ev(), bright)
+  await scene('#777', '#fff')
+  await click('Remeasure spot')
+  await page.getByText('Highlights clipped').waitFor()
+  await page.locator('video').evaluate(video => {
+    video.srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended'))
+  })
+  await click('Retry camera')
+  await button('Meter center').waitFor()
+  assert.equal(await page.getByText('Highlights clipped').count(), 0)
+  await click('Meter center')
+  assert.equal(await ev(), normal - 2)
+  await click('Toggle Zone System')
+  await page.getByText('Exposure pairs appear after a reading').waitFor()
+})
+
+test('preset restore, modal focus and rotation across seven viewport sizes', async t => {
+  const { page, retry, button, click, values, activePair, iso } = await meter(t)
   await click(/^Save$/)
   await page.getByRole('textbox').fill('Film test')
   await page.keyboard.press('Enter')
@@ -96,10 +243,17 @@ try {
   await click('Film test ISO')
   assert.deepEqual(await values(), original)
 
-  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [568, 320], [844, 390], [768, 1024]]) {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 741], [390, 844], [568, 320], [844, 390], [768, 1024]]) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     assert.deepEqual(await values(), original, 'rotation changed dial values')
+    assert(await activePair.evaluate(input => {
+      const list = input.closest('ul').getBoundingClientRect()
+      const item = input.getBoundingClientRect()
+      return item.left >= list.left - 1 && item.right <= list.right + 1 &&
+        item.top >= list.top - 1 && item.bottom <= list.bottom + 1 &&
+        item.width >= 44 && item.height >= 44
+    }), `selected pair clipped at ${width}×${height}`)
     const bottom = await page.locator('footer').evaluate(el => el.getBoundingClientRect().bottom)
     assert(bottom <= height + 1, `dial overflow at ${width}×${height}`)
     assert(await page.locator('main header').evaluate(el => el.scrollWidth <= el.clientWidth))
@@ -110,6 +264,171 @@ try {
     await click(/^Load/)
     await click('Film test ISO')
   }
+})
+
+test('preset quota failure keeps a temporary copy and preserves saved data', async t => {
+  const { page, button, click } = await meter(t)
+  await click(/^Save$/)
+  await page.getByRole('textbox').fill('Film test')
+  await page.keyboard.press('Enter')
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'analog-meter:presets') throw new DOMException('Full', 'QuotaExceededError')
+      write.call(this, key, value)
+    }
+  })
+  await click(/^Save$/)
+  await page.getByRole('textbox').fill('Session only')
+  await page.keyboard.press('Enter')
+  await page.getByRole('alert').waitFor()
+  await page.keyboard.press('Escape')
+  await click(/^Load/)
+  await click('Session only ISO')
+  await page.reload()
+  await click(/^Load/)
+  assert.equal(await button('Session only ISO').count(), 0)
+  assert(await button('Film test ISO').isVisible())
+})
+
+test('legacy frame stops stay centered and accessible after scrolling', async t => {
+  const { page, click, retry, result, values } = await meter(t)
+  await page.evaluate(() => {
+    localStorage.setItem('analog-meter:presets', JSON.stringify([
+      { id: 'legacy', name: 'Legacy', iso: 150, ec: 2 / 3, focalZoom: 2 },
+    ]))
+  })
+  await page.reload()
+  await retry()
+  await click(/^Load/)
+  await click('Legacy ISO 160 · EC +0.7 · 48mm')
+  const frame = page.getByRole('slider', { name: /Focal length/ })
+  assert.deepEqual(await values(), ['48', '160', '0.7'])
+  assert.equal(await result.count(), 0)
+  await frame.evaluate(el => { el.scrollLeft += el.querySelector('button').offsetWidth })
+  await page.locator('[role="slider"][aria-valuetext="50mm"]').waitFor()
+  assert(await frame.evaluate(el => {
+    const selected = el.querySelector('[aria-pressed=true]').getBoundingClientRect()
+    const scale = el.getBoundingClientRect()
+    return Math.abs(selected.left + selected.width / 2 - scale.left - scale.width / 2) < 1
+  }))
+  await frame.press('ArrowLeft')
+  assert.equal(await frame.getAttribute('aria-valuenow'), '48')
+})
+
+test('late camera permission cannot revive a closed session', async t => {
+  const { page, click, ev } = await meter(t)
+  await page.evaluate(() => {
+    window.allowed = true
+    const open = navigator.mediaDevices.getUserMedia
+    navigator.mediaDevices.getUserMedia = async () => {
+      await new Promise(resolve => { window.grant = resolve })
+      return open()
+    }
+  })
+  await click(/^Camera$/)
+  await page.waitForFunction(() => !!window.grant)
+  await click('Manual EV')
+  await page.evaluate(() => window.grant())
+  await page.waitForFunction(() => window.lastTrack?.readyState === 'ended')
+  assert.equal(await ev(), 12)
+  assert.equal(await page.locator('video').count(), 0)
+})
+
+test('closing a full preset panel keeps all ten until replacement is submitted', async t => {
+  const { page, click } = await meter(t)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.evaluate(() => {
+    const all = Array.from({ length: 10 }, (_, index) => ({
+      id: String(index), name: 'Film ' + index, iso: 200, ec: 0, savedAt: index,
+    }))
+    localStorage.setItem('analog-meter:presets', JSON.stringify(all))
+  })
+  await page.reload()
+  const names = () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('analog-meter:presets')).map(p => p.name))
+  await click(/^Save$/)
+  await page.getByText(/Replace oldest preset “Film 0”/).waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal((await names())[0], 'Film 0')
+  await click(/^Save$/)
+  await page.getByRole('textbox').fill('Replacement')
+  await click(/^Replace$/i)
+  const saved = await names()
+  assert.equal(saved.length, 10)
+  assert.equal(saved[0], 'Film 1')
+  assert.equal(saved.at(-1), 'Replacement')
+})
+
+test('backgrounding during calibration closes the dialog and camera', async t => {
+  const { page, click, button, retry, result } = await meter(t)
+  await retry()
+  await click('Set reference')
+  await page.getByRole('spinbutton').fill('13')
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await button('Retry camera').waitFor()
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  assert.equal(await result.count(), 0)
+  assert.equal(await page.evaluate(() => window.lastTrack.readyState), 'ended')
+  await page.evaluate(() => { delete document.hidden })
+  await click('Retry camera')
+  await click(/^Measure$/)
+  await result.waitFor()
+  assert(await button('Set reference').isEnabled())
+})
+
+test('a temporary read failure cannot replace saved settings on launch', async t => {
+  const { page, button } = await meter(t)
+  await page.evaluate(() => {
+    localStorage.setItem('analog-meter:theme', 'dark')
+    localStorage.setItem('analog-meter:last-zone', '7')
+    localStorage.setItem('analog-meter:priority', '{"f":[4,8],"ss":null}')
+  })
+  await page.addInitScript(() => {
+    Storage.prototype.getItem = () => { throw new DOMException('Unavailable', 'SecurityError') }
+  })
+  await page.reload()
+  await button('Settings').waitFor()
+  await page.locator('html[data-theme]').waitFor()
+  assert.deepEqual(await page.evaluate(() => [
+    localStorage['analog-meter:theme'],
+    localStorage['analog-meter:last-zone'],
+    localStorage['analog-meter:priority'],
+  ]), ['dark', '7', '{"f":[4,8],"ss":null}'])
+})
+
+test('worker fallback agrees with the meter and a late average cannot become a spot', async t => {
+  const { page, retry, ev, click, result } = await meter(t)
+  await retry()
+  const expected = await ev()
+  await page.evaluate(() => {
+    window.Worker = class {
+      constructor() { throw new Error('Workers disabled') }
+    }
+  })
+  await click(/^Measure$/)
+  assert.equal(await ev(), expected)
+  await page.evaluate(() => {
+    window.Worker = class {
+      postMessage() { window.finishFrame = () => this.onmessage({ data: 0.6 }) }
+      terminate() { window.finished = true }
+    }
+  })
+  await click(/^Measure$/)
+  await page.waitForFunction(() => !!window.finishFrame)
+  await click('Toggle Zone System')
+  await page.evaluate(() => window.finishFrame())
+  await page.waitForFunction(() => window.finished)
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
+  assert.equal(await result.count(), 0)
+})
+
+test('landscape menus keep close and submit reachable while browsing settings', async t => {
+  const { page, button, click, retry, ev } = await meter(t)
   await page.setViewportSize({ width: 568, height: 320 })
   const dialog = page.getByRole('dialog')
   async function checkControls() {
@@ -139,6 +458,7 @@ try {
   page.once('dialog', prompt => prompt.dismiss())
   await click('Delete preset Test')
   await click(/^Test ISO/)
+  await retry()
   await click('Set reference')
   await checkControls()
   await click(/^Close$/)
@@ -152,9 +472,4 @@ try {
   await checkControls()
   await click(/^Reset$/i)
   assert.equal(await ev(), originalEV)
-  assert.deepEqual(errors, [])
-  console.log('WebKit passed: camera recovery, zone readings, presets, six viewport sizes')
-} finally {
-  await browser.close()
-  await server.close()
-}
+})

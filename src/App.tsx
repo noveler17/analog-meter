@@ -17,7 +17,7 @@ function AppShell() {
   const [manual, setManual] = useState(12)
   const [reading, setReading] = useState<number | null>(null)
   const [panel, setPanel] = useState<'save' | 'load' | null>(null)
-  const zone = camera && state.zoneSysEnabled ? state.lastSelectedZone : undefined
+  const zone = camera && state.zoneSysEnabled ? state.selectedZone : undefined
   const raw = camera ? reading : manual
   const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone)
   const pairs =
@@ -79,7 +79,6 @@ function AppShell() {
           aperture={aperture}
           setAperture={setAperture}
           pairs={pairs}
-          unmeasured={ev === null}
           ev={ev}
           priorityF={state.priorityF}
           prioritySS={state.prioritySS}
@@ -103,13 +102,10 @@ function AppShell() {
         </footer>
         {panel && (
           <PresetPanel
-            presets={state.presets}
-            onSave={state.savePreset}
             onLoad={(id) => {
               setAperture(null)
               state.loadPreset(id)
             }}
-            onDelete={state.deletePreset}
             mode={panel}
             onClose={() => setPanel(null)}
           />

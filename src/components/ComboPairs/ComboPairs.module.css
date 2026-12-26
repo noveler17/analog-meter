@@ -1,4 +1,5 @@
 .comboSection {
+  container-type: size;
   flex: 1;
   min-height: 195px;
   display: flex;
@@ -21,11 +22,15 @@
   font-weight: 550;
   color: var(--gray-300);
 }
+.header button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .header button:last-child {
   color: var(--green);
 }
 .feature,
-.pairList button {
+.pairList label {
   display: grid;
   grid-template-columns: 1fr 1fr;
   text-align: center;
@@ -62,25 +67,46 @@
 }
 .pairList {
   list-style: none;
+  position: relative;
   overflow-y: auto;
   padding: 0;
   margin: 0;
   flex: 1;
   min-height: 44px;
 }
-.pairList button {
+.pairList label {
+  position: relative;
+  min-height: var(--touch-target);
+  cursor: pointer;
   width: 100%;
   padding: 0;
-  border-top: 1px solid var(--gray-700);
+  box-shadow: inset 0 1px var(--gray-700);
   font-size: 17px;
 }
-.pairList [aria-pressed='true'],
-.pairList button:hover {
+@media (hover: hover) {
+  .pairList label:hover { background: var(--gray-900); }
+}
+.pairList label:has(:checked) {
   background: var(--gray-900);
   color: var(--green);
-}
-.pairList [aria-pressed='true'] {
   box-shadow: inset 3px 0 var(--green);
+}
+.pairList input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pairList label:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: -3px;
+}
+.pairList .both {
+  outline: 1px solid var(--green);
+  outline-offset: -1px;
 }
 .matchHighlight {
   color: var(--green);
@@ -105,6 +131,38 @@
   .caption {
     padding: 6px 4px;
   }
+}
+/* Keep neighboring apertures visible when fewer than three rows fit. */
+@container (max-height: 262px) {
+  .pairList {
+    display: flex;
+    overflow: auto hidden;
+    align-items: center;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+  .pairList li {
+    flex: 0 0 20%;
+    scroll-snap-align: center;
+  }
+  .pairList label {
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: 2px;
+    font-size: 15px;
+    height: clamp(44px, 22cqh, 60px);
+    box-shadow: none;
+    border-radius: 8px;
+  }
+  .pairList label span + span {
+    font-size: 13px;
+  }
+  .pairList label:has(:checked) {
+    box-shadow: inset 0 0 0 1px var(--green);
+  }
+}
+@container (max-height: 262px) and (max-width: 284px) {
+  .pairList li { flex-basis: calc(100% / 3); }
 }
 .modalGroup {
   border: 1px solid var(--gray-700);

@@ -118,7 +118,7 @@ export function formatShutter(t: ShutterSpeed): string {
  *   EV = log2(N² / t)  ⇒  t = N² / 2^EV
  *
  *   각 F_STOP_VALUES 에 대해 이론적 셔터를 계산 후, SHUTTER_VALUES (1/3 스탑)
- *   에 가장 가까운 값으로 스냅. 셔터 한계(30s ~ 1/8000s)를 벗어나면 제외.
+ *   에 가장 가까운 값으로 스냅. 양 끝의 표기값도 반 눈금(1/6 EV)까지 허용한다.
  *
  *   결과 정렬: aperture ascending (작은 f/no 부터).
  */
@@ -126,12 +126,14 @@ export function generateCombos(ev: EV): ComboPair[] {
   if (!Number.isFinite(ev)) return []
   const pairs: ComboPair[] = []
   const denom = Math.pow(2, ev)
-  const SS_MAX = SHUTTER_VALUES[0] // 30s
-  const SS_MIN = SHUTTER_VALUES[SHUTTER_VALUES.length - 1] // 1/8000s
+  // EV 15 at f/2 gives 1/8192 s, just 0.034 EV from the marked 1/8000 s.
+  const halfStep = 2 ** (1 / 6)
+  const slowLimit = SHUTTER_VALUES[0] * halfStep
+  const fastLimit = SHUTTER_VALUES[SHUTTER_VALUES.length - 1] / halfStep
 
   for (const aperture of F_STOP_VALUES) {
     const tIdeal = (aperture * aperture) / denom
-    if (tIdeal > SS_MAX || tIdeal < SS_MIN) continue
+    if (tIdeal > slowLimit || tIdeal < fastLimit) continue
     const shutterSpeed = snapShutter(tIdeal)
     pairs.push({
       aperture,
@@ -157,7 +159,6 @@ function inRange(value: number, range: [number, number] | null): boolean {
 /**
  * 사용자가 지정한 F/SS 우선순위 범위를 각 ComboPair에 적용.
  *   PRD 2.2 — F만 OR SS만 만족 → 글씨 초록 / 둘 다 만족 → 테두리 초록.
- *   하이라이트 판단은 Worker가 전부 끝낸 뒤 메인에 보낸다 (UI는 렌더만).
  */
 export function applyHighlight(
   pairs: ComboPair[],

@@ -66,8 +66,17 @@
   opacity: 0.5;
 }
 
-@media (max-height: 740px) {
+@media (max-height: 830px) {
   .preview { min-height: 104px; }
+}
+@media (max-height: 740px) {
   .status { bottom: 4px; padding: 5px; font-size: 12px; }
   .errorOverlay { padding: 4px; gap: 4px; }
+}
+.status[data-top='true'] {
+  inset: 8px 8px auto auto;
+  transform: none;
+  max-width: calc(100% - 130px);
+  white-space: normal;
+  text-align: center;
 }

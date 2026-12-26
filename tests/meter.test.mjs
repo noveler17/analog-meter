@@ -64,3 +64,16 @@ test('spot at edge stays inside the visible frame regardless of frame dial', () 
     height: 22.5,
   })
 })
+
+test('nominal end stops remain available within half a third of a stop', () => {
+  const shutter = (ev, aperture) => generateCombos(ev).find(p => p.aperture === aperture)?.shutterSpeed
+  assert.equal(shutter(15, 2), 1 / 8000)
+  assert.equal(shutter(21, 16), 1 / 8000)
+  assert.equal(shutter(0, 5.6), 30)
+  const fastestEV = Math.log2(2 ** 2 * 8000)
+  const slowestEV = Math.log2(5.6 ** 2 / 30)
+  assert.equal(shutter(fastestEV + 0.16, 2), 1 / 8000)
+  assert.equal(shutter(fastestEV + 0.17, 2), undefined)
+  assert.equal(shutter(slowestEV - 0.16, 5.6), 30)
+  assert.equal(shutter(slowestEV - 0.17, 5.6), undefined)
+})
