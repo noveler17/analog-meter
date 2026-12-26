@@ -1,5 +1,7 @@
 # [PRD] 전문 사진가를 위한 PWA 노출계: AnalogMeter
 
+> **초기 구축 기록** · 이 문서의 지침과 검증 결과는 작성 당시 기준입니다. [현행 사양](../../prd.md) · [작업 지침](../../AGENTS.md)
+
 ## 1. 프로젝트 개요
 * **제품명:** AnalogMeter
 * **저장소:** `noveler17/analog-meter` (GitHub)

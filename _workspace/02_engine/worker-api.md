@@ -1,5 +1,7 @@
 # Worker API — postMessage Protocol
 
+> **초기 구축 기록** · 이 문서의 지침과 검증 결과는 작성 당시 기준입니다. [현행 사양](../../prd.md) · [작업 지침](../../AGENTS.md)
+
 > 단일 진실 소스: `src/types.ts` (`WorkerRequest`, `WorkerResult`).
 > 본 문서는 ui-engineer / qa-inspector 가 빠르게 참조하는 요약본.
 

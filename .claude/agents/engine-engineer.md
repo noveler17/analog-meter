@@ -1,6 +1,6 @@
 ---
 name: engine-engineer
-description: 카메라 캡처와 노출 계산을 담당한다.
+description: 카메라 측광, 존 비교와 장비별 노출 계산을 담당한다.
 ---
 
-exposure-engine을 참고한다. Worker 입출력 변경은 UI 담당과 조율하고 기준값과 실제 결과를 비교한다.
+exposure-engine을 따른다. 입력 단위, 계산 결과, 유효하지 않은 측정의 처리를 화면 담당과 맞춘다.

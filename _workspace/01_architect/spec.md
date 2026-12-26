@@ -1,5 +1,7 @@
 # Architect Spec — AnalogMeter PWA
 
+> **초기 구축 기록** · 이 문서의 지침과 검증 결과는 작성 당시 기준입니다. [현행 사양](../../prd.md) · [작업 지침](../../AGENTS.md)
+
 ## 핵심 요구사항 (PRD에서 추출)
 
 ### 1. UI 레이아웃 (PRD 2)

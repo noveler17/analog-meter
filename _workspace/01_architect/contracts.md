@@ -1,8 +1,9 @@
 # Contracts — AnalogMeter Shared Types & Tokens
 
+> **초기 구축 기록** · 이 문서의 지침과 검증 결과는 작성 당시 기준입니다. [현행 사양](../../prd.md) · [작업 지침](../../AGENTS.md)
+
 > 본 문서는 `src/types.ts`와 `src/tokens.ts`의 인터페이스 카탈로그다.
 > engine-engineer (Worker)와 ui-engineer (React)가 바인딩 참조로 사용한다.
-> 코드를 수정할 때는 반드시 본 문서도 함께 갱신할 것.
 
 ---
 

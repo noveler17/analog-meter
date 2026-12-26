@@ -1,5 +1,7 @@
 # Scaffold Log — AnalogMeter
 
+> **초기 구축 기록** · 이 문서의 지침과 검증 결과는 작성 당시 기준입니다. [현행 사양](../../prd.md) · [작업 지침](../../AGENTS.md)
+
 ## 환경
 - 작업 디렉토리: `/Users/noveler17/workspace-private/analog-meter/`
 - Node: v24.15.0 (nvm)

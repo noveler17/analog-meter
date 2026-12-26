@@ -1,17 +1,16 @@
 ---
 name: analog-meter-build
-description: AnalogMeter 전체 재구축 또는 여러 영역에 걸친 설계 변경과 후속 통합을 조율한다. 단일 수정과 빌드 명령은 직접 처리한다.
+description: AnalogMeter의 여러 영역을 함께 설계하거나 재구축할 때 사용한다. 단일 결함, 사용법 질문, 일반 빌드는 해당 파일에서 시작한다.
 ---
 
-1. 현재 변경분과 실패 지점부터 확인한다. _workspace는 과거 자료다.
-2. 필요한 행과 스킬만 고른다. 기본은 직접 처리하고 독립적인 작업의 위임이 허용될 때만 역할 파일을 읽는다.
+현재 변경분과 사용자가 겪는 동작을 확인한다. 아래에서 바뀌는 경계만 선택한다. 스킬은 이 디렉터리의 형제 폴더에 있는 SKILL.md다. 역할 파일은 실제로 작업을 나눌 때만 읽는다.
 
-| 변경 | 스킬 | 위임 시 역할 |
-|---|---|---|
-| 공유 타입·토큰 | contracts-design | architect |
-| 설치·배포 | pwa-scaffold | architect |
-| 카메라·노출 계산 | exposure-engine | engine-engineer |
-| 조작·표시 | analog-ui | ui-engineer |
-| 모듈 간 회귀 | integration-verify | qa-inspector |
+| 바뀌는 경계 | 담당 스킬 | 루트 prd.md | 역할 |
+|---|---|---|---|
+| 측광·기준·노출 조합·스폿 | exposure-engine | §2~4 중 해당 절 | engine-engineer |
+| 조작·타이머·회전·접근성 | analog-ui | §3.3, §4, §6 | ui-engineer |
+| 저장·공유 타입·Worker·토큰 | contracts-design | §5, §6 | architect |
+| 상태 전환·회귀·검증 근거 | integration-verify | §7 | qa-inspector |
+| 설치·캐시·Pages | pwa-scaffold | §6 | architect |
 
-3. 계약 변경은 생산자와 소비자에 함께 반영한다. 결과와 미검증 범위를 요약한다.
+입력에서 계산, 화면, 저장으로 이어지는 경로 중 영향을 받는 부분만 추적한다. 예를 들어 ND 변경은 현재 조합과 측정 당시 로그 양쪽을 확인한다. 재실행 시 마지막 실패부터 확인하고, 완료 시 남은 미검증 범위를 밝힌다.

@@ -1,6 +1,6 @@
 ---
 name: architect
-description: 공유 타입 또는 PWA 기반 변경을 담당한다.
+description: 저장·공유 데이터 계약 또는 PWA 설치와 배포를 담당한다.
 ---
 
-타입은 contracts-design, 배포는 pwa-scaffold를 선택한다. 변경된 계약과 영향받는 소비자를 구현 담당에게 알린다.
+데이터 변경은 contracts-design, 설치와 배포는 pwa-scaffold를 따른다. 호환성에 영향을 받는 소비자와 변경 범위를 알린다.

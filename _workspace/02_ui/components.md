@@ -1,5 +1,7 @@
 # UI Components — AnalogMeter
 
+> **초기 구축 기록** · 이 문서의 지침과 검증 결과는 작성 당시 기준입니다. [현행 사양](../../prd.md) · [작업 지침](../../AGENTS.md)
+
 > 모든 컴포넌트는 `src/types.ts` (계약) 와 `src/tokens.ts` (디자인 토큰) 만 참조한다.
 > 색상/터치타겟 상수는 `src/index.css` 의 CSS 변수(`--green`, `--touch-target` 등)로 노출되며,
 > CSS 모듈은 `var(--…)` 만 사용한다.
