@@ -52,13 +52,13 @@ test('linearize before averaging all pixels, including non-stride samples', () =
   assert.equal(averageLuminance(Uint8ClampedArray.from([...gray(0), ...gray(255)])), 0.5)
   assert.equal(previewStops(0.25) - previewStops(0.125), 1)
 })
-test('cover crop and zoom exclude invisible edges in both orientations', () => {
-  assert.deepEqual(sampleRect(1600, 900, 300, 300, 2), { x: 575, y: 225, width: 450, height: 450 })
-  assert.deepEqual(sampleRect(900, 1600, 300, 300, 1), { x: 0, y: 350, width: 900, height: 900 })
+test('zoom uses the full source frame in both orientations', () => {
+  assert.deepEqual(sampleRect(1600, 900, 2), { x: 400, y: 225, width: 800, height: 450 })
+  assert.deepEqual(sampleRect(900, 1600, 1), { x: 0, y: 0, width: 900, height: 1600 })
 })
 test('spot at edge stays inside the visible frame regardless of frame dial', () => {
-  assert.deepEqual(sampleRect(1600, 900, 300, 300, 4, { x: 1, y: 0 }), {
-    x: 1227.5,
+  assert.deepEqual(sampleRect(1600, 900, 4, { x: 1, y: 0 }), {
+    x: 1577.5,
     y: 0,
     width: 22.5,
     height: 22.5,

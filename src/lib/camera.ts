@@ -6,7 +6,7 @@ export async function startCamera(video: HTMLVideoElement, signal: AbortSignal, 
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error('Use HTTPS or localhost to access the camera.')
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } },
     audio: false,
   })
   const stop = () => {
@@ -29,7 +29,7 @@ export async function startCamera(video: HTMLVideoElement, signal: AbortSignal, 
 export function freezePreview(video: HTMLVideoElement) {
   if (video.readyState < 2 || video.paused || !video.clientWidth || !video.clientHeight)
     throw new Error('Camera interrupted.')
-  const rect = sampleRect(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, 1)
+  const rect = sampleRect(video.videoWidth, video.videoHeight, 1)
   const frame = document.createElement('canvas')
   const scale = Math.min(1, 1280 / Math.max(rect.width, rect.height))
   frame.width = Math.max(1, Math.round(rect.width * scale))
@@ -42,7 +42,7 @@ export function freezePreview(video: HTMLVideoElement) {
 
 export function spotLight(frame: HTMLCanvasElement, spot: Point) {
   const { width, height } = frame
-  const rect = sampleRect(width, height, width, height, 1, spot)
+  const rect = sampleRect(width, height, 1, spot)
   const ctx = frame.getContext('2d')!
   return averageLuminance(ctx.getImageData(rect.x, rect.y, Math.max(1, rect.width), Math.max(1, rect.height)).data)
 }
@@ -54,8 +54,6 @@ export async function capture(video: HTMLVideoElement, zoom: number, spot?: Poin
   const rect = sampleRect(
     video.videoWidth,
     video.videoHeight,
-    video.clientWidth,
-    video.clientHeight,
     zoom,
     spot,
   )

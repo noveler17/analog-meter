@@ -17,7 +17,7 @@ async function openGroup(page, title) {
   await heading.click()
 }
 
-async function meter(t, locale = 'en-US') {
+async function meter(t, locale = 'en-US', size = [640, 480]) {
   const context = await browser.newContext({ locale, viewport: { width: 375, height: 667 } })
   const page = await context.newPage()
   page.setDefaultTimeout(5000)
@@ -29,22 +29,22 @@ async function meter(t, locale = 'en-US') {
   })
 
   // 실제 장치 없이 거부 → 허용 → 영상 밝기 변경을 재현한다.
-  await page.addInitScript(() => {
+  await page.addInitScript(([w, h]) => {
     Object.defineProperty(navigator, 'mediaDevices', {
       value: {
         async getUserMedia() {
           window.cameraRequests = (window.cameraRequests || 0) + 1
           if (!window.allowed) throw new DOMException('blocked', 'NotAllowedError')
           const canvas = document.createElement('canvas')
-          canvas.width = 640
-          canvas.height = 480
+          canvas.width = w
+          canvas.height = h
           const context = canvas.getContext('2d')
           const paint = () => {
             context.fillStyle = window.light || '#777'
-            context.fillRect(0, 0, 640, 480)
+            context.fillRect(0, 0, w, h)
             if (window.right) {
               context.fillStyle = window.right
-              context.fillRect(430, 0, 210, 480)
+              context.fillRect(w * 2 / 3, 0, w / 3, h)
             }
           }
           paint()
@@ -55,7 +55,7 @@ async function meter(t, locale = 'en-US') {
         },
       },
     })
-  })
+  }, size)
   await page.goto(server.resolvedUrls.local[0])
   const button = name => page.getByRole('button', { name })
   const click = name => button(name).click()
@@ -577,7 +577,8 @@ test('mode switches keep shared controls in place', async t => {
       const resume = await button('Resume live').boundingBox()
       assert(compare.width >= 44 && compare.height >= 44 && resume.width >= 44 && resume.height >= 44)
       assert(compare.x + compare.width <= resume.x)
-      assert(resume.x + resume.width <= preview.x + preview.width)
+      const outer = await video.locator('..').boundingBox()
+      assert(resume.x + resume.width <= outer.x + outer.width)
       await click('Resume live')
       await button('Meter center').waitFor()
     }
@@ -1375,4 +1376,23 @@ test('film first, no permission or simulated exposure until a mode is chosen', a
   const aperture = await result.locator('button').first().innerText()
   await page.getByRole('slider', { name: /Manual EV/ }).press('ArrowLeft')
   assert.equal(await result.locator('button').first().innerText(), aperture)
+})
+
+test('portrait camera keeps its full frame and ignores taps outside it', async t => {
+  const { page, click, button } = await meter(t, 'en-US', [720, 1280])
+  await page.evaluate(() => { window.allowed = true })
+  await click(/^Camera$/)
+  await button(/^Measure$/).waitFor()
+  const video = page.locator('video')
+  for (const [width, height] of [[375, 667], [667, 375]]) {
+    await page.setViewportSize({ width, height })
+    const frame = await video.boundingBox()
+    const outer = await video.locator('..').boundingBox()
+    assert(Math.abs(frame.width - frame.height * 9 / 16) < 1)
+    assert(Math.abs(frame.height - outer.height) < 1)
+    await page.mouse.click(outer.x + 5, outer.y + outer.height / 2)
+    assert.equal(await button('Set reference').isEnabled(), false)
+  }
+  await video.locator('..').click()
+  await page.getByText(/^Held /).waitFor()
 })

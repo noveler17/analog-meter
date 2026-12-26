@@ -14,6 +14,14 @@ import { getMainFocalMm } from '../../lib/devices'
 import { ReferenceModal } from './ReferenceModal'
 import styles from './CameraPreview.module.css'
 
+function frameSize(ratio: number, zoom = 1) {
+  const size = 100 / zoom
+  return {
+    width: `min(${size}cqw, ${size * ratio}cqh)`,
+    height: `min(${size}cqh, ${size / ratio}cqw)`,
+  }
+}
+
 type Reading = {
   raw: number
   settings: ReturnType<typeof exposureSettings>
@@ -60,6 +68,11 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
   const video = useRef<HTMLVideoElement>(null)
   const pending = useRef<symbol>()
   const supported = typeof navigator.mediaDevices?.getUserMedia === 'function'
+  const [ratio, setRatio] = useState(4 / 3)
+  function resize() {
+    const stream = video.current
+    if (stream?.videoWidth && stream.videoHeight) setRatio(stream.videoWidth / stream.videoHeight)
+  }
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<CameraError | ''>('')
   const [busy, setBusy] = useState(false)
@@ -267,12 +280,14 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
         className={styles.preview}
         onClick={(e) => {
           if (e.target !== e.currentTarget || busy) return
+          const frame = frozen.current ?? video.current
+          if (!frame || !ready) return
+          const rect = frame.getBoundingClientRect()
+          if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return
           if (!zone) {
             void measure()
             return
           }
-          const rect = (frozen.current ?? e.currentTarget).getBoundingClientRect()
-          if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return
           const point = {
             x: (e.clientX - rect.left) / rect.width,
             y: (e.clientY - rect.top) / rect.height,
@@ -281,24 +296,18 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
           else void measure(point)
         }}
       >
-        <video ref={video} className={styles.video} playsInline muted autoPlay />
+        <video ref={video} onResize={resize} onLoadedMetadata={resize} style={frameSize(ratio)} className={styles.video} playsInline muted autoPlay />
         {ready ? (
           <>
             {!zone && (
               <div
                 className={styles.guideBox}
-                style={{
-                  width: 100 / zoom + '%',
-                  height: 100 / zoom + '%',
-                }}
+                style={frameSize(ratio, zoom)}
               />
             )}
             {compare && reading?.image ? (
               <div className={styles.frozen}>
-                <div className={styles.image} style={{
-                  aspectRatio: reading.image.width / reading.image.height,
-                  width: 'min(100%, ' + (100 * reading.image.width / reading.image.height) + 'cqh)',
-                }}>
+                <div className={styles.image} style={frameSize(reading.image.width / reading.image.height)}>
                   <canvas ref={frozen} />
                   {spot && <SpotMeter {...spot} zone={state.selectedZone} />}
                   {probes.map(p => (
@@ -306,7 +315,11 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
                   ))}
                 </div>
               </div>
-            ) : spot && <SpotMeter {...spot} zone={state.selectedZone} />}
+            ) : spot && (
+              <div className={styles.overlay} style={frameSize(ratio)}>
+                <SpotMeter {...spot} zone={state.selectedZone} />
+              </div>
+            )}
             {reading && zone && !compare && (
               <button className={styles.compare} onClick={() => setCompare(true)}>{t.compare}</button>
             )}
