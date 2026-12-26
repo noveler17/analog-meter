@@ -1558,3 +1558,24 @@ test('fold and unfold retain the held reading, framing, camera session and pendi
     assert.equal(await ev(), before + 2)
   }
 })
+
+test('narrow split panel keeps lock labels on one line with wider system fonts', async t => {
+  for (const locale of ['en-US', 'ja-JP', 'ko-KR']) {
+    const { page } = await meter(t, locale)
+    await page.setViewportSize({ width: 480, height: 320 })
+    await page.addStyleTag({ content: ':root { --font-sans: monospace; }' })
+    await page.locator('nav button').first().click()
+    const axes = page.locator('main output button')
+    for (const axis of [0, 1]) {
+      await axes.nth(axis).click()
+      assert(await axes.locator('small').evaluateAll(labels => labels.every(el => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const lines = [...range.getClientRects()].filter(rect => rect.width && rect.height)
+        const center = el.getBoundingClientRect().top + el.clientHeight / 2
+        return lines.length > 0 && lines.every(rect => rect.top < center && rect.bottom > center) &&
+          el.scrollWidth <= el.clientWidth
+      })), locale + ' axis ' + axis)
+    }
+  }
+})

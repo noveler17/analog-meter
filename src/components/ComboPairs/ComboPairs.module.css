@@ -237,6 +237,7 @@
   line-height: 1.1;
 }
 .axis small {
+  line-height: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -258,4 +259,12 @@
 }
 @container (min-height: 360px) {
   .emptyState { margin: 24px auto auto; max-width: 36ch; font-size: 16px; }
+}
+
+/* The lock icon and pressed state already convey the fixed axis in a half pane. */
+.axis small span:last-child { display: none; }
+@container (max-width: 284px) {
+  .axis small { font-size: 12px; }
+  .axis small span:first-of-type { display: none; }
+  .axis small span:last-child { display: inline; }
 }

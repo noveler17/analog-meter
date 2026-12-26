@@ -107,14 +107,22 @@ export function ComboPairsList({
           <div>
             <button className={styles.axis} aria-pressed={!byTime} aria-label={t.lockAperture + ' ' + active.apertureLabel}
               onClick={() => hold('aperture')}>
-              <small>{!byTime && <ControlIcon name="lock" size={14} />}{!byTime ? t.lockAperture : t.aperture}</small>
+              <small>
+                {!byTime && <ControlIcon name="lock" size={14} />}
+                <span>{byTime ? t.aperture : t.lockAperture}</span>
+                <span>{t.aperture}</span>
+              </small>
               {active.apertureLabel}
             </button>
           </div>
           <div>
             <button className={styles.axis} aria-pressed={byTime} aria-label={t.lockShutter + ' ' + active.shutterLabel}
               onClick={() => hold('shutter')}>
-              <small>{byTime && <ControlIcon name="lock" size={14} />}{byTime ? t.lockShutter : t.shutterSeconds}</small>
+              <small>
+                {byTime && <ControlIcon name="lock" size={14} />}
+                <span>{byTime ? t.lockShutter : t.shutterSeconds}</span>
+                <span>{t.shutter}</span>
+              </small>
               {active.shutterLabel}
             </button>
           </div>
