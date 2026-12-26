@@ -53,14 +53,21 @@ async function meter(t) {
   await page.goto(server.resolvedUrls.local[0])
   const button = name => page.getByRole('button', { name })
   const click = name => button(name).click()
-  const retry = async () => {
+  const calibrate = async () => {
+    await click('Set reference')
+    await page.getByRole('spinbutton').fill('12')
+    await page.keyboard.press('Enter')
+    await page.locator('main li').first().waitFor()
+  }
+  const retry = async (reference = false) => {
     await click(/^Camera$/)
     await button('Retry camera').waitFor()
     assert.equal(await page.evaluate(() => window.cameraRequests), 1)
     await page.evaluate(() => { window.allowed = true })
     await click('Retry camera')
     await click(/^Measure$/)
-    await page.locator('main li').first().waitFor()
+    await page.getByText(/^Held ·/).waitFor()
+    if (reference) await calibrate()
   }
   const ev = async () => Number((await page.locator('main').getByText(/^EV /).innerText()).slice(3))
   const values = () => page.getByRole('slider').evaluateAll(items => items.map(el => el.getAttribute('aria-valuenow')))
@@ -68,7 +75,7 @@ async function meter(t) {
   const result = page.locator('main output')
   const activePair = page.getByRole('radiogroup').getByRole('radio', { checked: true })
   const iso = page.getByRole('slider', { name: 'ISO sensitivity' })
-  return { page, button, click, retry, ev, values, result, activePair, iso }
+  return { page, button, click, retry, calibrate, ev, values, result, activePair, iso }
 }
 
 test('manual EV limits, fallback selection and keyboard navigation', async t => {
@@ -129,7 +136,7 @@ test('theme and priority changes preserve or reset the aperture independently', 
 test('camera permission, reference validation, reset and interrupted video', async t => {
   const { page, retry, button, click, ev, result, iso } = await meter(t)
   await retry()
-  const normal = await ev()
+  assert.equal(await result.count(), 0)
   const reference = button('Set reference')
   const referenceInput = page.getByRole('spinbutton')
   await reference.press('Enter')
@@ -147,7 +154,7 @@ test('camera permission, reference validation, reset and interrupted video', asy
   assert.equal(await ev(), 15)
   await click(/^Offset/)
   await click(/^Reset$/i)
-  assert.equal(await ev(), normal)
+  assert.equal(await result.count(), 0)
 
   await click('Set reference')
   await referenceInput.fill('13')
@@ -158,18 +165,22 @@ test('camera permission, reference validation, reset and interrupted video', asy
   assert.equal(await page.evaluate(() => window.lastTrack.readyState), 'ended')
   await click('Retry camera')
   await click(/^Measure$/)
-  assert.equal(await ev(), normal)
+  assert.equal(await result.count(), 0)
+  await page.getByText(/^Held ·/).waitFor()
   assert(await reference.isEnabled())
+  await click('Set reference')
+  await referenceInput.fill('12')
+  await page.keyboard.press('Enter')
 
   await iso.press('ArrowRight')
   assert.equal(await iso.getAttribute('aria-valuenow'), '125')
   await iso.press('ArrowLeft')
-  assert.equal(await ev(), normal)
+  assert.equal(await ev(), 12)
 })
 
 test('zone placement, failed spot recovery and disconnect', async t => {
-  const { page, retry, button, click, ev, result } = await meter(t)
-  await retry()
+  const { page, retry, button, click, ev, result, calibrate } = await meter(t)
+  await retry(true)
   const normal = await ev()
   await click('Toggle Zone System')
   await button('Meter center').waitFor()
@@ -213,6 +224,8 @@ test('zone placement, failed spot recovery and disconnect', async t => {
   await button('Meter center').waitFor()
   assert.equal(await page.getByText('Highlights clipped').count(), 0)
   await click('Meter center')
+  assert.equal(await result.count(), 0)
+  await calibrate()
   assert.equal(await ev(), normal - 2)
   await click('Toggle Zone System')
   assert.equal(await page.locator('main li').count(), 0)
@@ -225,7 +238,7 @@ test('preset restore, modal focus and rotation across portrait and landscape siz
   await page.keyboard.press('Enter')
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
   await page.reload()
-  await retry()
+  await retry(true)
   await page.emulateMedia({ colorScheme: 'dark' })
   await button(/^Settings$/).press('Enter')
   await page.getByRole('radio', { name: 'LIGHT' }).check()
@@ -377,7 +390,8 @@ test('backgrounding during calibration closes the dialog and camera', async t =>
   await page.evaluate(() => { delete document.hidden })
   await click('Retry camera')
   await click(/^Measure$/)
-  await result.waitFor()
+  await page.getByText(/^Held ·/).waitFor()
+  assert.equal(await result.count(), 0)
   assert(await button('Set reference').isEnabled())
 })
 
@@ -403,7 +417,7 @@ test('a temporary read failure cannot replace saved settings on launch', async t
 
 test('worker fallback agrees with the meter and a late average cannot become a spot', async t => {
   const { page, retry, ev, click, result } = await meter(t)
-  await retry()
+  await retry(true)
   const expected = await ev()
   await page.evaluate(() => {
     window.Worker = class {
@@ -463,7 +477,7 @@ test('landscape menus keep close and submit reachable while browsing settings', 
   await checkControls()
   await click(/^Close$/)
   assert.equal(await dialog.count(), 0)
-  const originalEV = await ev()
+  assert.equal(await page.locator('main output').count(), 0)
   await click('Set reference')
   await page.getByRole('spinbutton').fill('12')
   await page.keyboard.press('Enter')
@@ -471,7 +485,7 @@ test('landscape menus keep close and submit reachable while browsing settings', 
   await click(/^Offset/)
   await checkControls()
   await click(/^Reset$/i)
-  assert.equal(await ev(), originalEV)
+  assert.equal(await page.locator('main output').count(), 0)
 })
 
 test('mode switches keep shared controls in place', async t => {
@@ -557,4 +571,73 @@ test('preset changes and repeated menu visits keep toolbar and close targets sta
       assert.deepEqual(await toolbar(), before)
     }
   }
+})
+
+test('live preview requires a reference, holds a reading and keeps a log', async t => {
+  const { page, click, result, ev, button } = await meter(t)
+  await page.evaluate(() => { window.allowed = true })
+  await click(/^Camera$/)
+  const live = page.getByText(/^Live ·/)
+  await live.waitFor()
+  const before = await live.innerText()
+  await page.evaluate(() => { window.light = '#bbb' })
+  await page.waitForFunction(text => !document.body.innerText.includes(text), before)
+  await click(/^Measure$/)
+  await page.getByText(/^Held ·/).waitFor()
+  assert.equal(await result.count(), 0)
+  await click('Set reference')
+  await page.getByRole('spinbutton').fill('15')
+  await page.keyboard.press('Enter')
+  assert.equal(await ev(), 15)
+  await click('Resume live')
+  await live.waitFor()
+  assert.equal(await result.count(), 0)
+  await click(/^Measure$/)
+  await result.waitFor()
+  await page.reload()
+  await click(/^Log/)
+  const rows = page.getByRole('dialog').locator('li')
+  assert.equal(await rows.count(), 2)
+  assert.match(await rows.first().innerText(), /15.0 EV.*ISO 100/s)
+  await button('Close').press('Enter')
+})
+
+test('compare a frozen highlight with Zone III without changing exposure', async t => {
+  const { page, click, retry, ev, button } = await meter(t)
+  await page.evaluate(() => { window.right = '#eee' })
+  await retry(true)
+  await click('Toggle Zone System')
+  await click('Select Zone III')
+  await click('Meter center')
+  const locked = await ev()
+  await click(/^Compare$/)
+  await page.evaluate(() => { window.right = '#000' })
+  await page.waitForTimeout(300)
+  const preview = page.locator('video').locator('..')
+  const box = await preview.boundingBox()
+  await preview.click({ position: { x: box.width * 0.85, y: box.height * 0.55 } })
+  await page.getByText(/^Zone V · \+2/).waitFor()
+  assert.equal(await ev(), locked)
+  await click('Select Zone IV')
+  await page.getByText(/^Zone VI · \+2/).waitFor()
+  assert.equal(await ev(), locked - 1)
+  assert((await button('Resume live').boundingBox()).height >= 44)
+  await click('Resume live')
+  assert.equal(await page.locator('main output').count(), 0)
+})
+
+test('a reported automatic exposure change invalidates the reference', async t => {
+  const { page, retry, click, result } = await meter(t)
+  await retry()
+  await page.evaluate(() => { window.lastTrack.getSettings = () => ({ iso: 100, exposureTime: 10 }) })
+  await click(/^Measure$/)
+  await click('Set reference')
+  await page.getByRole('spinbutton').fill('13')
+  await page.keyboard.press('Enter')
+  await result.waitFor()
+  await page.evaluate(() => { window.lastTrack.getSettings = () => ({ iso: 200, exposureTime: 10 }) })
+  await click(/^Measure$/)
+  await page.getByText(/^Held · .*stops/).waitFor()
+  await page.getByText(/Camera exposure changed/).waitFor()
+  assert.equal(await result.count(), 0)
 })

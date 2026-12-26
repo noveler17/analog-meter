@@ -7,7 +7,10 @@ import { ECDial } from './components/Dials/ECDial'
 import { PresetPanel } from './components/Presets/PresetPanel'
 import { AppStateProvider } from './state/appState'
 import { useAppState } from './state/context'
-import { applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
+import { useMeterLog } from './state/useMeterLog'
+import { MeterLog } from './components/MeterLog'
+import { ZONE_ROMAN } from './types'
+import { activePair, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
 import styles from './App.module.css'
 
 function AppShell() {
@@ -20,10 +23,23 @@ function AppShell() {
   const zone = camera && state.zoneSysEnabled ? state.selectedZone : undefined
   const raw = camera ? reading : manual
   const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone)
-  const pairs =
-    ev === null
-      ? []
-      : sortByPriority(applyHighlight(generateCombos(ev), state.priorityF, state.prioritySS))
+  const log = useMeterLog()
+  const [showLog, setShowLog] = useState(false)
+  function combinations(value: number) {
+    return sortByPriority(applyHighlight(generateCombos(value), state.priorityF, state.prioritySS))
+  }
+  const pairs = ev === null ? [] : combinations(ev)
+
+  function record(id: number, stops: number, absolute: number | null) {
+    const pair = absolute === null ? null : activePair(
+      combinations(exposureEV(absolute, state.iso, state.ec, zone)), aperture)
+    const mode = zone === undefined
+      ? state.focalLength35mm + ' mm · EC ' + state.ec
+      : 'Spot → Zone ' + ZONE_ROMAN[zone]
+    const label = absolute === null ? stops.toFixed(1) + ' stops vs 18%' : '≈ ' + absolute.toFixed(1) + ' EV₁₀₀'
+    const settings = pair ? pair.apertureLabel + ' · ' + pair.shutterLabel : absolute === null ? 'Relative only' : 'Out of range'
+    log.update({ id, value: label + ' · ISO ' + state.iso, detail: mode + ' · ' + settings })
+  }
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
@@ -67,9 +83,11 @@ function AppShell() {
           <button aria-pressed={camera} onClick={() => setCamera(true)}>
             Camera
           </button>
+          <button onClick={() => setShowLog(true)}>Log</button>
         </nav>
+        {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
         {camera ? (
-          <CameraPreview onRead={setReading} />
+          <CameraPreview onRead={setReading} record={record} />
         ) : (
           <ManualMeter value={manual} change={setManual} />
         )}
