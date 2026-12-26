@@ -82,7 +82,7 @@ export function FilmButton({ launch = false }: { launch?: boolean }) {
     <>
       <button className={launch ? styles.expiry : styles.filmButton} data-adjusted={!!expiry} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {launch ? (
-          <><ControlIcon name="calendar" />{t.expiredFilm}{expiry && `  ${expiry}  →  EI ${ei}`} ▾</>
+          <><ControlIcon name="calendar" />{expiry ? `${t.expiryDate} ${expiry} → EI ${ei}` : t.expiredFilm} ▾</>
         ) : (
           <>
             <span>{expiry ? 'ISO ' + iso : t.filmSpeed}</span>
@@ -121,7 +121,7 @@ function FilmEditor({ launch, close }: { launch: boolean; close: () => void }) {
             }} />
             <label className={styles.check}>
               <input type="checkbox" checked={enabled} onChange={e => enable(e.target.checked)} />
-              {t.expiredFilm}
+              {t.adjustSpeed}
             </label>
           </>
         )}
@@ -147,14 +147,14 @@ function FilmEditor({ launch, close }: { launch: boolean; close: () => void }) {
               ISO {draft} {date && `→ ${t.meterAt} EI ${ei} (+${Number(stops.toFixed(1))} EV)`}
             </output>
             <p className={modal.hint}>{t.expiryRule}</p>
-            {launch && expiry && <button className={modal.action} onClick={() => apply()}>{t.boxSpeed}</button>}
+            {launch && expiry && <button className={modal.action} onClick={() => apply()}>{t.boxSpeed(iso)}</button>}
           </>
         )}
       </div>
       <footer className={modal.actions}>
         <button className={modal.action} onClick={close}>{t.cancel}</button>
         <button className={modal.primary} disabled={enabled && !date} onClick={() => apply(date)}>
-          {t.apply} {date ? 'EI ' + ei : 'ISO ' + draft}
+          {t.applySpeed(date ? 'EI ' + ei : 'ISO ' + draft)}
         </button>
       </footer>
     </Modal>

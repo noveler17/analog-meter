@@ -27,7 +27,7 @@ function Summary({ settings }: { settings: Settings }) {
   return (
     <span className={styles.slotMeta}>
       ISO {iso}, EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)}, {Math.round(focalLength35mm)}mm
-      {settings.expiry && <span>{t.expiredFilm} {settings.expiry}, EI {filmRating(iso, settings.expiry).ei}</span>}
+      {settings.expiry && <span>{t.expiryDate} {settings.expiry}, EI {filmRating(iso, settings.expiry).ei}</span>}
       {settings.zoneSysEnabled !== undefined && (
         <span>
           {settings.zoneSysEnabled ? t.spot : t.average}
