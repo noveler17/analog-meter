@@ -48,6 +48,20 @@
 - **Log**에서 성공한 측정 30건을 최신순으로 확인합니다. 기준값을 적용하거나 초기화하면 해당 기록을 갱신합니다. 이후 다이얼 변경은 과거 기록에 반영하지 않습니다. **Clear log**로 전체 삭제할 수 있습니다.
 - **Save**는 표시 감도, 유통기한, EC, 프레임, 측광 방식, 목표 존, 우선순위와 장비 설정을 이 브라우저에 최대 10개 저장합니다. 불러와도 카메라가 자동으로 켜지지 않습니다. 이전 프리셋에 측광 방식과 목표 존이 없으면 현재 선택을 유지합니다. 저장 한도에 도달하면 교체할 이름을 먼저 보여 줍니다. 저장소에 쓸 수 없으면 변경 사항은 새로고침 전까지만 유지됩니다. 영상과 기준 오프셋은 저장하지 않습니다. 수동 모드 전환이나 백그라운드 이동 시 카메라가 종료됩니다.
 
+## 폴더블과 화면 전환
+
+펼친 창에 공간이 충분하면 왼쪽에 카메라나 수동 EV, 오른쪽에 조리개와 셔터 속도가 표시됩니다. 작은 커버 화면에서는 아래로 스크롤해 다른 조합과 노출 보정을 확인하세요. 브라우저가 카메라 연결을 끊었다면 다시 연결하고 기준값을 확인하세요.
+
+화면 검사는 제조사 사양의 가로세로 비율을 참고한 모의 브라우저 창에서 실행합니다. 기기별 해상도 설정과 브라우저 영역에 따라 실제 크기는 달라집니다.
+
+| 유형 | 참고한 화면 사양 |
+|---|---|
+| 일반형 | [iPhone 17 Pro](https://support.apple.com/en-us/125090), [Galaxy S26 Ultra](https://www.samsung.com/uk/business/smartphones/galaxy-s/galaxy-s26-ultra-silver-shadow-256gb-online-exclusive-sm-s948bzsdeub/), [Pixel 10 Pro](https://store.google.com/gb/product/pixel_10_pro_specs?hl=en-GB) |
+| 북형 | [Galaxy Z Fold7](https://news.samsung.com/global/samsung-galaxy-z-fold7-raising-the-bar-for-smartphones), [Fold8과 Fold8 Ultra](https://news.samsung.com/global/samsung-galaxy-z-fold8-ultra-fold8-and-flip8foldables-perfected-for-every-way-of-living) |
+| 플립형 | [Galaxy Z Flip6과 Flip7](https://www.samsung.com/uk/support/mobile-devices/galaxy-z-flip7-vs-galaxy-z-flip6-comparison/), [Flip8](https://news.samsung.com/global/samsung-galaxy-z-fold8-ultra-fold8-and-flip8foldables-perfected-for-every-way-of-living) |
+
+커버에서 브라우저를 열 수 있는지, 실제 접힘선이나 카메라 구멍이 가리는 영역, 측광 정확도는 실기기 검증이 필요합니다.
+
 ## 측광 한계와 검증
 
 영상 픽셀에는 카메라의 자동 노출과 톤 처리가 이미 적용되어 있습니다. sRGB를 선형화해 평균을 구해도 피사체의 절대 휘도는 복원되지 않습니다. 영상만으로 절대 EV를 추정하지 않습니다. 휴대폰이 보고하는 노출 정보는 프레임과 시점이 다를 수 있고 fNumber는 비표준 항목입니다. 평균 선형 밝기가 0.0005 미만이거나 0.99를 초과하면 측정을 거부합니다. 영상 톤 처리 때문에 존 비교도 근사값입니다.
