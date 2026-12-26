@@ -64,78 +64,21 @@ export interface ZoneReading {
 // 3. Web Worker Messages — main ↔ worker 양방향 페이로드
 // ---------------------------------------------------------------------------
 
-/** 메인 → Worker 요청 메시지. */
-export interface WorkerRequest {
-  type:
-    | 'start'
-    | 'stop'
-    | 'frame'
-    | 'set-iso'
-    | 'set-ec'
-    | 'set-focal'
-    | 'set-priority'
-    | 'sample-spot'
-  iso?: ISO
-  ec?: EC
-  focalZoom?: FocalZoom
-  priorityF?: FRange | null
-  prioritySS?: SSRange | null
-  /** sample-spot 타입에서 사용. 0-1 정규화 좌표. */
-  spotX?: number
-  spotY?: number
-  /** 'frame' / 'sample-spot' 타입에서 카메라 비디오 프레임을 OffscreenCanvas로 전달. */
-  frame?: ImageBitmap
-}
-
-/** Worker → 메인 응답 메시지. */
-export interface WorkerResult {
-  type: 'ev-update' | 'spot-result' | 'error' | 'ready'
-  /** 현재 EV (ISO/EC 보정 포함). type === 'ev-update'에서만 유효. */
-  ev?: EV
-  /** ISO 100, EC 0 기준 원시 EV. */
-  evRaw?: EV
-  /** 메인 피사체 Zone 분류. */
-  zone?: ZoneIndex
-  /** 0-1 정규화된 평균 luminance. */
-  luminance?: number
-  /** performance.now() 기반 타임스탬프 — 60fps 동기화에 사용. */
-  timestamp: number
-  /** 'spot-result'에서만 채워짐. */
-  spot?: SpotResult
-  /** 'error'에서만 채워짐. */
-  error?: string
-  /**
-   * 'ev-update'에서만 채워짐. 우선순위 하이라이트가 적용된 모든 조합 쌍.
-   * UI는 추가 계산 없이 그대로 렌더링한다.
-   */
-  pairs?: ComboPairHighlighted[]
-  /** 현재 적용된 ISO (Worker 내부 상태 그대로). */
-  iso?: ISO
-  /** 현재 적용된 EC. */
-  ec?: EC
-  /** 현재 적용된 우선순위 F 범위. */
-  priorityF?: FRange | null
-  /** 현재 적용된 우선순위 SS 범위. */
-  prioritySS?: SSRange | null
-  /** 측정 시각 (Date.now()). */
-  measuredAt?: number
-}
-
-/** 가독성을 위한 alias — WorkerRequest/WorkerResult와 동일. */
-export type WorkerMessageIn = WorkerRequest
-export type WorkerMessageOut = WorkerResult
-
-/** 사용자가 화면을 탭하여 측정한 스폿 결과. */
-export interface SpotResult {
-  zone: ZoneIndex
-  /** 현재 ISO/EC 가 반영된 EV. */
-  ev: EV
-  /** ISO 100 / EC 0 기준 raw EV. main thread 가 ISO/EC 변경 후에도 재계산할 때 사용. */
-  evRaw: EV
-  /** 0-1 정규화된 탭 위치. */
+export interface Point {
   x: number
   y: number
 }
+
+export interface WorkerRequest {
+  id: number
+  frame: ImageBitmap
+  /** 크롭 보정한 원본 프레임 좌표. 생략하면 전체 평균. */
+  spot?: Point
+}
+
+export type WorkerResult =
+  | { type: 'reading'; id: number; evRaw: EV; zone: ZoneIndex }
+  | { type: 'error'; id: number; error: string }
 
 // ---------------------------------------------------------------------------
 // 4. Device Database
@@ -193,6 +136,7 @@ export interface ComboPairHighlighted extends ComboPair {
 
 /** Worker가 계산하여 메인 스레드로 보내는 노출 결과 종합. */
 export interface EVResult {
+  targetZone: ZoneIndex | null
   /** ISO/EC 보정 포함 최종 EV. */
   ev: EV
   /** ISO 100, EC 0 기준 원시 EV. */

@@ -19,7 +19,7 @@ interface CameraPreviewProps {
   zoneSysEnabled: boolean
   /** 권한 거부 / 카메라 오류 시 표시할 문구. */
   errorMessage?: string | null
-  /** 사용자가 프리뷰 영역을 탭했을 때 — source frame 기준 0~1 정규화 좌표 콜백. */
+  /** 사용자가 프리뷰 영역을 탭했을 때 — 프리뷰 기준 0~1 정규화 좌표 콜백. */
   onTap?: (nx: number, ny: number) => void
   /** Spot Marker 등 자식 오버레이. */
   children?: React.ReactNode
@@ -28,8 +28,8 @@ interface CameraPreviewProps {
 export interface CameraPreviewHandle {
   /** App.tsx 에서 startCamera({ video }) 에 넘길 video 엘리먼트. */
   getVideoElement: () => HTMLVideoElement | null
-  /** source frame 좌표(0~1)를 컨테이너 표시 좌표(0~1)로 변환한다 (object-fit:cover 크롭 보정). */
-  sourceToContainer: (nx: number, ny: number) => { x: number; y: number }
+  /** 프리뷰 좌표를 원본 좌표로 변환한다 (object-fit:cover 크롭 보정). */
+  containerToSource: (nx: number, ny: number) => { x: number; y: number }
 }
 
 export const CameraPreview = forwardRef<CameraPreviewHandle, CameraPreviewProps>(
@@ -56,18 +56,18 @@ export const CameraPreview = forwardRef<CameraPreviewHandle, CameraPreviewProps>
       ref,
       () => ({
         getVideoElement: () => videoRef.current,
-        sourceToContainer: (nx: number, ny: number) => {
+        containerToSource: (nx: number, ny: number) => {
           const t = getCoverTransform()
           if (!t) return { x: nx, y: ny }
           const { cAspect, vAspect } = t
           if (vAspect > cAspect) {
-            // 좌우 크롭 — x 축 역변환
+            // 좌우 크롭 — x 축 변환
             const visW = cAspect / vAspect
-            return { x: 0.5 + (nx - 0.5) / visW, y: ny }
+            return { x: 0.5 + (nx - 0.5) * visW, y: ny }
           } else {
-            // 상하 크롭 — y 축 역변환
+            // 상하 크롭 — y 축 변환
             const visH = vAspect / cAspect
-            return { x: nx, y: 0.5 + (ny - 0.5) / visH }
+            return { x: nx, y: 0.5 + (ny - 0.5) * visH }
           }
         },
       }),
@@ -91,26 +91,9 @@ export const CameraPreview = forwardRef<CameraPreviewHandle, CameraPreviewProps>
         const nyC = (e.clientY - rect.top) / rect.height
         if (nxC < 0 || nxC > 1 || nyC < 0 || nyC > 1) return
 
-        // object-fit:cover 크롭을 고려해 container coords → source frame coords 변환
-        const t = getCoverTransform()
-        if (!t) {
-          onTap(nxC, nyC)
-          return
-        }
-        const { cAspect, vAspect } = t
-        let nxS: number, nyS: number
-        if (vAspect > cAspect) {
-          const visW = cAspect / vAspect
-          nxS = Math.max(0, Math.min(1, 0.5 + (nxC - 0.5) * visW))
-          nyS = nyC
-        } else {
-          const visH = vAspect / cAspect
-          nxS = nxC
-          nyS = Math.max(0, Math.min(1, 0.5 + (nyC - 0.5) * visH))
-        }
-        onTap(nxS, nyS)
+        onTap(nxC, nyC)
       },
-      [onTap, getCoverTransform],
+      [onTap],
     )
 
     // 가이드 박스 크기: 1x → 100%, 5x → 20%. 클램프.
@@ -133,17 +116,17 @@ export const CameraPreview = forwardRef<CameraPreviewHandle, CameraPreviewProps>
           muted
           autoPlay
           onLoadedMetadata={handleLoadedMetadata}
+          onResize={handleLoadedMetadata}
         />
         {/* 가이드 박스 */}
         <div
           className={`${styles.guideBox} ${zoneSysEnabled ? styles.guideBoxZSys : ''}`}
           style={{ width: boxPct, height: boxPct }}
           aria-hidden="true"
-        >
-          <span className={styles.evLabel}>
-            EV {ev !== null && Number.isFinite(ev) ? ev.toFixed(1) : '—'}
-          </span>
-        </div>
+        />
+        <span className={styles.evLabel}>
+          EV {ev !== null && Number.isFinite(ev) ? ev.toFixed(1) : '—'}
+        </span>
         {/* 자식 오버레이 (Spot markers, Zone bar 등) */}
         {children}
         {errorMessage && (

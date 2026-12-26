@@ -1,19 +1,6 @@
 /* AnalogMeter — Preset panel styles. */
 
-.presetPanel {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-}
-
-.row {
-  display: flex;
-  gap: 6px;
-}
-
 .actionBtn {
-  flex: 1;
   min-height: var(--touch-target);
   padding: 0 12px;
   background: transparent;
@@ -33,11 +20,6 @@
   background: var(--green-glow);
 }
 
-.actionBtnPrimary {
-  color: var(--green);
-  border-color: var(--green);
-}
-
 .namingRow {
   display: flex;
   gap: 6px;
@@ -45,6 +27,7 @@
 
 .nameInput {
   flex: 1;
+  min-width: 0;
   min-height: var(--touch-target);
   padding: 0 8px;
   background: var(--gray-900);
@@ -52,7 +35,9 @@
   border-radius: 4px;
   color: var(--green);
   font-family: var(--font-mono);
-  font-size: var(--size-md);
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .slotList {
@@ -62,7 +47,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 30vh;
+  max-height: 55dvh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--gray-700);
@@ -79,6 +64,7 @@
 
 .slotLoad {
   flex: 1;
+  min-width: 0;
   min-height: var(--touch-target);
   display: flex;
   flex-direction: column;
@@ -99,6 +85,7 @@
 }
 
 .slotName {
+  overflow-wrap: anywhere;
   font-size: var(--size-sm);
   font-weight: 600;
   color: var(--green);

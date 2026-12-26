@@ -8,36 +8,26 @@
   width: 100%;
   background: var(--bg);
   color: var(--green);
-  overflow: hidden;
+  overflow-y: auto;
   touch-action: manipulation;
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* 좌측 패널 — 세로 레이아웃에서는 카메라 전체 너비. 380px = 컨트롤 영역 최소 높이. */
-.leftPanel {
+/* 다이얼과 조합 한 줄을 확보한 뒤 남는 공간을 배분한다. */
+.leftPanel, .rightPanel {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  width: 100%;
-  max-height: calc(100dvh - 380px);
+  min-width: 0;
 }
 
-/* 우측 패널 — 세로 레이아웃에서는 flex: 1 (남은 공간). */
-.rightPanel {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-}
+.leftPanel { flex: 3 1 130px; min-height: 110px; }
+.leftPanel:has(.zoneSection) { min-height: 168px; }
+.rightPanel { flex: 2 0 auto; }
 
-/* Fixed Top — 카메라 only. leftPanel의 max-height 안에서 남은 공간을 채운다. */
 .topSection {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 140px;
-  width: 100%;
-  background: var(--bg);
+  flex: 1;
+  min-height: 110px;
   overflow: hidden;
 }
 
@@ -50,8 +40,8 @@
 
 /* Variable Center — 스크롤 가능 조합 목록. */
 .centerSection {
-  flex: 1 1 auto;
-  min-height: 120px;
+  flex: 1 0 116px;
+  min-height: 116px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -86,89 +76,24 @@
   margin: 0 12px;
 }
 
-/* =========================================================
-   와이드/폴더블 레이아웃 — 화면 비율 13:9 이상일 때 좌우 분할.
-   Galaxy Fold 펼침(2176×1812), iPad 가로 등 대상.
-   ========================================================= */
-@media (min-width: 600px) {
+@media (min-width: 600px), (orientation: landscape) {
   .app {
     flex-direction: row;
-    padding-top: 0;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
 
-  .leftPanel {
-    width: 50%;
-    height: 100dvh;
-    max-height: none;
-    border-right: 1px solid var(--gray-700);
-    overflow: hidden;
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-
-  .topSection {
-    /* 와이드 모드에서는 카메라가 좌측 높이를 채운다. */
-    flex: 1 1 auto;
-    height: 0;
-    min-height: 0;
-  }
-
-  .zoneSection {
-    /* Zone Bar를 카메라 아래 좌측에 유지. */
-    flex-shrink: 0;
-  }
-
-  .rightPanel {
-    width: 50%;
-    height: 100dvh;
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-
-  .centerSection {
-    min-height: 0;
+  .leftPanel, .rightPanel {
+    flex: 1 1 0;
     overflow-y: auto;
   }
 
-  .bottomSection {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
-    padding-right: calc(env(safe-area-inset-right, 0px) + 8px);
+  .leftPanel {
+    border-right: 1px solid var(--gray-700);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
-/* 소형 landscape 폰 (iPhone SE 등, min-width: 600px 미달 기기) */
-@media (orientation: landscape) and (max-width: 599px) {
-  .app {
-    flex-direction: row;
-    padding-top: 0;
-  }
-
-  .leftPanel {
-    width: 55%;
-    height: 100dvh;
-    max-height: none;
-    border-right: 1px solid var(--gray-700);
-    overflow: hidden;
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-
-  .topSection {
-    flex: 1 1 auto;
-    height: 0;
-    min-height: 0;
-  }
-
-  .rightPanel {
-    width: 45%;
-    height: 100dvh;
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-
-  .centerSection {
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  .bottomSection {
-    padding: 4px 8px calc(env(safe-area-inset-bottom, 0px) + 4px);
-    gap: 4px;
-  }
+@media (max-height: 680px) {
+  .dialStack { gap: 1px; padding: 0; }
+  .bottomSection { padding-top: 4px; gap: 4px; }
 }

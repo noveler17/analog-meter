@@ -61,3 +61,7 @@
     box-shadow: 0 0 12px var(--green-glow);
   }
 }
+
+@media (max-height: 440px) {
+  .measureBtn { min-height: var(--touch-target); font-size: var(--size-md); }
+}

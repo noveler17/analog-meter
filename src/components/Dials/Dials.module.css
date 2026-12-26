@@ -30,7 +30,7 @@
   scrollbar-width: none;
   /* TOUCH_TARGET_MIN. */
   min-height: var(--touch-target);
-  outline: none;
+  outline-offset: -2px;
   position: relative;
 }
 
@@ -82,4 +82,16 @@
   );
   pointer-events: none;
   opacity: 0.6;
+}
+
+@media (max-height: 680px) {
+  .dialWrapper { padding: 0; }
+  .dialCaption { margin: 0; }
+}
+
+@media (max-height: 440px) {
+  .dialWrapper { flex-direction: row; align-items: center; }
+  .dialCaption { flex: 0 0 56px; letter-spacing: normal; font-size: 10px; overflow-wrap: anywhere; }
+  .dialScroll { flex: 1; min-width: 0; }
+  .dialCarat { left: calc(50% + 28px); }
 }

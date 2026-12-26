@@ -23,7 +23,7 @@
   display: flex;
   flex-direction: row; /* III 좌측, VII 우측. */
   width: 100%;
-  height: 56px;
+  height: 48px;
   border-radius: 4px;
   overflow: hidden;
   background: var(--gray-900);
@@ -51,34 +51,30 @@
   transition: box-shadow 0.18s, transform 0.18s, outline-color 0.18s;
 }
 
-/* 라이브 측정 Zone — fill glow. */
-.zoneSegmentActive {
-  box-shadow: inset 0 0 0 2px var(--green), 0 0 8px var(--green-glow);
-  transform: scale(1.04);
-  z-index: 1;
+/* 측정 존은 점, 목표 존은 테두리로 구분한다. */
+.zoneSegmentActive::after {
+  content: '';
+  position: absolute;
+  bottom: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-/* 사용자가 선택한 목표 Zone — outline + 더 강한 glow. */
+.zoneSegment { color: #111; }
+.zoneSegment:nth-child(-n+2) { color: #fff; }
+
 .zoneSegmentSelected {
   outline: 3px solid var(--green);
   outline-offset: -3px;
-  box-shadow: 0 0 14px var(--green-glow), inset 0 0 0 1px rgba(0, 0, 0, 0.4);
-  z-index: 2;
-}
-
-/* 두 가지가 겹치는 경우 — 선택의 outline 을 우선시하되 active 의 transform 도 적용. */
-.zoneSegmentActive.zoneSegmentSelected {
-  transform: scale(1.06);
+  box-shadow: inset 0 0 0 4px #111;
 }
 
 .zoneLabel {
   font-family: var(--font-mono);
-  font-size: var(--size-xs);
-  /* 어두운 영역엔 흰 글자, 밝은 영역엔 검은 글자 */
-  color: rgba(0, 0, 0, 0.55);
-  mix-blend-mode: difference;
-  filter: invert(1) brightness(2);
-  letter-spacing: 0.04em;
+  font-size: var(--size-md);
+  font-weight: bold;
 }
 
 /* --- Spot Meter --- */
@@ -97,10 +93,9 @@
   align-items: center;
   justify-content: center;
   transform: translate(-50%, -50%);
-  background: rgba(0, 0, 0, 0.35);
-  /* 마커는 클릭 가능 (선택 토글). 프리뷰 onPointerUp 은 stopPropagation 으로 차단. */
-  pointer-events: auto;
-  cursor: pointer;
+  background: var(--bg);
+  color: var(--white);
+  pointer-events: none;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
   animation: spotIn 0.18s ease-out;
   z-index: 4;
@@ -147,7 +142,7 @@
   min-width: var(--touch-target);
   min-height: var(--touch-target);
   padding: 0 14px;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--bg);
   border: 1px solid var(--gray-700);
   border-radius: 6px;
   color: var(--gray-300);
@@ -163,6 +158,6 @@
 .zsysToggleOn {
   color: var(--green);
   border-color: var(--green);
-  background: var(--green-glow);
+  background: var(--bg);
   box-shadow: 0 0 8px var(--green-glow);
 }

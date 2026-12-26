@@ -29,4 +29,10 @@ dev-dist
 *.tsbuildinfo
 
 # Claude Code workspace
-.claude/
+.claude/*
+!.claude/agents/
+!.claude/skills/
+.claude/agents/*
+!.claude/agents/*.md
+.claude/skills/*/*
+!.claude/skills/*/SKILL.md

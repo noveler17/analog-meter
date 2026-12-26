@@ -2,17 +2,15 @@
 // 헤더: [COMBINATIONS count] [SAVE] [LOAD(N)] [SETTINGS]
 // 하이라이트: matchF → 조리개 span, matchSS → 셔터 span 개별 강조.
 
-import { useMemo, useState } from 'react'
-import type { ComboPairHighlighted, FRange, Preset, SSRange } from '../../types'
-import { sortByPriority } from '../../lib/exposure-engine'
+import { useState } from 'react'
+import type { ComboPairHighlighted, FRange, SSRange } from '../../types'
 import { SettingsModal } from './SettingsModal'
 import type { Theme } from '../../state/appState'
 import styles from './ComboPairs.module.css'
 
 interface ComboPairsListProps {
   pairs: ComboPairHighlighted[]
-  /** 아직 Measure를 누르지 않은 상태. */
-  unmeasured?: boolean
+  hint?: string
   priorityF: FRange | null
   prioritySS: SSRange | null
   onChangePriority: (f: FRange | null, ss: SSRange | null) => void
@@ -21,12 +19,11 @@ interface ComboPairsListProps {
   onLoadClick: () => void
   theme: Theme
   onThemeChange: (t: Theme) => void
-  presets?: Preset[]
 }
 
 export function ComboPairsList({
   pairs,
-  unmeasured,
+  hint,
   priorityF,
   prioritySS,
   onChangePriority,
@@ -37,13 +34,12 @@ export function ComboPairsList({
   onThemeChange,
 }: ComboPairsListProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const sortedPairs = useMemo(() => sortByPriority(pairs), [pairs])
 
   return (
     <section className={styles.comboSection} aria-label="Aperture and shutter combinations">
       <header className={styles.header}>
         <span className={styles.headerTitle}>COMBINATIONS</span>
-        <span className={styles.headerCount}>{sortedPairs.length}</span>
+        <span className={styles.headerCount}>{pairs.length}</span>
         {/* SAVE / LOAD 버튼 — Settings 버튼 왼쪽 */}
         <button
           type="button"
@@ -71,13 +67,13 @@ export function ComboPairsList({
         </button>
       </header>
 
-      {unmeasured ? (
-        <div className={styles.emptyState}>TAP MEASURE TO START</div>
-      ) : sortedPairs.length === 0 ? (
+      {hint ? (
+        <div className={styles.emptyState}>{hint}</div>
+      ) : pairs.length === 0 ? (
         <div className={styles.emptyState}>—</div>
       ) : (
         <ul className={styles.pairList}>
-          {sortedPairs.map((p, idx) => (
+          {pairs.map((p, idx) => (
             <li
               key={`${p.aperture}-${p.shutterSpeed}-${idx}`}
               className={`${styles.pairRow} ${p.matchF && p.matchSS ? styles.pairBothRow : ''}`}
