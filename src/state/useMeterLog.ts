@@ -46,9 +46,18 @@ function load(fallback: Entry[] = []) {
 export function useMeterLog() {
   const [log, setLog] = useState(() => load())
   const latest = useRef(log)
+  // Keep the last tap visible while earlier choices wait for the cross-tab lock.
+  // Only overlay existing rows so a clear in another tab always wins.
+  const pending = useRef(new Map<number, Choice>())
   const publish = useCallback((next: typeof log) => {
     latest.current = next
-    setLog(next)
+    setLog(pending.current.size ? {
+      ...next,
+      rows: next.rows.map(row => {
+        const choice = pending.current.get(row.id)
+        return choice ? { ...row, choice } : row
+      }),
+    } : next)
   }, [])
 
   useEffect(() => {
@@ -61,7 +70,7 @@ export function useMeterLog() {
     return () => window.removeEventListener('storage', sync)
   }, [publish])
 
-  const edit = useCallback((transform: (rows: Entry[]) => Entry[]) => {
+  const edit = useCallback((transform: (rows: Entry[]) => Entry[], done?: () => void) => {
     function write() {
       // A held reading may outlive a clear or eviction, including in another tab.
       const current = latest.current
@@ -75,6 +84,7 @@ export function useMeterLog() {
           temporary = true
         }
       }
+      done?.()
       publish({ rows, temporary })
     }
     // Serialize read-modify-write across same-origin tabs where supported.
@@ -88,9 +98,13 @@ export function useMeterLog() {
     return [entry, ...rows.filter(row => row.id !== entry.id)].slice(0, 30)
   }), [edit])
 
-  const choose = useCallback((id: number, choice: Choice) => edit(rows =>
-    rows.map(row => row.id === id ? { ...row, choice } : row)
-  ), [edit])
+  const choose = useCallback((id: number, choice: Choice) => {
+    pending.current.set(id, choice)
+    publish(latest.current)
+    edit(rows => rows.map(row => row.id === id ? { ...row, choice } : row), () => {
+      if (pending.current.get(id) === choice) pending.current.delete(id)
+    })
+  }, [edit, publish])
 
   return { ...log, update, choose }
 }

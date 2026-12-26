@@ -1954,3 +1954,28 @@ test('automatic camera entry centers the actual compensation before and after ta
     await click(/^Meter$/)
   }
 })
+
+test('saved pair feedback stays immediate while another tab holds the storage lock', async t => {
+  const { page, click, retry, result } = await meter(t)
+  await retry(true)
+  await click(/^Log$/)
+  await click(/View pairs/)
+  await page.evaluate(async () => {
+    if (!navigator.locks) return
+    await new Promise(ready => {
+      navigator.locks.request('analog-meter:readings', () => new Promise(resolve => {
+        window.unlock = resolve
+        ready()
+      }))
+    })
+  })
+  try {
+    await page.locator('main li label').filter({ hasText: /^f\/5\.6/ }).first().click()
+    assert.match(await result.innerText(), /f\/5\.6/)
+    await page.locator('main li label').filter({ has: page.getByText('f/4', { exact: true }) }).click()
+    assert.match(await result.innerText(), /f\/4\s/)
+  } finally {
+    await page.evaluate(() => window.unlock?.())
+  }
+  await page.waitForFunction(() => JSON.parse(localStorage['analog-meter:readings'])[0].choice?.value === 4)
+})
