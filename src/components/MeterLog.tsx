@@ -34,13 +34,14 @@ export function MeterLog({ log, close, open }: {
             {log.rows.map(row => {
               const capture = savedCapture(row, gear)
               const active = capture && row.choice && savedExposure(row, capture)?.active
+              const needsReference = capture?.ev === null && row.choice?.referenceEV == null
               return <li key={row.id} className={list.row}>
                 <small>{new Date(row.id).toLocaleString(language)}</small>
                 <div><strong>{displayEntry(t, row.value)}</strong></div>
                 <div>{displayEntry(t, row.detail, active ? capture?.pair : null)}</div>
                 {active && <strong>{t.selectedPair}&emsp;{active.apertureLabel}&emsp;{active.shutterLabel}</strong>}
-                {capture && <button onClick={() => (open ?? setSelected)(row.id)}>
-                  {capture.ev === null && row.choice?.referenceEV == null ? t.enterReference : t.viewPairs}
+                {capture && <button data-optional={needsReference} onClick={() => (open ?? setSelected)(row.id)}>
+                  {needsReference ? t.enterReference : t.viewPairs}
                   <span aria-hidden="true">›</span>
                 </button>}
               </li>

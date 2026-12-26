@@ -21,6 +21,12 @@
   padding-inline: 10px;
   text-align: left;
 }
+.row button[data-optional=true] {
+  background: transparent;
+  color: var(--gray-300);
+  font-size: 13px;
+  padding-inline: 0;
+}
 .detail {
   display: flex;
   flex-direction: column;

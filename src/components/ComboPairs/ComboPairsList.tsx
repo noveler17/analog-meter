@@ -142,7 +142,7 @@ export function ComboPairsList({
                 <span>{t.shutterTimer}</span>
               </button>
             )}
-            <span>EV {ev.toFixed(1)}</span>
+            <span>{camera && t.shootingEV + ' '}<span>EV {ev.toFixed(1)}</span></span>
           </div>
           <ul ref={listRef} className={styles.pairList} role="radiogroup" aria-label={t.pairs}>
             {pairs.map((p) => (

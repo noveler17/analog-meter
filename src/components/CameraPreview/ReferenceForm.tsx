@@ -6,15 +6,18 @@ import styles from './CameraTabs.module.css'
 import modal from '../Modal.module.css'
 
 interface ReferenceFormProps {
+  initialEV: number | null
   setup?: boolean
   calibrated: boolean
   onApply: (reference: number | null) => void
   onClose: () => void
 }
 
-export function ReferenceForm({ setup, calibrated, onApply, onClose }: ReferenceFormProps) {
+export function ReferenceForm({ initialEV, setup, calibrated, onApply, onClose }: ReferenceFormProps) {
   const { t } = useLocale()
   const [source, setSource] = useState('ev')
+  const [ev, setEV] = useState(() => initialEV !== null && initialEV >= -10 && initialEV <= 25
+    ? initialEV.toFixed(1) : '')
   return (
     <>
       <h2>{!calibrated && <span className={styles.step}>2/2</span>}{t.referenceTitle}</h2>
@@ -34,7 +37,7 @@ export function ReferenceForm({ setup, calibrated, onApply, onClose }: Reference
           <label className={modal.field}>
             {t.source}
             <select className={modal.selectInput} value={source} onChange={e => setSource(e.target.value)}>
-              <option value="ev">{t.known}</option>
+              <option value="ev">{initialEV === null ? t.known : calibrated ? t.logReference : t.logCamera}</option>
               <option value="camera">{t.metered}</option>
             </select>
           </label>
@@ -48,6 +51,8 @@ export function ReferenceForm({ setup, calibrated, onApply, onClose }: Reference
                 type="number"
                 step="0.1"
                 name="ev"
+                value={ev}
+                onChange={event => setEV(event.target.value)}
                 min="-10"
                 max="25"
                 placeholder={t.example}

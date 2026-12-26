@@ -112,14 +112,14 @@ export async function capture(video: HTMLVideoElement, zoom: number, spot?: Poin
 export type ReadingSource = 'camera' | 'reference' | 'relative'
 export type CameraReading = { heldId?: number; stops: number; ev: number | null; source: ReadingSource; live: boolean; needsAperture: boolean }
 
-export function exposureSettings(video: HTMLVideoElement, phoneAperture?: number | null) {
+export function exposureSettings(video: HTMLVideoElement) {
   const stream = video.srcObject as MediaStream | null
   const track = stream?.getVideoTracks()[0]
   try {
-    return cameraSettings(track?.getSettings?.() as TrackExposure | undefined, phoneAperture)
+    return cameraSettings(track?.getSettings?.() as TrackExposure | undefined)
   } catch {
     // A missing metadata API must not prevent relative or reference metering.
-    return cameraSettings(undefined, phoneAperture)
+    return cameraSettings(undefined)
   }
 }
 
@@ -128,7 +128,9 @@ export async function sampleFrame(video: HTMLVideoElement, zoom: number, spot: P
   live: boolean, settings: ReturnType<typeof cameraSettings>, aspect: number) {
   const image = !live && spot ? freezePreview(video) : undefined
   const sample = image && spot ? spotLight(image, spot) : capture(video, zoom, spot, live, aspect)
-  const needAverage = spot && settings.aperture && settings.seconds && settings.iso
+  // A crop and a spot both need the full-frame reference. Keep the two
+  // luminances on hold even if the phone lens is only confirmed later.
+  const needAverage = settings.seconds && settings.iso && (!live || settings.aperture)
   const [light, average] = await Promise.all([sample, needAverage ? capture(video, 1, undefined, true) : sample])
-  return { image, light, estimate: estimateEV100(settings, light, average) }
+  return { image, light, average, estimate: estimateEV100(settings, light, average) }
 }

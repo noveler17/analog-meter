@@ -71,7 +71,7 @@ export function CameraSetup({ changed, finish, current, aperture, applyLens, fre
             <strong>{offset === null ? t.logCamera : t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' EV'}</strong>
             {offset !== null && <button className={styles.link} onClick={reset}>{t.release}</button>}
           </div>
-          <button className={modal.action} onClick={() => setExternal(true)}>{offset === null ? t.reference : t.adjustReference}</button>
+          <button className={modal.action} onClick={current.live ? () => setExternal(true) : freeze}>{offset === null ? t.reference : t.adjustReference}</button>
         </>
       ) : (
         <>

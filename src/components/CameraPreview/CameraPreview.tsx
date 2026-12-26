@@ -4,7 +4,7 @@ import type { Messages } from '../../i18n/en'
 import { useLocale } from '../../i18n/context'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { startCamera, sampleFrame, spotLight, exposureSettings, type CameraReading, type ReadingSource } from '../../lib/camera'
-import { changedExposure } from '../../lib/camera-exposure'
+import { changedExposure, estimateEV100, withLens } from '../../lib/camera-exposure'
 import { ZONE_ROMAN } from '../../types'
 import { clipping, formatRelativeLight, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
 import { sampleRect, type Point } from '../../lib/geometry'
@@ -38,6 +38,9 @@ function frameSize(ratio: number, zoom = 1, aspect = ratio) {
 type Reading = {
   id: number
   raw: number
+  sensor: ReturnType<typeof exposureSettings>
+  light: number
+  average: number
   settings: ReturnType<typeof exposureSettings>
   image?: HTMLCanvasElement
   estimate: number | null
@@ -45,8 +48,6 @@ type Reading = {
 }
 type Probe = { point: Point; delta: number }
 type Props = {
-  prepared: boolean
-  confirm: () => void
   current: CameraReading | null
   source: ReactNode
   children: ReactNode
@@ -67,7 +68,7 @@ type CameraError = 'privacy' | 'disconnected' | 'paused' | 'unsupported' | 'inse
   'denied' | 'missing' | 'unavailable' | 'frameError'
 
 function describe(t: Messages, { stops, ev }: CameraReading) {
-  return ev === null ? formatRelativeLight(stops, t.relativeUnit) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
+  return ev === null ? formatRelativeLight(stops, t.relativeUnit) : t.scene + ' ≈ ' + ev.toFixed(1) + ' EV₁₀₀'
 }
 
 function describeSpan(t: Messages, probes: Probe[], latitude: number) {
@@ -79,7 +80,7 @@ function describeSpan(t: Messages, probes: Probe[], latitude: number) {
   return summary + ', ' + (span > latitude ? t.over((span - latitude).toFixed(1)) : t.within)
 }
 
-export function CameraPreview({ prepared, confirm, current, onRead, record, source, children, log, clearSelection }: Props) {
+export function CameraPreview({ current, onRead, record, source, children, log, clearSelection }: Props) {
   const { t, language } = useLocale()
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
@@ -188,14 +189,14 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
 
   // Frame size only affects the average, never the spot sample.
   const frame = zone ? null : mm
-  useLayoutEffect(clearMeasurement, [frame, aspect, phoneAperture, clearMeasurement])
+  useLayoutEffect(clearMeasurement, [frame, aspect, clearMeasurement])
 
   useEffect(() => {
     if (!ready || reading || busy) return
     let stopped = false
     async function sample() {
       try {
-        const settings = exposureSettings(video.current!, phoneAperture)
+        const settings = withLens(exposureSettings(video.current!), phoneAperture)
         if (reference && changedExposure(reference.settings, settings)) {
           setReference(null)
           setExpired(true)
@@ -209,7 +210,7 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
         setNotice(warning)
         const next = warning ? null : readingFor(previewStops(light), estimate, offset, true, settings)
         // Route only the first usable frame. A later metadata change must not steal focus.
-        if (next) setTab(previous => previous ?? (!prepared || next.ev === null ? 'settings' : 'meterTab'))
+        if (next) setTab(previous => previous ?? 'meterTab')
         onRead(next)
       } catch {
         if (stopped || pending.current) return
@@ -223,7 +224,7 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
       stopped = true
       clearInterval(timer)
     }
-  }, [ready, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, phoneAperture, onRead, prepared])
+  }, [ready, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, phoneAperture, onRead])
 
   useLayoutEffect(() => {
     if (!compare || !reading?.image || !frozen.current) return
@@ -233,7 +234,7 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
     canvas.getContext('2d')?.drawImage(reading.image, 0, 0)
   }, [compare, reading, reviewing])
 
-  async function measure(target?: Point, forReference = activeTab === 'settings') {
+  async function measure(target?: Point, forReference = false) {
     if (!ready || !video.current) return
     // A manual hold can be the first usable sample after clipping.
     setSavedId(undefined)
@@ -249,13 +250,14 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
     setReading(null)
     onRead(null)
     try {
-      const settings = exposureSettings(video.current, phoneAperture)
+      const sensor = exposureSettings(video.current)
+      const settings = withLens(sensor, phoneAperture)
       const stale = reference && changedExposure(reference.settings, settings)
       if (stale) {
         setReference(null)
         setExpired(true)
       }
-      const { image, light, estimate } = await sampleFrame(video.current, zoom, target, false, settings, aspect)
+      const { image, light, average, estimate } = await sampleFrame(video.current, zoom, target, false, settings, aspect)
       if (pending.current !== id) return
       const warning = clipping(light)
       if (warning) {
@@ -266,7 +268,7 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
       const timestamp = Date.now()
       const next = readingFor(raw, estimate, stale ? null : offset, false, settings)
       const revise = record(timestamp, raw, next.ev, next.source)
-      setReading({ id: timestamp, raw, image, settings, estimate, revise })
+      setReading({ id: timestamp, raw, image, sensor, light, average, settings, estimate, revise })
       if (forReference) setEditor('settings')
       onRead({ ...next, heldId: timestamp })
     } catch {
@@ -312,7 +314,6 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
   const status = notice ? t[notice] : compare ? comparison : busy ? t.reading :
     current ? (current.live ? t.live : t.held) + ' ' + describe(t, current) : t.liveWaiting
   function selectTab(next: CameraTab) {
-    if (next === 'meterTab' && !dirty && current?.ev != null && !savedId) confirm()
     setTab(next)
     if (next !== activeTab) document.getElementById('tab-' + next)?.focus({ preventScroll: true })
   }
@@ -332,11 +333,15 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
   function applyReference(value: number | null, setup?: Conditions) {
     setExpired(false)
     if (reading) {
-      const calibration = value === null ? null : { offset: value - reading.raw, settings: reading.settings }
+      // Confirming the displayed scene EV must not turn the camera's own
+      // rounded estimate into an independent calibration.
+      const unchanged = value !== null && current?.ev != null && value === Number(current.ev.toFixed(1))
+      const calibration = value === null ? null : unchanged ? reference :
+        { offset: value - reading.raw, settings: reading.settings }
       setReference(calibration)
       const next = readingFor(reading.raw, reading.estimate, calibration?.offset ?? null, false, reading.settings)
       onRead({ ...next, heldId: reading.id })
-      reading.revise(next.ev, next.source, setup)
+      if (!unchanged || setup) reading.revise(next.ev, next.source, setup)
     } else {
       setReference(null)
       onRead(null)
@@ -346,30 +351,51 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
     else returnToMeter()
   }
 
+  function applyLens(value: number | undefined, setup?: Conditions) {
+    setPhoneAperture(value)
+    setReference(null)
+    setExpired(false)
+    if (reading) {
+      const settings = withLens(reading.sensor, value)
+      const estimate = estimateEV100(settings, reading.light, reading.average)
+      const next = readingFor(reading.raw, estimate, null, false, settings)
+      setReading({ ...reading, settings, estimate })
+      onRead({ ...next, heldId: reading.id })
+      if (estimate !== reading.estimate || current?.source !== next.source || setup) {
+        reading.revise(next.ev, next.source, setup)
+      }
+    } else {
+      clearMeasurement()
+    }
+    if (value !== undefined) returnToMeter()
+  }
+
   function finishSetup() {
     setSettingsVersion(v => v + 1)
     setDirty(false)
-    if (current?.ev != null) returnToMeter()
+    if (ready) returnToMeter()
     else openSetup()
   }
 
   function returnToMeter() {
-    if (current?.ev != null || editor) confirm()
     setSavedId(undefined)
     setTab('meterTab')
     document.getElementById('tab-meterTab')?.focus({ preventScroll: true })
   }
 
-  const referenceForm = (apply?: () => Conditions) => reading && (
-    <ReferenceForm setup={!!apply} calibrated={offset !== null} onClose={() => {
+  const referenceForm = (apply?: () => Conditions, changed = false) => reading && (
+    <ReferenceForm initialEV={current?.ev ?? null} setup={!!apply} calibrated={offset !== null} onClose={() => {
       setEditor(undefined)
       if (activeTab !== 'settings' || (current?.ev != null && !dirty)) returnToMeter()
       else openSetup()
-    }} onApply={value => applyReference(value, value !== null ? apply?.() : undefined)} />
+    }} onApply={value => applyReference(value, value !== null && changed ? apply?.() : undefined)} />
   )
+  const latest = log.rows[0]?.capture
+  const logged = latest && latest.id === current?.heldId && latest.ev === current.ev
+  const canSetReference = reading && !current?.needsAperture
   const pendingFrame = !tab && !notice
   const showShutter = ready && !pendingFrame && !reviewing && !editor && !dirty &&
-    (activeTab === 'meterTab' || (activeTab === 'log' && current?.ev != null))
+    (activeTab === 'meterTab' || activeTab === 'log')
   const landscape = t.landscape + ' 3:2'
   const portrait = t.portrait + ' 2:3'
   const direction = state.portrait ? portrait : landscape
@@ -390,8 +416,7 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
           className={styles.preview}
           onClick={(e) => {
             if (e.target !== e.currentTarget || reviewing || pendingFrame || busy || editor || activeTab === 'log') return
-            if (dirty && activeTab !== 'settings') return
-            if (activeTab === 'settings' && (current?.ev != null || current?.needsAperture)) return
+            if (dirty) return
             const frame = frozen.current ?? video.current
             if (!frame || !ready) return
             const rect = frame.getBoundingClientRect()
@@ -480,7 +505,8 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
           {zone ? <ZoneBar selectedZone={state.selectedZone} onSelectZone={state.setSelectedZone} /> : <FocalDial />}
         </div>}
       </section>
-      <CameraTabs keepMeter={editor === 'meterTab' || !!snapshot} pending={pendingFrame} setupRequest={setupRequest} error={error} tab={activeTab} select={selectTab}
+      <CameraTabs latest={latest}
+        keepMeter={editor === 'meterTab' || !!snapshot} pending={pendingFrame} setupRequest={setupRequest} error={error} tab={activeTab} select={selectTab}
         log={<MeterLog log={log} open={id => {
           setSavedId(id)
           selectTab('meterTab')
@@ -503,14 +529,9 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
             render: (apply, changed) => ready && (
               <CameraSetup changed={changed} finish={returnToMeter} key={offset === null ? 'base' : 'calibrated'} current={current} aperture={phoneAperture} zone={zone} busy={busy}
                 recovery={recovery} expired={expired} offset={offset}
-                applyLens={value => {
-                  setPhoneAperture(value)
-                  setReference(null)
-                  setExpired(false)
-                  if (value !== undefined) { apply(); returnToMeter() }
-                }}
+                applyLens={value => applyLens(value, value !== undefined && changed ? apply() : undefined)}
                 freeze={editReference} relative={() => { apply(); returnToMeter() }} reset={() => applyReference(null)}
-                reference={editor === 'settings' && referenceForm(apply)} />
+                reference={editor === 'settings' && referenceForm(apply, changed)} />
             ),
           }} />
         </>}
@@ -529,14 +550,14 @@ export function CameraPreview({ prepared, confirm, current, onRead, record, sour
             <div className={panel.setup}>
               <h2>{current ? t.relative : t.noReading}</h2>
               {!recovery && !expired && <p>{current?.needsAperture ? t.confirmPhone :
-                !current ? t.liveWaiting : reading ? t.needReference : t.incomplete}</p>}
-              {current && <button className={panel.link} onClick={() => {
-                if (reading) editReference()
-                else openSetup()
-              }}>{reading ? t.reference : t.prepare}</button>}
+                !current ? t.liveWaiting : t.incomplete}</p>}
+              {current && <button className={panel.link} onClick={canSetReference ? editReference : openSetup}>
+                {canSetReference ? t.reference : t.prepare}
+              </button>}
             </div>
           )}
-          <small className={panel.hint} aria-live={recovery ? 'polite' : 'off'}>
+          <small className={panel.hint} aria-live={recovery || logged ? 'polite' : 'off'}>
+            {logged && !compare && !recovery && <strong>{log.temporary ? t.sessionLog : t.logged} </strong>}
             {recovery ?? (compare ? describeSpan(t, probes, state.gear.latitude) :
               expired ? t.expired : current?.source === 'reference' && offset !== null && reading ?
                 <button className={panel.link} onClick={editReference}>{t.adjustReference}</button> :

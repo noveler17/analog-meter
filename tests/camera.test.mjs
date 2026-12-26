@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cameraSettings, changedExposure, estimateEV100 } from '../src/lib/camera-exposure.ts'
+import { cameraSettings, changedExposure, estimateEV100, withLens } from '../src/lib/camera-exposure.ts'
 
 const track = { iso: 100, exposureTime: 100, fNumber: 2 }
 const base = cameraSettings(track)
@@ -17,9 +17,9 @@ test('camera estimate uses W3C 100 microsecond units and exactly one sampled are
 test('a confirmed lens fills only an absent aperture, never missing ISO or shutter', () => {
   const partial = { iso: 100, exposureTime: 100 }
   assert.equal(estimateEV100(cameraSettings(partial), 0.2, 0.2), null)
-  assert.deepEqual(cameraSettings(partial, 2), base)
-  assert.deepEqual(cameraSettings(track, 8), base)
-  assert.equal(estimateEV100(cameraSettings(undefined, 2), 0.2, 0.2), null)
+  assert.deepEqual(withLens(cameraSettings(partial), 2), base)
+  assert.deepEqual(withLens(cameraSettings(track), 8), base)
+  assert.equal(estimateEV100(withLens(cameraSettings(undefined), 2), 0.2, 0.2), null)
   for (const field of Object.keys(track)) {
     for (const value of [undefined, -1, 0, Infinity, NaN, '2']) {
       const settings = cameraSettings({ ...track, [field]: value })

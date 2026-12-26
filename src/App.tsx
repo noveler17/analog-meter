@@ -22,7 +22,6 @@ function AppShell() {
   const { t } = useLocale()
   const state = useAppState()
   const [mode, setMode] = useState<'film' | 'camera' | 'manual'>('film')
-  const [prepared, setPrepared] = useState(false)
   const camera = mode === 'camera'
   const starting = mode === 'film'
   const [selection, setSelection] = useState<number | null>(null)
@@ -124,7 +123,7 @@ function AppShell() {
 
   if (camera) return (
     <div className={styles.app} data-camera>
-      <CameraPreview prepared={prepared} confirm={() => setPrepared(true)} current={reading} onRead={receiveReading} record={record}
+      <CameraPreview current={reading} onRead={receiveReading} record={record}
         source={source} log={log} clearSelection={() => setSelection(null)}>
         {combinationsPanel}
       </CameraPreview>

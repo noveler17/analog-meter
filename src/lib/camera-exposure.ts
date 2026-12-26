@@ -12,17 +12,21 @@ function positive(value?: number | null) {
   return value != null && Number.isFinite(value) && value > 0 ? value : null
 }
 
-export function cameraSettings(track?: TrackExposure, phoneAperture?: number | null) {
+export function cameraSettings(track?: TrackExposure) {
   const duration = positive(track?.exposureTime)
   return {
     iso: positive(track?.iso),
     // https://www.w3.org/TR/image-capture/ defines units of 100 microseconds.
     seconds: duration === null ? null : positive(duration / 10000),
-    aperture: positive(track?.fNumber ?? phoneAperture),
+    aperture: positive(track?.fNumber),
   }
 }
 
 type Settings = ReturnType<typeof cameraSettings>
+
+export function withLens(settings: Settings, phoneAperture?: number | null): Settings {
+  return { ...settings, aperture: settings.aperture ?? positive(phoneAperture) }
+}
 
 // The phone's exposure approximates its metered scene. Relate a spot or
 // cropped frame to the visible average, without treating pixels as absolute EV.
