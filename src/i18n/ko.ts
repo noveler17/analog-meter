@@ -2,12 +2,14 @@ import type { Messages } from './en'
 
 export const ko: Messages = {
   meterTab: '측광',
+  switchPhoto: (next) => `${next}로 전환`,
+  remeter: '다시 측광',
   photoOrientation: '사진 방향',
   landscape: '가로',
   portrait: '세로',
   prepare: '측광 준비',
   freeze: '현재 프레임 고정',
-  freezeHint: '다른 노출계나 카메라로 같은 곳을 측광하세요. 장면을 고정한 다음 그 값을 입력합니다.',
+  freezeHint: '노출 조합을 보려면 기준값이 필요합니다. 다른 노출계나 카메라로 같은 곳을 측광한 뒤 이 화면을 고정하세요.',
   relativeOnly: '상대 밝기만 보기',
   lensHint: '현재 휴대폰 렌즈의 F값을 입력하세요. 카메라 모드를 나가면 지워집니다.',
   useLens: '적용 후 측광',
@@ -159,9 +161,9 @@ export const ko: Messages = {
   again: '다시 측광하려면 화면을 탭하세요',
   tapSpot: '측광할 곳을 탭하거나 중앙 측광을 누르세요',
 
-  referenceTitle: '측광 기준값',
+  referenceTitle: '기준값 설정',
   source: '기준값 입력 방식',
-  known: 'ISO 100 기준 EV',
+  known: '노출값 직접 입력',
   metered: '다른 카메라의 측광 결과',
   referenceEV: 'ISO 100 기준 EV',
   example: '예 12.3',

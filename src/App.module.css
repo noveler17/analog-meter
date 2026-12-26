@@ -278,5 +278,10 @@
   .app[data-camera] { --panel-gap: 4px; --dial-height: 44px; padding: max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
 }
 @media (max-height:500px) and (max-width:479px) {
-  .app[data-camera] { grid-template-rows: 184px 302px; padding-inline: max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right)); }
+  .app[data-camera] { grid-template-rows: 184px 302px; }
+}
+@media (max-width: 335px) {
+  .app[data-camera] {
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  }
 }

@@ -2,12 +2,14 @@ import type { Messages } from './en'
 
 export const ja: Messages = {
   meterTab: '測光',
+  switchPhoto: (next) => `${next}に切り替える`,
+  remeter: '再測光',
   photoOrientation: '写真の向き',
   landscape: '横',
   portrait: '縦',
   prepare: '測光の準備',
   freeze: '画面を固定',
-  freezeHint: '別の露出計やカメラで同じ場所を測光し、画面を固定してから測光値を入力してください。',
+  freezeHint: '露出の組み合わせを表示するには基準値が必要です。別の露出計やカメラで同じ場所を測光し、この画面を固定してください。',
   relativeOnly: '明暗差だけを見る',
   lensHint: 'スマホで使用中のレンズのF値を入力してください。カメラモードの終了時に消去されます。',
   useLens: '適用して測光',
@@ -159,9 +161,9 @@ export const ja: Messages = {
   again: 'もう一度測光するには画面をタップしてください',
   tapSpot: '測りたい場所をタップするか「中央を測光」を押してください',
 
-  referenceTitle: '測光の基準値',
+  referenceTitle: '基準値の設定',
   source: '基準値の入力方法',
-  known: 'ISO 100でのEVを入力',
+  known: 'EVを直接入力',
   metered: 'カメラの測光結果',
   referenceEV: 'ISO 100での基準EV',
   example: '例 12.3',

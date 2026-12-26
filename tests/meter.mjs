@@ -475,7 +475,7 @@ test('worker fallback agrees with the meter and a late average cannot become a s
       constructor() { throw new Error('Workers disabled') }
     }
   })
-  await click(/^Hold reading$/)
+  await click(/^Remeasure$/)
   assert.equal(await ev(), expected)
   await page.evaluate(() => {
     window.Worker = class {
@@ -483,7 +483,7 @@ test('worker fallback agrees with the meter and a late average cannot become a s
       terminate() { window.finished = true }
     }
   })
-  await click(/^Hold reading$/)
+  await click(/^Remeasure$/)
   await page.waitForFunction(() => !!window.finishFrame)
   await click(/^Spot$/)
   await page.evaluate(() => window.finishFrame())
@@ -746,13 +746,13 @@ test('a reported automatic exposure change invalidates the reference', async t =
   const { page, retry, click, result } = await meter(t)
   await retry()
   await page.evaluate(() => { window.lastTrack.getSettings = () => ({ iso: 100, exposureTime: 10 }) })
-  await click(/^Hold reading$/)
+  await click(/^Remeasure$/)
   await click('Set reference')
   await page.getByRole('spinbutton').fill('13')
   await page.keyboard.press('Enter')
   await result.waitFor()
   await page.evaluate(() => { window.lastTrack.getSettings = () => ({ iso: 200, exposureTime: 10 }) })
-  await click(/^Hold reading$/)
+  await click(/^Remeasure$/)
   await page.getByText(/^Held .*stops/).waitFor()
   await page.getByRole('tabpanel').getByText(/Camera exposure changed/).waitFor()
   assert.equal(await result.count(), 0)
@@ -802,7 +802,7 @@ test('a second tab clearing the meter log cannot be undone by a stale tab', asyn
   await clearMeterLog(second)
   await rows.first().waitFor({ state: 'hidden' })
   await click(/^Meter$/)
-  await click(/^Hold reading$/)
+  await click(/^Remeasure$/)
   await page.getByText(/^Held /).waitFor()
   const remote = second.getByRole('dialog').locator('li')
   await remote.first().waitFor()
@@ -817,7 +817,7 @@ test('dark and clipped measurements resume live sampling without logging a readi
   await retry(true)
   for (const [light, message] of [['#000', 'Too dark to read'], ['#fff', 'Highlights clipped']]) {
     await setScene(page, { light })
-    await click(/^Hold reading$/)
+    await click(light === '#000' ? /^Remeasure$/ : /^Hold reading$/)
     await page.getByText(message).waitFor()
     assert.equal(await result.count(), 0)
     await page.evaluate(() => { window.light = '#777' })
@@ -1759,4 +1759,66 @@ test('a clipped first frame waits for a usable exposure before offering the lens
   await click(/^Settings$/)
   await click(/^Remove$/)
   await page.getByText('Check your phone lens aperture in Settings').waitFor()
+})
+
+test('permission waiting does not preselect Meter or repeat the access prompt', async t => {
+  const { page, click } = await meter(t)
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {})
+  })
+  await click(/^Camera$/)
+  assert.equal(await page.getByRole('tab', { selected: true }).count(), 0)
+  assert.equal(await page.getByText(/Waiting for camera access/).count(), 1)
+  await click(/^Manual EV$/)
+  await page.locator('main output').waitFor()
+})
+
+test('small portrait keeps a usable preview and explains the next photo orientation', async t => {
+  const { page, click, retry } = await meter(t)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await retry()
+  const preview = page.locator('video').locator('..')
+  assert((await preview.boundingBox()).height >= 150)
+  const orientation = page.getByRole('button', { name: /Photo orientation/ })
+  for (const [width, height] of [[320, 568], [480, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    const box = await orientation.boundingBox()
+    const resume = await page.getByRole('button', { name: 'Resume live' }).boundingBox()
+    assert(box.height >= 44 && box.x + box.width <= resume.x)
+  }
+  assert.match(await orientation.getAttribute('aria-label'), /Landscape 3:2.*Portrait 2:3/)
+  await orientation.click()
+  assert.match(await orientation.getAttribute('aria-label'), /Portrait 2:3.*Landscape 3:2/)
+  await page.getByText(/^Live /).waitFor()
+  await click(/^Log$/)
+  assert.equal(await page.locator('#panel-log li').count(), 1)
+})
+
+test('camera disconnect brings recovery back into view above a scrolled settings draft', async t => {
+  const { page, click, retry, button } = await meter(t)
+  await retry()
+  await click(/^Settings$/)
+  await openGroup(page, 'App settings')
+  const panel = page.getByRole('tabpanel')
+  await panel.evaluate(el => { el.scrollTop = el.scrollHeight })
+  assert(await panel.evaluate(el => el.scrollTop > 0))
+  await page.evaluate(() => window.lastTrack.dispatchEvent(new Event('ended')))
+  await button('Retry camera').waitFor()
+  const retryBox = await button('Retry camera').boundingBox()
+  const bounds = await panel.boundingBox()
+  assert(retryBox.y >= bounds.y && retryBox.y + retryBox.height <= bounds.y + bounds.height)
+})
+
+test('meter setup shortcut returns to the first action after browsing equipment', async t => {
+  const { page, click } = await meter(t)
+  await page.evaluate(() => { window.allowed = true })
+  await click(/^Camera$/)
+  await page.getByRole('tab', { name: 'Settings', selected: true }).waitFor()
+  await openGroup(page, 'App settings')
+  const settings = page.locator('#panel-settings')
+  await settings.evaluate(el => { el.scrollTop = el.scrollHeight })
+  await click(/^Meter$/)
+  await click('Set up metering')
+  assert.equal(await settings.evaluate(el => el.scrollTop), 0)
+  assert(await settings.locator('details[open]').count() > 0)
 })

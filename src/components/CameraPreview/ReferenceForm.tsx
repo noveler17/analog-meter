@@ -2,6 +2,7 @@ import { useLocale } from '../../i18n/context'
 import { useState } from 'react'
 import { F_STOP_VALUES, ISO_VALUES, SHUTTER_VALUES } from '../../tokens'
 import { formatAperture, formatShutter } from '../../lib/exposure-engine'
+import styles from './CameraTabs.module.css'
 import modal from '../Modal.module.css'
 
 interface ReferenceFormProps {
@@ -15,7 +16,7 @@ export function ReferenceForm({ calibrated, onApply, onClose }: ReferenceFormPro
   const [source, setSource] = useState('ev')
   return (
     <>
-      <h2>{t.referenceTitle}</h2>
+      <h2>{!calibrated && <span className={styles.step}>2/2</span>}{t.referenceTitle}</h2>
       <form
         className={modal.form} aria-label={t.referenceTitle}
         onSubmit={(event) => {

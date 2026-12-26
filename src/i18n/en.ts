@@ -2,12 +2,14 @@ import type { Gear } from '../lib/gear'
 
 export const en = {
   meterTab: 'Meter',
+  switchPhoto: (next: string) => `Switch to ${next}`,
+  remeter: 'Remeasure',
   photoOrientation: 'Photo orientation',
   landscape: 'Landscape',
   portrait: 'Portrait',
   prepare: 'Set up metering',
   freeze: 'Freeze frame',
-  freezeHint: 'Meter the same area with another camera or meter. Freeze this frame, then enter the reading.',
+  freezeHint: 'Exposure settings need a reference. Meter the same area with another camera or meter, then freeze this frame.',
   relativeOnly: 'Use relative brightness',
   lensHint: 'Enter the f-number of your active phone lens. It clears when you leave Camera mode.',
   useLens: 'Apply and meter',
@@ -159,9 +161,9 @@ export const en = {
   again: 'Tap the preview to take another reading',
   tapSpot: 'Tap a spot or meter the center',
 
-  referenceTitle: 'SET REFERENCE',
+  referenceTitle: 'Set a reference',
   source: 'Reference source',
-  known: 'Known EV at ISO 100',
+  known: 'Enter EV',
   metered: 'Another camera’s exposure settings',
   referenceEV: 'Reference EV at ISO 100',
   example: 'e.g. 12.3',

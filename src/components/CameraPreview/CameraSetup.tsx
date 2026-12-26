@@ -73,8 +73,11 @@ export function CameraSetup({ current, aperture, applyLens, freeze, relative, re
         </>
       ) : (
         <>
-          <h2>{t.prepare}</h2>
-          <p>{t.freezeHint}</p>
+          <h2>
+            {current?.live && <span className={styles.step}>1/2</span>}
+            {current?.live ? t.prepare : t.referenceTitle}
+          </h2>
+          <p>{current?.live ? t.freezeHint : t.needReference}</p>
           <button className={modal.primary} disabled={busy} onClick={freeze}>
             {busy ? t.reading : !current?.live ? t.reference : zone ? t.center : t.freeze}
           </button>

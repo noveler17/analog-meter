@@ -76,7 +76,7 @@
 }
 .direction {
   position: absolute;
-  top: 3px;
+  top: 6px;
   left: 4px;
   padding: 0 4px;
   color: white;
@@ -84,10 +84,12 @@
 .direction span {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: #0c1c18db;
+  gap: 5px;
+  background: #0c1c18eb;
+  border: 1px solid rgb(255 255 255 / 60%);
   font: 600 13px var(--font-sans);
-  padding: 7px 9px;
+  padding: 0 9px;
+  height: 38px;
   border-radius: 7px;
 }
 .direction i { width: 18px; height: 12px; border: 2px solid; border-radius: 2px; }
@@ -101,8 +103,9 @@
   .pattern button { font-size: 12px; }
 }
 @container (max-width:300px) {
-  .direction span { font-size: 11px; padding: 6px 4px; gap: 3px; }
+  .direction span { font-size: 11px; padding: 0 4px; gap: 3px; }
   .direction i { display: none; }
+  .direction svg { width: 14px; }
   .preview .resume { font-size: 11px; padding-inline: 4px; }
 }
 @media (max-height: 740px) {
@@ -152,19 +155,19 @@
   .preview { min-height: 88px; }
   .compare, .resume { top: 4px; }
 }
+/* Reserve 5 full touch targets for the zone scale. */
 @container (max-width: 354px) {
-  .tools { flex-direction: column; gap: 4px; flex-shrink: 0; }
+  .tools { gap: 4px; }
+  .pattern { width: calc(100% - 224px); min-width: 88px; padding: 0; }
+  .pattern button { font-size: 12px; padding-inline: 0; }
+}
+@container (max-width: 335px) {
+  .pattern button { font-size: 11px; }
+  .pattern button:lang(en):first-child { flex: 1.25; letter-spacing: -.35px; }
+}
+@container (max-width: 311px) {
+  .tools { flex-direction: column; flex-shrink: 0; }
   .tools > :last-child { width: 100%; flex: none; }
-  .pattern { width: 100%; padding-block: 0; }
-}
-
-@media (max-width: 479px) and (max-height: 500px) {
-  .tools { flex-direction: row; }
-  .tools > :last-child { flex: 1; }
-  .pattern { width: 34%; }
-  .tools > [role=group]:last-child { overflow-x: auto; }
-}
-@media (max-width: 354px) and (max-height: 500px) {
-  .pattern { min-width: 88px; width: 88px; padding: 0; }
-  .pattern button { font-size: 10px; padding-inline: 0; }
+  .pattern { width: 100%; }
+  .pattern button { font-size: 13px; }
 }
