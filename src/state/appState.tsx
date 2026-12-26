@@ -1,3 +1,4 @@
+import { ISO_VALUES } from '../tokens'
 import { restoreGear, standardGear, type Gear } from '../lib/gear'
 // AnalogMeter — Global App State (React Context).
 
@@ -16,6 +17,7 @@ export type Theme = 'system' | 'dark' | 'light'
 const PRESET_KEY = 'analog-meter:presets'
 const PRIORITY_KEY = 'analog-meter:priority'
 const LAST_ZONE_KEY = 'analog-meter:last-zone'
+const FILM_ISO_KEY = 'analog-meter:film-iso'
 const THEME_KEY = 'analog-meter:theme'
 
 function readJSON(key: string): unknown {
@@ -181,10 +183,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const device = detectDevice(navigator.userAgent)
     const mainMm = mainFocal(device)
     const stored = readJSON(PRIORITY_KEY) as Partial<PriorityPersist> | null
+    const savedISO = readJSON(FILM_ISO_KEY)
     const gear = restoreGear(stored?.gear)
     const priority = priorities(stored?.f, stored?.ss, gear)
     return {
       ...initial,
+      iso: ISO_VALUES.find(value => value === savedISO) ?? initial.iso,
       device,
       focalLength35mm: mainMm,
       presets: restorePresets(readJSON(PRESET_KEY), mainMm),
@@ -196,6 +200,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
   })
 
+  useSaveOnChange(FILM_ISO_KEY, String(state.iso))
   useSaveOnChange(PRIORITY_KEY, JSON.stringify({ f: state.priorityF, ss: state.prioritySS, gear: state.gear }))
   useSaveOnChange(LAST_ZONE_KEY, String(state.selectedZone))
   useSaveOnChange(THEME_KEY, state.theme)
