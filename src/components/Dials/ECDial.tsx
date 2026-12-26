@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/context'
 // AnalogMeter — Exposure Compensation Dial. -3.0 ~ +3.0 EV (1/3 stop).
 
 import { EC_VALUES } from '../../tokens'
@@ -23,6 +24,7 @@ function formatEC(v: number): string {
 }
 
 export function ECDial({ value, onChange, disabled = false }: ECDialProps) {
+  const { t } = useLocale()
   return (
     <div
       style={{
@@ -38,7 +40,7 @@ export function ECDial({ value, onChange, disabled = false }: ECDialProps) {
         onChange={onChange}
         formatLabel={formatEC}
         caption="EC"
-        ariaLabel="Exposure compensation"
+        ariaLabel={t.ec}
       />
     </div>
   )

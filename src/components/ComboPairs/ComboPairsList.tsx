@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/context'
 import { ExposureTimer } from '../ExposureTimer'
 import { useAppState } from '../../state/context'
 import { presetLabel, sameRange } from '../../state/presets'
@@ -34,12 +35,13 @@ export function ComboPairsList({
   onPhoneApertureChange,
   onLogClick,
 }: ComboPairsListProps) {
+  const { t } = useLocale()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const state = useAppState()
   const { gear, priorityF, prioritySS, zoneSysEnabled } = state
   const relative = reading?.stops
   const preset = state.presets.find(p => p.id === state.activePresetId)
-  const activePresetName = presetLabel(preset, state)
+  const activePresetName = presetLabel(preset, state, t.edited)
   const [timer, setTimer] = useState<number | null>(null)
   const byTime = gear.hold === 'shutter'
   const axis = (p: ComboPairHighlighted) => byTime ? p.shutterSpeed : p.aperture
@@ -64,46 +66,46 @@ export function ComboPairsList({
     return () => observer.disconnect()
   }, [activeIndex, active?.aperture])
 
-  let caption = pairs.length === 1 ? '1 pair' : pairs.length + ' pairs'
-  if ((priorityF || prioritySS) && !hasMatch) caption = 'No priority match'
-  if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' out of range'
+  let caption = t.pairCount(pairs.length)
+  if ((priorityF || prioritySS) && !hasMatch) caption = t.noPriority
+  if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' ' + t.rangeError
   if (gear.nd) caption += ', ND ' + gear.nd
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
-    <section className={styles.comboSection} aria-label="Exposure combinations">
-      <header className={styles.header} aria-label="Meter tools">
+    <section className={styles.comboSection} aria-label={t.combinations}>
+      <header className={styles.header} aria-label={t.tools}>
         {camera ? (
-          <div className={styles.pattern} role="group" aria-label="Metering pattern">
-            <button aria-pressed={!zoneSysEnabled} onClick={() => state.setZoneSysEnabled(false)}>Average</button>
-            <button aria-pressed={zoneSysEnabled} onClick={() => state.setZoneSysEnabled(true)}>Zone spot</button>
+          <div className={styles.pattern} role="group" aria-label={t.pattern}>
+            <button aria-pressed={!zoneSysEnabled} onClick={() => state.setZoneSysEnabled(false)}>{t.average}</button>
+            <button aria-pressed={zoneSysEnabled} onClick={() => state.setZoneSysEnabled(true)}>{t.zoneSpot}</button>
           </div>
         ) : (
-          <strong>{activePresetName ?? 'Exposure'}</strong>
+          <strong>{activePresetName ?? t.exposure}</strong>
         )}
-        <button onClick={onLogClick}>Log</button>
-        <button onClick={() => setSettingsOpen(true)}>Settings</button>
+        <button onClick={onLogClick}>{t.log}</button>
+        <button onClick={() => setSettingsOpen(true)}>{t.settings}</button>
       </header>
       {ev === null && relative !== undefined ? (
         <div className={styles.feature} role="status" aria-live={reading?.live ? 'off' : 'polite'}>
           <span className={styles.relative}>
-            <small>Relative light</small>
-            {formatRelativeLight(relative)}
+            <small>{t.relative}</small>
+            {formatRelativeLight(relative, t.relativeUnit)}
           </span>
         </div>
       ) : active ? (
         <output className={styles.feature} aria-live={reading?.live ? 'off' : 'polite'}>
           <span>
-            <small>{preferred && !byTime ? 'Held aperture' : 'Aperture'}</small>
+            <small>{preferred && !byTime ? t.heldAperture : t.aperture}</small>
             {active.apertureLabel}
           </span>
           {active.shutterSpeed >= 1 ? (
             <button className={styles.timer} onClick={() => setTimer(active.shutterSpeed)}>
-              <small>{preferred && byTime ? 'Held (Timer)' : 'Shutter Timer'} ↗</small>
+              <small>{preferred && byTime ? t.heldTimer : t.shutterTimer} ↗</small>
               {active.shutterLabel}
             </button>
           ) : (
             <span>
-              <small>{byTime ? preferred ? 'Held shutter' : 'Hold shutter' : 'Shutter (s)'}</small>
+              <small>{byTime ? preferred ? t.heldShutter : t.holdShutter : t.shutterSeconds}</small>
               {active.shutterLabel}
             </span>
           )}
@@ -111,25 +113,25 @@ export function ComboPairsList({
       ) : (
         <div className={styles.feature} data-empty>
           <span className={styles.relative}>
-            <small>Exposure</small>
-            {ev === null ? 'No reading' : 'No matching pair'}
+            <small>{t.exposure}</small>
+            {ev === null ? t.noReading : t.noPair}
           </span>
         </div>
       )}
       {timer !== null && <ExposureTimer seconds={timer} onClose={() => setTimer(null)} />}
       {ev === null && (
         <div className={styles.emptyState}>
-          {relative === undefined ? 'Waiting for a usable frame.' :
-            reading?.needsAperture ? 'Enter the phone lens f-number or use a reference reading.' :
-            reading?.live ? 'Camera data incomplete. Hold a reading to set a reference.' :
-            'Use Set reference with EV or metered camera settings to see exposure pairs.'}
+          {relative === undefined ? t.waitingFrame :
+            reading?.needsAperture ? t.needAperture :
+            reading?.live ? t.incomplete :
+            t.needReference}
         </div>
       )}
       {ev !== null && !active && (
         <div className={styles.emptyState}>
-          {limited ? 'Check camera limits, filter and ISO.' : ev > 0
-            ? 'Too bright. Lower ISO or add an ND filter.'
-            : 'Too dark. Raise ISO or add light.'}
+          {limited ? t.limits : ev > 0
+            ? t.tooBright
+            : t.tooDark}
         </div>
       )}
       {ev !== null && active && (
@@ -138,7 +140,7 @@ export function ComboPairsList({
             {caption}
             <span>EV {ev.toFixed(1)}</span>
           </div>
-          <ul ref={listRef} className={styles.pairList} role="radiogroup" aria-label="Exposure pairs">
+          <ul ref={listRef} className={styles.pairList} role="radiogroup" aria-label={t.pairs}>
             {pairs.map((p) => (
               <li key={axis(p)} role="none">
                 <label className={p.matchF && p.matchSS ? styles.both : undefined}>

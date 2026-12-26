@@ -47,10 +47,10 @@ export function restorePresets(data: unknown, mainMm: number): Preset[] {
   return [...presets.values()].sort((a, b) => a.savedAt - b.savedAt).slice(-MAX_PRESETS)
 }
 
-export function nextPresetName(presets: Preset[]) {
+export function nextPresetName(presets: Preset[], prefix = 'Preset') {
   let n = 1
-  while (presets.some(p => p.name === 'Preset ' + n)) n++
-  return 'Preset ' + n
+  while (presets.some(p => p.name === prefix + ' ' + n)) n++
+  return prefix + ' ' + n
 }
 
 export function sameRange(a: [number, number] | null, b: [number, number] | null) {
@@ -64,7 +64,7 @@ export function sameGear(a: Gear, b: Gear) {
 type ShootingSettings = Pick<Preset, 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' |
   'zoneSysEnabled' | 'selectedZone'> & { gear: Gear }
 
-export function presetLabel(preset: Preset | undefined, state: ShootingSettings) {
+export function presetLabel(preset: Preset | undefined, state: ShootingSettings, edited = '(edited)') {
   if (!preset) return undefined
   const current = preset.iso === state.iso && preset.ec === state.ec &&
     preset.focalLength35mm === state.focalLength35mm &&
@@ -72,5 +72,5 @@ export function presetLabel(preset: Preset | undefined, state: ShootingSettings)
     (preset.selectedZone === undefined || preset.selectedZone === state.selectedZone) &&
     sameRange(preset.priorityF, state.priorityF) && sameRange(preset.prioritySS, state.prioritySS) &&
     sameGear(preset.gear ?? standardGear, state.gear)
-  return current ? preset.name : preset.name + ' (edited)'
+  return current ? preset.name : preset.name + ' ' + edited
 }

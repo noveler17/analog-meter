@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/context'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import styles from './Modal.module.css'
 
@@ -9,6 +10,7 @@ interface ModalProps {
 }
 
 export function Modal({ title, onClose, children, initialFocus = 'field' }: ModalProps) {
+  const { t } = useLocale()
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
@@ -37,7 +39,7 @@ export function Modal({ title, onClose, children, initialFocus = 'field' }: Moda
       <div className={styles.modalCard}>
         <header className={styles.modalHeader}>
           <h2 className={styles.modalTitle}>{title}</h2>
-          <button type="button" className={styles.modalClose} onClick={onClose} aria-label="Close">✕</button>
+          <button type="button" className={styles.modalClose} onClick={onClose} aria-label={t.close}>✕</button>
         </header>
         {children}
       </div>

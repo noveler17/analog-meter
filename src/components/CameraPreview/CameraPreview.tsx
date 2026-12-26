@@ -1,3 +1,5 @@
+import type { Messages } from '../../i18n/en'
+import { useLocale } from '../../i18n/context'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { startCamera, sampleFrame, spotLight, exposureSettings, type CameraReading, type ReadingSource } from '../../lib/camera'
 import { changedExposure } from '../../lib/camera-exposure'
@@ -34,20 +36,24 @@ function readingFor(stops: number, estimate: number | null, offset: number | nul
   return { stops, ev: estimate, source: estimate === null ? 'relative' : 'camera', live, needsAperture }
 }
 
-function describe({ stops, ev }: CameraReading) {
-  return ev === null ? formatRelativeLight(stops) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
+type CameraError = 'privacy' | 'disconnected' | 'paused' | 'unsupported' | 'insecure' |
+  'denied' | 'missing' | 'unavailable' | 'frameError'
+
+function describe(t: Messages, { stops, ev }: CameraReading) {
+  return ev === null ? formatRelativeLight(stops, t.relativeUnit) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
 }
 
-function describeSpan(probes: Probe[], latitude: number) {
-  if (!probes.length) return 'Tap another spot in the frozen frame'
+function describeSpan(t: Messages, probes: Probe[], latitude: number) {
+  if (!probes.length) return t.anotherSpot
   const stops = [0, ...probes.map(probe => probe.delta)]
   const span = Math.round((Math.max(...stops) - Math.min(...stops)) * 10) / 10
-  const summary = stops.length + ' spots, span ' + span.toFixed(1) + ' EV'
+  const summary = t.span(stops.length, span.toFixed(1))
   if (!latitude) return summary
-  return summary + (span > latitude ? ', over by ' + (span - latitude).toFixed(1) + ' EV' : ', within film range')
+  return summary + ', ' + (span > latitude ? t.over((span - latitude).toFixed(1)) : t.within)
 }
 
 export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: Props) {
+  const { t } = useLocale()
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
   const zoom = Math.max(1, mm / getMainFocalMm(device))
@@ -55,9 +61,9 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
   const pending = useRef<symbol>()
   const supported = typeof navigator.mediaDevices?.getUserMedia === 'function'
   const [ready, setReady] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<CameraError | ''>('')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<ReturnType<typeof clipping> | 'waiting'>('')
   const [spot, setSpot] = useState<Point>()
   const [reading, setReading] = useState<Reading | null>(null)
   const [reference, setReference] = useState<{ offset: number; settings: Reading['settings'] } | null>(null)
@@ -83,7 +89,7 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
     onRead(null)
   }, [onRead])
 
-  const endSession = useCallback((message: string) => {
+  const endSession = useCallback((message: CameraError) => {
     clearMeasurement()
     setReady(false)
     onSessionEnd?.()
@@ -96,13 +102,13 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
     if (error) return
     const controller = new AbortController()
     const { signal } = controller
-    const fail = (message: string) => {
+    const fail = (message: CameraError) => {
       if (signal.aborted) return
       controller.abort()
       endSession(message)
     }
     const pause = () => {
-      if (document.hidden) fail('Camera paused for privacy. Reference cleared.')
+      if (document.hidden) fail('privacy')
     }
     const player = video.current!
     async function connect() {
@@ -111,21 +117,21 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
       if (signal.aborted) return
       if (document.hidden) return pause()
       try {
-        await startCamera(player, signal, () => fail('Camera disconnected. Reference cleared.'))
+        await startCamera(player, signal, () => fail('disconnected'))
         if (signal.aborted) return
-        player.addEventListener('pause', () => fail('Video paused. Reference cleared.'), { signal })
+        player.addEventListener('pause', () => fail('paused'), { signal })
         setReady(true)
       } catch (err) {
         if (!supported) {
           fail(window.isSecureContext
-            ? 'Camera access is unavailable in this browser. Use Manual EV.'
-            : 'Camera requires HTTPS or localhost. Use Manual EV.')
+            ? 'unsupported'
+            : 'insecure')
         } else if (err instanceof DOMException && err.name === 'NotAllowedError') {
-          fail('Allow camera access in site settings, then retry.')
+          fail('denied')
         } else if (err instanceof DOMException && err.name === 'NotFoundError') {
-          fail('No camera found. Connect one or use Manual EV.')
+          fail('missing')
         } else {
-          fail('Camera unavailable. Close other camera apps and retry.')
+          fail('unavailable')
         }
       }
     }
@@ -164,7 +170,7 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
         onRead(next)
       } catch {
         if (stopped || pending.current) return
-        setNotice('Waiting for frame…')
+        setNotice('waiting')
         setLive(null)
         onRead(null)
       }
@@ -206,8 +212,9 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
       }
       const { image, light, estimate } = await sampleFrame(video.current, zoom, target, false, settings)
       if (pending.current !== id) return
-      if (clipping(light)) {
-        setNotice(clipping(light))
+      const warning = clipping(light)
+      if (warning) {
+        setNotice(warning)
         return
       }
       const raw = previewStops(light)
@@ -218,7 +225,7 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
       onRead(next)
     } catch {
       if (pending.current === id) {
-        endSession('Frame unavailable. Retry and check your reference.')
+        endSession('frameError')
       }
     } finally {
       if (pending.current === id) {
@@ -249,11 +256,11 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
   const zoneAt = (delta: number) => classifyZoneByEV(delta + state.selectedZone, 5)
   const delta = probes[probes.length - 1]?.delta
   const comparison = delta !== undefined
-    ? 'Zone ' + ZONE_ROMAN[zoneAt(delta)] + ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV)'
-    : 'Tap to compare'
+    ? t.zone + ' ' + ZONE_ROMAN[zoneAt(delta)] + ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV)'
+    : t.tapCompare
   const current = reading ? readingFor(reading.raw, reading.estimate, offset, false, reading.settings) : live
-  const status = notice || (compare ? comparison : busy ? 'Reading…' :
-    current ? (current.live ? 'Live ' : 'Held ') + describe(current) : 'Live Waiting…')
+  const status = notice ? t[notice] : compare ? comparison : busy ? t.reading :
+    current ? (current.live ? t.live : t.held) + ' ' + describe(t, current) : t.liveWaiting
   return (
     <>
       <div
@@ -301,18 +308,18 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
               </div>
             ) : spot && <SpotMeter {...spot} zone={state.selectedZone} />}
             {reading && zone && !compare && (
-              <button className={styles.compare} onClick={() => setCompare(true)}>Compare</button>
+              <button className={styles.compare} onClick={() => setCompare(true)}>{t.compare}</button>
             )}
             {reading && (
-              <button className={styles.resume} onClick={clearMeasurement}>Resume live</button>
+              <button className={styles.resume} onClick={clearMeasurement}>{t.resume}</button>
             )}
             <output className={styles.status} aria-live="off">{status}</output>
           </>
         ) : (
           <div className={styles.errorOverlay} role="status">
-            {error || 'Waiting for camera access…'}
+            {error ? t[error] : t.access}
             {error && supported && (
-              <button onClick={() => setError('')}>Retry camera</button>
+              <button onClick={() => setError('')}>{t.retry}</button>
             )}
           </div>
         )}
@@ -332,22 +339,22 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: P
               disabled={busy}
               onClick={() => void measure(zone ? (spot ?? { x: 0.5, y: 0.5 }) : undefined)}
             >
-              {busy ? 'Reading…' : zone ? (spot ? 'Remeasure spot' : 'Meter center') : 'Measure'}
+              {busy ? t.reading : zone ? (spot ? t.remeasure : t.center) : t.measure}
             </button>
             <button disabled={!reading} onClick={() => setReferenceOpen(true)}>
               {offset === null
-                ? 'Set reference'
-                : 'Offset ' + (offset >= 0 ? '+' : '') + offset.toFixed(1)}
+                ? t.reference
+                : t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1)}
             </button>
           </div>
           <small>
-            {compare ? describeSpan(probes, state.gear.latitude) :
-              current?.source === 'reference' ? 'Reference estimate (auto exposure may vary)' :
-              current?.source === 'camera' ? 'Camera estimate (unverified)' :
-              expired ? 'Camera exposure changed. Set a new reference' :
-              current?.needsAperture ? 'Confirm phone aperture in Settings' :
-              reading ? (zone ? 'Choose a target zone or compare spots' : 'Tap to measure again or resume live') :
-              zone ? 'Tap a spot or meter the center' : 'Tap to meter the ' + zoom.toFixed(1) + '× frame'}
+            {compare ? describeSpan(t, probes, state.gear.latitude) :
+              current?.source === 'reference' ? t.referenceEstimate :
+              current?.source === 'camera' ? t.cameraEstimate :
+              expired ? t.expired :
+              current?.needsAperture ? t.confirmPhone :
+              reading ? (zone ? t.chooseZone : t.again) :
+              zone ? t.tapSpot : t.tapFrame(zoom.toFixed(1))}
           </small>
           {referenceOpen && reading && (
             <ReferenceModal

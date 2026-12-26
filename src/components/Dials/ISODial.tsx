@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/context'
 // AnalogMeter — ISO Dial. 25 ~ 25600 (1/3 stop), 토큰 기반.
 
 import { ISO_VALUES } from '../../tokens'
@@ -13,6 +14,7 @@ interface ISODialProps {
 const STOPS: readonly number[] = ISO_VALUES
 
 export function ISODial({ value, onChange }: ISODialProps) {
+  const { t } = useLocale()
   return (
     <ScrollDial<number>
       stops={STOPS}
@@ -20,7 +22,7 @@ export function ISODial({ value, onChange }: ISODialProps) {
       onChange={onChange}
       formatLabel={(v) => String(v)}
       caption="ISO"
-      ariaLabel="ISO sensitivity"
+      ariaLabel={t.iso}
     />
   )
 }

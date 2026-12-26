@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/context'
 import { useMemo } from 'react'
 import { getMainFocalMm } from '../../lib/devices'
 import { useAppState } from '../../state/context'
@@ -5,6 +6,7 @@ import { FOCAL_ZOOM_MAX, STANDARD_FOCALS } from '../../tokens'
 import { ScrollDial } from './ScrollDial'
 
 export function FocalDial() {
+  const { t } = useLocale()
   const { device, presets, focalLength35mm, setFocalLength35mm } = useAppState()
   const stops = useMemo(() => {
     const main = getMainFocalMm(device)
@@ -25,8 +27,8 @@ export function FocalDial() {
       value={focalLength35mm}
       onChange={setFocalLength35mm}
       formatLabel={mm => mm + 'mm'}
-      caption="Frame"
-      ariaLabel="Focal length (35mm equivalent)"
+      caption={t.frame}
+      ariaLabel={t.focal}
     />
   )
 }

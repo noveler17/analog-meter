@@ -1,6 +1,8 @@
+import { useLocale } from '../i18n/context'
 import styles from '../App.module.css'
 
 export function ManualMeter({ value, change }: { value: number; change: (ev: number) => void }) {
+  const { t } = useLocale()
   const steps = Math.round(value * 3)
   return (
     <div className={styles.manual}>
@@ -54,14 +56,14 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
       </svg>
       <div className={styles.adjust}>
         <button
-          aria-label="Decrease by one third stop"
+          aria-label={t.decrease}
           disabled={steps <= -12}
           onClick={() => change((steps - 1) / 3)}
         >
           −
         </button>
         <input
-          aria-label="Manual EV at ISO 100"
+          aria-label={t.manualValue}
           type="range"
           min={-12}
           max={60}
@@ -70,7 +72,7 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
           onChange={(e) => change(Number(e.target.value) / 3)}
         />
         <button
-          aria-label="Increase by one third stop"
+          aria-label={t.increase}
           disabled={steps >= 60}
           onClick={() => change((steps + 1) / 3)}
         >

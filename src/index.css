@@ -120,3 +120,9 @@ input {
     animation: none !important;
   }
 }
+
+/* Wrap Korean instructions at spaces while allowing long preset names to fit. */
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/context'
 import { useState } from 'react'
 import { F_STOP_VALUES, ISO_VALUES, SHUTTER_VALUES } from '../../tokens'
 import { formatAperture, formatShutter } from '../../lib/exposure-engine'
@@ -11,9 +12,10 @@ interface ReferenceModalProps {
 }
 
 export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalProps) {
+  const { t } = useLocale()
   const [source, setSource] = useState('ev')
   return (
-    <Modal title="REFERENCE EV" onClose={onClose}>
+    <Modal title={t.referenceTitle} onClose={onClose}>
       <form
         className={modal.form}
         onSubmit={(event) => {
@@ -28,15 +30,15 @@ export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalP
       >
         <div className={modal.body}>
           <label className={modal.field}>
-            Reference source
-            <select className={modal.input} value={source} onChange={e => setSource(e.target.value)}>
-              <option value="ev">Known EV at ISO 100</option>
-              <option value="camera">Metered camera settings</option>
+            {t.source}
+            <select className={modal.selectInput} value={source} onChange={e => setSource(e.target.value)}>
+              <option value="ev">{t.known}</option>
+              <option value="camera">{t.metered}</option>
             </select>
           </label>
           {source === 'ev' ? (
             <label className={modal.field}>
-              Reference EV at ISO 100
+              {t.referenceEV}
               <input
                 className={modal.input}
                 required
@@ -45,46 +47,46 @@ export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalP
                 name="ev"
                 min="-10"
                 max="25"
-                placeholder="e.g. 12.3"
+                placeholder={t.example}
               />
             </label>
           ) : (
             <>
               <label className={modal.field}>
-                Reference aperture
-                <select className={modal.input} name="aperture" required defaultValue="">
-                  <option value="" disabled>Choose aperture</option>
+                {t.referenceAperture}
+                <select className={modal.selectInput} name="aperture" required defaultValue="">
+                  <option value="" disabled>{t.chooseAperture}</option>
                   {F_STOP_VALUES.map(f => <option key={f} value={f}>{formatAperture(f)}</option>)}
                 </select>
               </label>
               <label className={modal.field}>
-                Reference shutter
-                <select className={modal.input} name="shutter" required defaultValue="">
-                  <option value="" disabled>Choose shutter speed</option>
-                  {SHUTTER_VALUES.map(t => <option key={t} value={t}>{formatShutter(t)}</option>)}
+                {t.referenceShutter}
+                <select className={modal.selectInput} name="shutter" required defaultValue="">
+                  <option value="" disabled>{t.chooseShutter}</option>
+                  {SHUTTER_VALUES.map(seconds => <option key={seconds} value={seconds}>{formatShutter(seconds)}</option>)}
                 </select>
               </label>
               <label className={modal.field}>
-                Reference ISO
-                <select className={modal.input} name="iso" required defaultValue="">
-                  <option value="" disabled>Choose ISO</option>
+                {t.referenceISO}
+                <select className={modal.selectInput} name="iso" required defaultValue="">
+                  <option value="" disabled>{t.chooseISO}</option>
                   {ISO_VALUES.map(iso => <option key={iso}>{iso}</option>)}
                 </select>
               </label>
             </>
           )}
           <p className={modal.hint}>
-            Meter the same area and light without filters or compensation. Closing the camera clears the offset.
+            {t.referenceHint}
           </p>
         </div>
         <footer className={modal.actions}>
           {calibrated && (
             <button className={modal.action} type="button" onClick={() => onApply(null)}>
-              Reset
+              {t.reset}
             </button>
           )}
-          <button className={modal.action} type="button" onClick={onClose}>Cancel</button>
-          <button className={modal.primary} type="submit">Apply</button>
+          <button className={modal.action} type="button" onClick={onClose}>{t.cancel}</button>
+          <button className={modal.primary} type="submit">{t.apply}</button>
         </footer>
       </form>
     </Modal>

@@ -1,0 +1,41 @@
+import type { Messages } from './en'
+import { formatRelativeLight } from '../lib/exposure-engine.ts'
+import type { ReadingSource } from '../lib/camera'
+import { ZONE_ROMAN, type ZoneIndex, type ComboPair } from '../types.ts'
+
+// Keep the persisted format readable by older installed PWAs. These tokens
+// belong to the storage format and must stay stable when English copy changes.
+const tokens = {
+  relativeUnit: 'stops vs 18%',
+  logCamera: 'Camera estimate',
+  logReference: 'Reference estimate',
+  logRelative: 'Relative only',
+  logRange: 'Out of range',
+}
+
+interface Capture {
+  id: number
+  iso: number
+  nd: number
+  area: { zone: ZoneIndex } | { mm: number; ec: number }
+  stops: number
+  ev: number | null
+  source: ReadingSource
+  pair: ComboPair | null
+}
+
+const spotPrefix = 'Spot → Zone'
+
+export function logEntry({ id, iso, nd, area, stops, ev, source, pair }: Capture) {
+  const mode = 'zone' in area ? spotPrefix + ' ' + ZONE_ROMAN[area.zone] : area.mm + ' mm, EC ' + area.ec
+  const label = ev === null ? formatRelativeLight(stops, tokens.relativeUnit) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
+  const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : ev === null ? tokens.logRelative : tokens.logRange
+  const method = source === 'camera' ? tokens.logCamera : source === 'reference' ? tokens.logReference : ''
+  return { id, value: label + ', ISO ' + iso, detail: [method, mode, nd ? `ND ${nd}` : null, settings].filter(Boolean).join(', ') }
+}
+
+export function displayEntry(t: Messages, text: string) {
+  const normalized = text.replace(/ \u00b7 /g, ', ').replace(spotPrefix, t.spot + ' → ' + t.zone)
+  return (Object.keys(tokens) as (keyof typeof tokens)[]).reduce(
+    (result, key) => result.replace(tokens[key], t[key]), normalized)
+}

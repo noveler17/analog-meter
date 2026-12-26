@@ -1,3 +1,5 @@
+import { logEntry } from './i18n/log'
+import { useLocale } from './i18n/context'
 import { useCallback, useEffect, useState } from 'react'
 import { CameraPreview } from './components/CameraPreview/CameraPreview'
 import { ManualMeter } from './components/ManualMeter'
@@ -10,10 +12,11 @@ import { useAppState } from './state/context'
 import { useMeterLog } from './state/useMeterLog'
 import { MeterLog } from './components/MeterLog'
 import { ZONE_ROMAN } from './types'
-import { activePair, formatRelativeLight, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
+import { activePair, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
 import styles from './App.module.css'
 
 function AppShell() {
+  const { t } = useLocale()
   const state = useAppState()
   const [camera, setCamera] = useState(false)
   const [selection, setSelection] = useState<number | null>(null)
@@ -36,17 +39,14 @@ function AppShell() {
 
   // Reference edits belong to the exposure as captured, even after a dial change.
   function record(id: number, stops: number, absolute: number | null, source: ReadingSource) {
-    const mode = zone === undefined
-      ? state.focalLength35mm + ' mm, EC ' + state.ec
-      : 'Spot → Zone ' + ZONE_ROMAN[zone]
     function write(value: number | null, replaceOnly: boolean, origin: ReadingSource) {
       const pair = value === null ? null : activePair(
         combinations(exposureEV(value, state.iso, state.ec, zone) - state.gear.nd), selection, state.gear.hold)
-      const label = value === null ? formatRelativeLight(stops) : '≈ ' + value.toFixed(1) + ' EV₁₀₀'
-      const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : value === null ? 'Relative only' : 'Out of range'
-      const nd = state.gear.nd ? ', ND ' + state.gear.nd : ''
-      const method = origin === 'camera' ? 'Camera estimate' : origin === 'reference' ? 'Reference estimate' : ''
-      log.update({ id, value: label + ', ISO ' + state.iso, detail: [method, mode + nd, settings].filter(Boolean).join(', ') }, replaceOnly)
+      log.update(logEntry({
+        id, stops, ev: value, source: origin, pair,
+        iso: state.iso, nd: state.gear.nd,
+        area: zone === undefined ? { mm: state.focalLength35mm, ec: state.ec } : { zone },
+      }), replaceOnly)
     }
     write(absolute, false, source)
     return (value: number | null, next: ReadingSource) => write(value, true, next)
@@ -81,14 +81,14 @@ function AppShell() {
           </svg>
           AnalogMeter
         </header>
-        <nav className={styles.modes} aria-label="Meter mode">
+        <nav className={styles.modes} aria-label={t.mode}>
           <button aria-pressed={!camera} onClick={() => {
             setCamera(false)
             endSession()
           }}>
-            Manual EV
+            {t.manual}
           </button>
-          <button aria-pressed={camera} onClick={() => setCamera(true)}>Camera</button>
+          <button aria-pressed={camera} onClick={() => setCamera(true)}>{t.camera}</button>
         </nav>
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
         {camera ? (
@@ -120,8 +120,8 @@ function AppShell() {
             <ECDial value={state.ec} onChange={state.setEC} />
           ) : (
             <small>
-              Zone {ZONE_ROMAN[zone]} ({zone - 5 > 0 ? '+' : ''}
-              {zone - 5} EV), EC paused
+              {t.zone} {ZONE_ROMAN[zone]} ({zone - 5 > 0 ? '+' : ''}
+              {zone - 5} EV), {t.pausedEC}
             </small>
           )}
         </footer>

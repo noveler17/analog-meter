@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/context'
 import { useState } from 'react'
 import { formatAperture, formatShutter } from '../../lib/exposure-engine'
 import { MAX_PRESETS, nextPresetName } from '../../state/presets'
@@ -16,45 +17,47 @@ interface PresetPanelProps {
 type Settings = Pick<Preset, 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' | 'zoneSysEnabled' | 'selectedZone'>
 
 function Summary({ settings }: { settings: Settings }) {
+  const { t } = useLocale()
   const { gear, iso, ec, focalLength35mm, priorityF, prioritySS } = settings
   const priorities = [
-    priorityF?.map(formatAperture).join(' to '),
-    prioritySS?.map(formatShutter).join(' to '),
+    priorityF?.map(formatAperture).join(t.to),
+    prioritySS?.map(formatShutter).join(t.to),
   ].filter(Boolean)
   return (
     <span className={styles.slotMeta}>
       ISO {iso}, EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)}, {Math.round(focalLength35mm)}mm
       {settings.zoneSysEnabled !== undefined && (
         <span>
-          {settings.zoneSysEnabled ? 'Spot' : 'Average'}
+          {settings.zoneSysEnabled ? t.spot : t.average}
           {settings.selectedZone !== undefined && (settings.zoneSysEnabled
-            ? ', Zone ' + ZONE_ROMAN[settings.selectedZone]
-            : ', saved Zone ' + ZONE_ROMAN[settings.selectedZone])}
-          {settings.zoneSysEnabled && ', EC paused'}
+            ? ', ' + t.zone + ' ' + ZONE_ROMAN[settings.selectedZone]
+            : ', ' + t.savedZone + ' ' + ZONE_ROMAN[settings.selectedZone])}
+          {settings.zoneSysEnabled && ', ' + t.pausedEC}
         </span>
       )}
       {gear && <span>
-        <span>{formatAperture(gear.wide)} to {formatAperture(gear.narrow)}</span>
-        <span>{formatShutter(gear.fastest)} to {formatShutter(gear.slowest)}</span>
-        Hold {gear.hold}, {gear.divisions === 1 ? '1' : '1/' + gear.divisions} stop{gear.nd ? ', ND ' + gear.nd : ''}
-        {gear.bulb && gear.hold === 'aperture' ? ', Bulb' : ''}{gear.latitude ? ', film ' + gear.latitude + ' EV' : ''}
+        <span>{formatAperture(gear.wide)}{t.to}{formatAperture(gear.narrow)}</span>
+        <span>{formatShutter(gear.fastest)}{t.to}{formatShutter(gear.slowest)}</span>
+        {t.holdMode(gear.hold)}, {gear.divisions === 1 ? '1' : '1/' + gear.divisions} {t.stop}{gear.nd ? ', ND ' + gear.nd : ''}
+        {gear.bulb && gear.hold === 'aperture' ? ', ' + t.bulb : ''}{gear.latitude ? ', ' + t.film + ' ' + gear.latitude + ' EV' : ''}
       </span>}
-      {priorities.length > 0 && <span>Priority {priorities.join(', ')}</span>}
+      {priorities.length > 0 && <span>{t.priority} {priorities.join(', ')}</span>}
     </span>
   )
 }
 
 export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
+  const { t } = useLocale()
   const state = useAppState()
   const { presets } = state
-  const [name, setName] = useState(() => nextPresetName(presets))
+  const [name, setName] = useState(() => nextPresetName(presets, t.preset))
   const [temporary, setTemporary] = useState(false)
   const replacing = presets.length >= MAX_PRESETS ? presets[0] : null
 
   return (
-    <Modal title={mode === 'save' ? 'SAVE PRESET' : `LOAD PRESET (${presets.length})`} onClose={onClose}>
+    <Modal title={mode === 'save' ? t.savePreset : `${t.loadPreset} (${presets.length})`} onClose={onClose}>
       {temporary && (
-        <p role="alert">Storage unavailable. This change lasts only until you reload.</p>
+        <p role="alert">{t.temporary}</p>
       )}
       {mode === 'save' ? (
         !temporary && (
@@ -62,13 +65,13 @@ export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
             className={modal.form}
             onSubmit={(event) => {
               event.preventDefault()
-              if (state.savePreset(name.trim() || nextPresetName(presets))) onClose()
+              if (state.savePreset(name.trim() || nextPresetName(presets, t.preset))) onClose()
               else setTemporary(true)
             }}
           >
             <div className={modal.body}>
               <label className={modal.field}>
-                Preset name
+                {t.presetName}
                 <input
                   className={modal.input}
                   type="text"
@@ -77,20 +80,20 @@ export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
                   maxLength={32}
                 />
               </label>
-              {replacing && <strong>Replace oldest preset “{replacing.name}”?</strong>}
+              {replacing && <strong>{t.replaceConfirm(replacing.name)}</strong>}
               <Summary settings={state} />
-              <p className={modal.hint}>Excludes readings, phone lens settings and reference offsets.</p>
+              <p className={modal.hint}>{t.exclude}</p>
             </div>
             <footer className={modal.actions}>
               <button className={modal.primary} type="submit">
-                {replacing ? 'Replace' : 'Save'}
+                {replacing ? t.replace : t.save}
               </button>
             </footer>
           </form>
         )
       ) : (
         <ul className={styles.slotList}>
-          {presets.length === 0 && <li className={styles.slotEmpty}>No presets saved.</li>}
+          {presets.length === 0 && <li className={styles.slotEmpty}>{t.emptyPresets}</li>}
           {presets.slice().reverse().map((p) => (
             <li key={p.id} className={styles.slot}>
               <button
@@ -108,9 +111,9 @@ export function PresetPanel({ mode, onLoad, onClose }: PresetPanelProps) {
                 type="button"
                 className={styles.slotDelete}
                 onClick={() => {
-                  if (window.confirm('Delete ' + p.name + '?')) setTemporary(!state.deletePreset(p.id))
+                  if (window.confirm(t.deleteConfirm(p.name))) setTemporary(!state.deletePreset(p.id))
                 }}
-                aria-label={`Delete preset ${p.name}`}
+                aria-label={t.deletePreset(p.name)}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

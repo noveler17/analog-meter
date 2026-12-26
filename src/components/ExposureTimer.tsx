@@ -1,3 +1,4 @@
+import { useLocale } from '../i18n/context'
 import { useEffect, useState } from 'react'
 import { Modal } from './Modal'
 import modal from './Modal.module.css'
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export function ExposureTimer({ seconds, onClose }: Props) {
+  const { t } = useLocale()
   const [power, setPower] = useState('1')
   const [deadline, setDeadline] = useState<number | null>(null)
   const [now, setNow] = useState(0)
@@ -29,33 +31,32 @@ export function ExposureTimer({ seconds, onClose }: Props) {
   }, [running])
 
   function close() {
-    if (!running || window.confirm('Stop the exposure timer?')) onClose()
+    if (!running || window.confirm(t.stopTimer)) onClose()
   }
 
   return (
-    <Modal title="Exposure timer" onClose={close}>
+    <Modal title={t.timer} onClose={close}>
       <div className={modal.body}>
         <div role="timer" style={{ font: 'bold var(--size-2xl) var(--font-mono)', color: 'var(--green)' }}>
-          {valid ? (Math.ceil(remaining / 100) / 10).toFixed(1) + ' s' : 'Invalid time'}
+          {valid ? (Math.ceil(remaining / 100) / 10).toFixed(1) + ' s' : t.invalidTime}
         </div>
         <strong role="status">
-          {running ? 'Exposing…' : deadline !== null ? 'Close shutter' : 'Start when you open the shutter'}
+          {running ? t.exposing : deadline !== null ? t.closeShutter : t.startHint}
         </strong>
         {deadline === null && (
           <>
             <label className={modal.field}>
-              Film exponent
+              {t.exponent}
               <input type="number" inputMode="decimal" className={modal.input} min="1" step="any"
                 value={power} onChange={event => setPower(event.target.value)} aria-invalid={!valid} />
             </label>
             <p className={modal.hint}>
-              Metered {Number(seconds.toFixed(2))} s. Use 1 for no correction.
-              Only enter a film exponent if its data sheet specifies time in seconds raised to that power.
+              {t.timerHelp(Number(seconds.toFixed(2)))}
             </p>
           </>
         )}
-        {deadline === null && !valid && <span role="alert">Enter a valid exponent of 1 or more.</span>}
-        <p className={modal.hint}>Keep this screen open. Operate the shutter manually.</p>
+        {deadline === null && !valid && <span role="alert">{t.invalidExponent}</span>}
+        <p className={modal.hint}>{t.timerHint}</p>
       </div>
       <footer className={modal.actions}>
         {deadline === null ? (
@@ -63,9 +64,9 @@ export function ExposureTimer({ seconds, onClose }: Props) {
             const start = Date.now()
             setNow(start)
             setDeadline(start + duration)
-          }}>Start</button>
+          }}>{t.start}</button>
         ) : (
-          <button type="button" className={modal.action} onClick={() => setDeadline(null)}>Reset</button>
+          <button type="button" className={modal.action} onClick={() => setDeadline(null)}>{t.reset}</button>
         )}
       </footer>
     </Modal>
