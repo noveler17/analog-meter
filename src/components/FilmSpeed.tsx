@@ -74,9 +74,17 @@ export function FilmStart() {
   )
 }
 
-export function FilmButton({ launch = false }: { launch?: boolean }) {
+export type Film = { iso: number; expiry?: string }
+
+export function FilmButton({ launch = false, film, onSelect }: {
+  launch?: boolean
+  film?: Film
+  onSelect?: (film: Film) => void
+}) {
   const { t } = useLocale()
-  const { iso, expiry, ei } = useAppState()
+  const state = useAppState()
+  const { iso, expiry } = film ?? state
+  const { ei } = filmRating(iso, expiry)
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -90,14 +98,19 @@ export function FilmButton({ launch = false }: { launch?: boolean }) {
           </>
         )}
       </button>
-      {open && <FilmEditor launch={launch} close={() => setOpen(false)} />}
+      {open && <FilmEditor launch={launch} iso={iso} expiry={expiry}
+        setISO={onSelect ? (iso, expiry) => onSelect({ iso, expiry }) : state.setISO}
+        close={() => setOpen(false)} />}
     </>
   )
 }
 
-function FilmEditor({ launch, close }: { launch: boolean; close: () => void }) {
+function FilmEditor({ launch, close, iso, expiry, setISO }: Film & {
+  launch: boolean
+  close: () => void
+  setISO: (iso: number, expiry?: string) => void
+}) {
   const { t } = useLocale()
-  const { iso, expiry, setISO } = useAppState()
   const [draft, setDraft] = useState(iso)
   // Returning to the same roll restores its correction unless explicitly unchecked.
   const [correctedISO, setCorrectedISO] = useState(expiry ? iso : null)

@@ -36,7 +36,11 @@ export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Cap
   return { id, value: label + ', ISO ' + iso + (ei ? ', EI ' + ei : ''), detail: [method, mode, nd ? `ND ${nd}` : null, settings, format].filter(Boolean).join(', ') }
 }
 
-export function displayEntry(t: Messages, text: string) {
+export function displayEntry(t: Messages, text: string, initial?: ComboPair | null) {
+  if (initial) {
+    const pair = initial.apertureLabel + ', ' + initial.shutterLabel
+    text = text.replace(pair, t.initialPair + ' ' + pair)
+  }
   const normalized = text
     .replace(/ \u00b7 /g, ', ')
     .replace(/\bND (\d+)(?=,|$)/, 'ND $1 EV')

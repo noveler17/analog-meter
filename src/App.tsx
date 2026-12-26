@@ -1,3 +1,4 @@
+import type { Conditions } from './state/appState'
 import { ControlIcon } from './components/ControlIcon'
 import { logEntry } from './i18n/log'
 import { useLocale } from './i18n/context'
@@ -12,7 +13,7 @@ import { AppStateProvider } from './state/appState'
 import { useAppState } from './state/context'
 import { useMeterLog, type Snapshot } from './state/useMeterLog'
 import { MeterLog } from './components/MeterLog'
-import { sameGear } from './state/presets'
+import { sameGear, sameRange } from './state/presets'
 import { savedExposure } from './lib/saved-exposure'
 import { activePair, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
 import styles from './App.module.css'
@@ -21,6 +22,7 @@ function AppShell() {
   const { t } = useLocale()
   const state = useAppState()
   const [mode, setMode] = useState<'film' | 'camera' | 'manual'>('film')
+  const [prepared, setPrepared] = useState(false)
   const camera = mode === 'camera'
   const starting = mode === 'film'
   const [selection, setSelection] = useState<number | null>(null)
@@ -39,26 +41,33 @@ function AppShell() {
   const ev = raw === null ? null : exposureEV(raw, state.ei, state.ec, zone) - state.gear.nd
   const log = useMeterLog()
   const [showLog, setShowLog] = useState(false)
-  function combinations(value: number) {
-    return sortByPriority(applyHighlight(generateCombos(value, state.gear), state.priorityF, state.prioritySS))
+  function combinations(value: number, { gear, priorityF, prioritySS }: Conditions = state) {
+    return sortByPriority(applyHighlight(generateCombos(value, gear), priorityF, prioritySS))
   }
   const pairs = ev === null ? [] : combinations(ev)
 
-  // Reference edits belong to the exposure as captured, even after a dial change.
+  // Finishing setup supplies its whole draft synchronously. Later reference-only
+  // edits reuse those conditions even if the live dials have changed.
   function record(id: number, stops: number, absolute: number | null, source: ReadingSource) {
+    let conditions: Conditions = state
     function write(value: number | null, replaceOnly: boolean, origin: ReadingSource) {
+      const { gear, iso, expiry, ei } = conditions
       const pair = value === null ? null : activePair(
-        combinations(exposureEV(value, state.ei, state.ec, zone) - state.gear.nd), selection, state.gear.hold)
+        combinations(exposureEV(value, ei, state.ec, zone) - gear.nd, conditions),
+        !sameRange(conditions.priorityF, state.priorityF) || !sameRange(conditions.prioritySS, state.prioritySS) ? null : selection, gear.hold)
       const capture: Snapshot = {
-        gear: state.gear,
+        gear,
         id, stops, ev: value, source: origin, pair,
-        iso: state.iso, ei: state.expiry ? state.ei : undefined, nd: state.gear.nd,
+        iso, ei: expiry ? ei : undefined, nd: gear.nd,
         area: zone === undefined ? { mm: state.focalLength35mm, ec: state.ec, portrait: state.portrait } : { zone },
       }
       log.update({ ...logEntry(capture), capture }, replaceOnly)
     }
     write(absolute, false, source)
-    return (value: number | null, next: ReadingSource) => write(value, true, next)
+    return (value: number | null, next: ReadingSource, setup?: Conditions) => {
+      if (setup) conditions = setup
+      write(value, true, next)
+    }
   }
 
   useEffect(() => {
@@ -115,7 +124,7 @@ function AppShell() {
 
   if (camera) return (
     <div className={styles.app} data-camera>
-      <CameraPreview current={reading} onRead={receiveReading} record={record}
+      <CameraPreview prepared={prepared} confirm={() => setPrepared(true)} current={reading} onRead={receiveReading} record={record}
         source={source} log={log} clearSelection={() => setSelection(null)}>
         {combinationsPanel}
       </CameraPreview>

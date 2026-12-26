@@ -1,18 +1,28 @@
 import { languages, preference, type Preference } from '../../i18n/language'
 import { useLocale } from '../../i18n/context'
-import { useState, type ReactNode } from 'react'
+import { filmRating } from '../../lib/film'
+import { FilmButton, type Film } from '../FilmSpeed'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { restoreGear, scales, type Gear } from '../../lib/gear'
 import { sameGear, sameRange } from '../../state/presets'
 import { useAppState } from '../../state/context'
 import type { FRange, SSRange } from '../../types'
 import { formatAperture, formatShutter } from '../../lib/exposure-engine'
-import type { Theme } from '../../state/appState'
+import type { Theme, Conditions } from '../../state/appState'
 import { Modal } from '../Modal'
 import { PresetPanel } from '../Presets/PresetPanel'
 import modal from '../Modal.module.css'
 import styles from './SettingsModal.module.css'
 
 const GITHUB_ISSUES_URL = 'https://github.com/noveler17/analog-meter/issues'
+
+export interface InlineSetup {
+  render: (apply: () => Conditions, changed: boolean) => ReactNode
+  onDirty: (dirty: boolean) => void
+  editing: boolean
+  ready: boolean
+  finish: () => void
+}
 
 interface SettingsModalProps {
   priorityF: FRange | null
@@ -23,7 +33,7 @@ interface SettingsModalProps {
   onClose: () => void
   onLoad: (id: string) => void
   activePresetName?: string
-  inline?: boolean
+  inline?: InlineSetup
 }
 
 // Distances between stops are ratios. Both scales always contain their endpoints.
@@ -68,6 +78,8 @@ function SettingsForm({
 }: FormProps) {
   const { t, changeLanguage, choice } = useLocale()
   const state = useAppState()
+  const [film, setFilm] = useState<Film>()
+  const { iso, expiry } = film ?? state
   const [gear, setGear] = useState(state.gear)
   const [fEnabled, setFEnabled] = useState(priorityF !== null)
   const [fDraft, setFDraft] = useState<FRange>(priorityF ?? [1.8, 4])
@@ -90,7 +102,7 @@ function SettingsForm({
   const ssRange = ssChanged || !sameRange(prioritySS, ssDraft) ? ssFit : ssDraft
   const f = fEnabled ? fRange : null
   const ss = ssEnabled ? ssRange : null
-  const dirty =
+  const dirty = iso !== state.iso || expiry !== state.expiry ||
     !sameRange(f, priorityF) || !sameRange(ss, prioritySS) ||
     !sameGear({ ...gear, hold: state.gear.hold }, state.gear)
 
@@ -106,45 +118,68 @@ function SettingsForm({
   const apply = () => {
     changeLanguage(language)
     onThemeChange(draftTheme)
-    onApply(f, ss, restoreGear({ ...gear, hold: state.gear.hold }))
+    const applied = restoreGear({ ...gear, hold: state.gear.hold })
+    if (film) {
+      state.setISO(iso, expiry)
+      setFilm(undefined)
+    }
+    onApply(f, ss, applied)
+    return { gear: applied, priorityF: f, prioritySS: ss, iso, ei: filmRating(iso, expiry).ei, expiry }
   }
 
+  const changed = dirty || draftTheme !== state.theme || language !== choice
+  const onDirty = inline?.onDirty
+  useLayoutEffect(() => { onDirty?.(changed) }, [changed, onDirty])
+  const ndControl = <SelectStop label={t.nd} options={stops} value={gear.nd}
+    onChange={nd => setGear({ ...gear, nd })} />
+  const presets = (
+    <section className={styles.presets} aria-label={t.presets}>
+      <div>
+        <strong>{t.presets}</strong>
+        {dirty ? <span role="status">{t.dirty}</span> :
+          activePresetName && <span title={activePresetName}>{activePresetName}</span>}
+      </div>
+      <button type="button" disabled={dirty || inline?.editing} onClick={() => openPanel('save')}>{t.save}</button>
+      <button type="button" disabled={dirty || inline?.editing || !state.presets.length} onClick={() => openPanel('load')}>{t.load}</button>
+    </section>
+  )
+  const equipment = (
+    <Group title={t.gear} detail={limits}>
+      <div className={styles.rangeRow}>
+        <SelectStop label={t.widest} options={lens} value={gear.wide}
+          onChange={wide => setGear({ ...gear, wide, narrow: Math.max(wide, gear.narrow) })} />
+        <SelectStop label={t.narrowest} options={lens} value={gear.narrow}
+          onChange={narrow => setGear({ ...gear, narrow, wide: Math.min(narrow, gear.wide) })} />
+      </div>
+      <div className={styles.rangeRow}>
+        <SelectStop label={t.shortest} options={shutter} value={gear.fastest}
+          onChange={fastest => setGear({ ...gear, fastest, slowest: Math.max(fastest, gear.slowest) })} />
+        <SelectStop label={t.longest} options={shutter} value={gear.slowest}
+          onChange={slowest => setGear({ ...gear, slowest, fastest: Math.min(slowest, gear.fastest) })} />
+      </div>
+      <SelectStop label={t.steps} value={gear.divisions}
+        options={[{v:3, label:'1/3'}, {v:2, label:'1/2'}, {v:1, label:t.full}]}
+        onChange={divisions => setGear(restoreGear({ ...gear, divisions }))} />
+      <label className={styles.toggleLabel}>
+        <input type="checkbox" checked={gear.bulb && state.gear.hold === 'aperture'}
+          disabled={state.gear.hold === 'shutter'} onChange={e => setGear({ ...gear, bulb: e.target.checked })} />
+        {t.bulbHint}
+      </label>
+    </Group>
+  )
   const content = (
     <>
-      <section className={styles.presets} aria-label={t.presets}>
-        <div>
-          <strong>{t.presets}</strong>
-          {dirty ? <span role="status">{t.dirty}</span> :
-            activePresetName && <span title={activePresetName}>{activePresetName}</span>}
+      {inline ? <>
+        <div className={styles.quick}>
+          <FilmButton film={film} onSelect={setFilm} />
+          {ndControl}
         </div>
-        <button type="button" disabled={dirty} onClick={() => openPanel('save')}>{t.save}</button>
-        <button type="button" disabled={dirty || !state.presets.length} onClick={() => openPanel('load')}>{t.load}</button>
-      </section>
+        {!inline.editing && <div className={styles.equipment}>{equipment}</div>}
+        {inline.render(apply, changed)}
+      </> : presets}
       <div className={inline ? styles.groups : modal.body}>
-        <Group title={t.gear} detail={limits}>
-          <div className={styles.rangeRow}>
-            <SelectStop label={t.widest} options={lens} value={gear.wide}
-              onChange={wide => setGear({ ...gear, wide, narrow: Math.max(wide, gear.narrow) })} />
-            <SelectStop label={t.narrowest} options={lens} value={gear.narrow}
-              onChange={narrow => setGear({ ...gear, narrow, wide: Math.min(narrow, gear.wide) })} />
-          </div>
-          <div className={styles.rangeRow}>
-            <SelectStop label={t.shortest} options={shutter} value={gear.fastest}
-              onChange={fastest => setGear({ ...gear, fastest, slowest: Math.max(fastest, gear.slowest) })} />
-            <SelectStop label={t.longest} options={shutter} value={gear.slowest}
-              onChange={slowest => setGear({ ...gear, slowest, fastest: Math.min(slowest, gear.fastest) })} />
-          </div>
-          <SelectStop label={t.steps} value={gear.divisions}
-            options={[{v:3, label:'1/3'}, {v:2, label:'1/2'}, {v:1, label:t.full}]}
-            onChange={divisions => setGear(restoreGear({ ...gear, divisions }))} />
-          <label className={styles.toggleLabel}>
-            <input type="checkbox" checked={gear.bulb && state.gear.hold === 'aperture'}
-              disabled={state.gear.hold === 'shutter'} onChange={e => setGear({ ...gear, bulb: e.target.checked })} />
-            {t.bulbHint}
-          </label>
-        </Group>
-
-        <Group title={t.combinations} detail={t.priority}>
+        {(!inline || inline.editing) && equipment}
+        <Group title={inline ? t.priority : t.combinations} detail={inline ? t.combinations : t.priority}>
 
           <PriorityRange
             title={t.aperturePriority} labels={[t.min, t.max]}
@@ -161,16 +196,16 @@ function SettingsForm({
           <p className={modal.hint}>{t.rangeHint}</p>
         </Group>
 
-        <Group title={t.filterFilm} detail={filterFilm}>
+        <Group title={inline ? t.latitude : t.filterFilm} detail={inline ? (gear.latitude ? gear.latitude + ' EV' : t.off) : filterFilm}>
           <div className={styles.rangeRow}>
-            <SelectStop label={t.nd} options={stops} value={gear.nd}
-              onChange={nd => setGear({ ...gear, nd })} />
+            {!inline && ndControl}
             <SelectStop label={t.latitude} options={stops} value={gear.latitude}
               onChange={latitude => setGear({ ...gear, latitude })} />
           </div>
           <p className={modal.hint}>{t.filmHint}</p>
         </Group>
 
+        {inline && <Group title={t.presets} detail={activePresetName ?? ''}>{presets}</Group>}
         <Group title={t.appSettings} detail={t.language + ', ' + t.theme} initiallyOpen={returnToApp}>
           <label className={modal.field}>
             {t.language}
@@ -217,17 +252,14 @@ function SettingsForm({
           </a>
         </Group>
       </div>
-      {(!inline || dirty || draftTheme !== state.theme || language !== choice) && <footer className={modal.actions}>
+      {(!inline || (changed && !inline.editing)) && <footer className={modal.actions} data-ready={inline?.ready}>
         <button type="button" className={modal.action} onClick={onClose}>
           {t.cancelUpper}
         </button>
-        <button
-          type="button"
-          className={modal.primary}
-          onClick={apply}
-        >
-          {t.applyUpper}
-        </button>
+        <button type="button" className={modal.primary} onClick={() => {
+          apply()
+          inline?.finish()
+        }}>{inline?.ready ? t.applyPairs : t.applyUpper}</button>
       </footer>}
     </>
   )

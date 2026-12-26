@@ -1,3 +1,4 @@
+import type { Conditions } from '../../state/appState'
 import { displayEntry } from '../../i18n/log'
 import type { Messages } from '../../i18n/en'
 import { useLocale } from '../../i18n/context'
@@ -40,10 +41,12 @@ type Reading = {
   settings: ReturnType<typeof exposureSettings>
   image?: HTMLCanvasElement
   estimate: number | null
-  revise: (value: number | null, source: ReadingSource) => void
+  revise: (value: number | null, source: ReadingSource, setup?: Conditions) => void
 }
 type Probe = { point: Point; delta: number }
 type Props = {
+  prepared: boolean
+  confirm: () => void
   current: CameraReading | null
   source: ReactNode
   children: ReactNode
@@ -76,7 +79,7 @@ function describeSpan(t: Messages, probes: Probe[], latitude: number) {
   return summary + ', ' + (span > latitude ? t.over((span - latitude).toFixed(1)) : t.within)
 }
 
-export function CameraPreview({ current, onRead, record, source, children, log, clearSelection }: Props) {
+export function CameraPreview({ prepared, confirm, current, onRead, record, source, children, log, clearSelection }: Props) {
   const { t, language } = useLocale()
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
@@ -88,6 +91,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const [phoneAperture, setPhoneAperture] = useState<number>()
   const [tab, setTab] = useState<CameraTab>()
   const [setupRequest, setSetupRequest] = useState(0)
+  const [dirty, setDirty] = useState(false)
   const [settingsVersion, setSettingsVersion] = useState(0)
   const [ratio, setRatio] = useState(4 / 3)
   function resize() {
@@ -96,7 +100,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   }
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<CameraError | ''>('')
-  const activeTab = tab ?? (error ? 'settings' : 'meterTab')
+  const activeTab = tab ?? 'settings'
   const [savedId, setSavedId] = useState<number>()
   const saved = log.rows.find(row => row.id === savedId)
   const snapshot = saved && savedCapture(saved, state.gear)
@@ -205,7 +209,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
         setNotice(warning)
         const next = warning ? null : readingFor(previewStops(light), estimate, offset, true, settings)
         // Route only the first usable frame. A later metadata change must not steal focus.
-        if (next) setTab(previous => previous ?? (next.ev === null ? 'settings' : 'meterTab'))
+        if (next) setTab(previous => previous ?? (!prepared || next.ev === null ? 'settings' : 'meterTab'))
         onRead(next)
       } catch {
         if (stopped || pending.current) return
@@ -219,7 +223,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       stopped = true
       clearInterval(timer)
     }
-  }, [ready, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, phoneAperture, onRead])
+  }, [ready, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, phoneAperture, onRead, prepared])
 
   useLayoutEffect(() => {
     if (!compare || !reading?.image || !frozen.current) return
@@ -308,6 +312,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const status = notice ? t[notice] : compare ? comparison : busy ? t.reading :
     current ? (current.live ? t.live : t.held) + ' ' + describe(t, current) : t.liveWaiting
   function selectTab(next: CameraTab) {
+    if (next === 'meterTab' && !dirty && current?.ev != null && !savedId) confirm()
     setTab(next)
     if (next !== activeTab) document.getElementById('tab-' + next)?.focus({ preventScroll: true })
   }
@@ -324,37 +329,47 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
     else void measure(zone ? (spot ?? { x: 0.5, y: 0.5 }) : undefined, true)
   }
 
-  function applyReference(value: number | null) {
+  function applyReference(value: number | null, setup?: Conditions) {
     setExpired(false)
     if (reading) {
       const calibration = value === null ? null : { offset: value - reading.raw, settings: reading.settings }
       setReference(calibration)
       const next = readingFor(reading.raw, reading.estimate, calibration?.offset ?? null, false, reading.settings)
       onRead({ ...next, heldId: reading.id })
-      reading.revise(next.ev, next.source)
+      reading.revise(next.ev, next.source, setup)
     } else {
       setReference(null)
       onRead(null)
     }
     setEditor(undefined)
-    returnToMeter()
+    if (value === null && activeTab === 'settings') openSetup()
+    else returnToMeter()
+  }
+
+  function finishSetup() {
+    setSettingsVersion(v => v + 1)
+    setDirty(false)
+    if (current?.ev != null) returnToMeter()
+    else openSetup()
   }
 
   function returnToMeter() {
+    if (current?.ev != null || editor) confirm()
     setSavedId(undefined)
     setTab('meterTab')
     document.getElementById('tab-meterTab')?.focus({ preventScroll: true })
   }
 
-  const referenceForm = reading && (
-    <ReferenceForm calibrated={offset !== null} onClose={() => {
+  const referenceForm = (apply?: () => Conditions) => reading && (
+    <ReferenceForm setup={!!apply} calibrated={offset !== null} onClose={() => {
       setEditor(undefined)
-      returnToMeter()
-    }} onApply={applyReference} />
+      if (activeTab !== 'settings' || (current?.ev != null && !dirty)) returnToMeter()
+      else openSetup()
+    }} onApply={value => applyReference(value, value !== null ? apply?.() : undefined)} />
   )
   const pendingFrame = !tab && !notice
-  const showShutter = ready && !pendingFrame && !reviewing && !editor &&
-    (activeTab === 'meterTab' || current?.ev != null)
+  const showShutter = ready && !pendingFrame && !reviewing && !editor && !dirty &&
+    (activeTab === 'meterTab' || (activeTab === 'log' && current?.ev != null))
   const landscape = t.landscape + ' 3:2'
   const portrait = t.portrait + ' 2:3'
   const direction = state.portrait ? portrait : landscape
@@ -375,6 +390,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           className={styles.preview}
           onClick={(e) => {
             if (e.target !== e.currentTarget || reviewing || pendingFrame || busy || editor || activeTab === 'log') return
+            if (dirty && activeTab !== 'settings') return
             if (activeTab === 'settings' && (current?.ev != null || current?.needsAperture)) return
             const frame = frozen.current ?? video.current
             if (!frame || !ready) return
@@ -399,7 +415,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
               {saved && <>
                 <time>{new Date(saved.id).toLocaleString(language)}</time>
                 <b>{displayEntry(t, saved.value)}</b>
-                <span>{displayEntry(t, saved.detail)}</span>
+                <span>{displayEntry(t, saved.detail, saved.capture?.pair)}</span>
               </>}
             </div>
           ) : ready ? (
@@ -478,28 +494,36 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
               setTab(undefined)
               setError('')
             }}>{t.retry}</button>}
-          </div> : ready && (
-            <CameraSetup key={offset === null ? 'base' : 'calibrated'} current={current} aperture={phoneAperture} zone={zone} busy={busy}
-              recovery={recovery} expired={expired} offset={offset}
-              applyLens={value => {
-                setPhoneAperture(value)
-                setReference(null)
-                setExpired(false)
-                if (value !== undefined) returnToMeter()
-              }}
-              freeze={editReference} relative={returnToMeter} reset={() => applyReference(null)}
-              reference={editor === 'settings' && referenceForm} />
-          )}
-          <CameraSettings key={settingsVersion} clearSelection={clearSelection} close={() => {
-            setSettingsVersion(v => v + 1)
-            returnToMeter()
+          </div> : null}
+          <CameraSettings key={settingsVersion} clearSelection={clearSelection} close={finishSetup} inline={{
+            onDirty: setDirty,
+            editing: editor === 'settings',
+            ready: current?.ev != null,
+            finish: finishSetup,
+            render: (apply, changed) => ready && (
+              <CameraSetup changed={changed} finish={returnToMeter} key={offset === null ? 'base' : 'calibrated'} current={current} aperture={phoneAperture} zone={zone} busy={busy}
+                recovery={recovery} expired={expired} offset={offset}
+                applyLens={value => {
+                  setPhoneAperture(value)
+                  setReference(null)
+                  setExpired(false)
+                  if (value !== undefined) { apply(); returnToMeter() }
+                }}
+                freeze={editReference} relative={() => { apply(); returnToMeter() }} reset={() => applyReference(null)}
+                reference={editor === 'settings' && referenceForm(apply)} />
+            ),
           }} />
         </>}
         meterTab={saved && snapshot ? (
           <SavedExposure key={saved.id} entry={saved} capture={snapshot} choose={log.choose}
             back={() => { setSavedId(undefined); selectTab('log') }} resume={returnToMeter} held={!!reading} />
+        ) : dirty ? (
+          <div className={panel.setup}>
+            <p>{t.pendingSetup}</p>
+            <button className={panel.primary} onClick={openSetup}>{t.setupTab}</button>
+          </div>
         ) : editor === 'meterTab' ? (
-          <div className={panel.setup}>{referenceForm}</div>
+          <div className={panel.setup}>{referenceForm()}</div>
         ) : ready ? <>
           {current?.ev != null ? children : (
             <div className={panel.setup}>
@@ -515,7 +539,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           <small className={panel.hint} aria-live={recovery ? 'polite' : 'off'}>
             {recovery ?? (compare ? describeSpan(t, probes, state.gear.latitude) :
               expired ? t.expired : current?.source === 'reference' && offset !== null && reading ?
-                <button className={panel.link} onClick={editReference}>{t.offset} {offset >= 0 ? '+' : ''}{offset.toFixed(1)} EV</button> :
+                <button className={panel.link} onClick={editReference}>{t.adjustReference}</button> :
               current?.source === 'reference' ? t.referenceEstimate :
               current?.source === 'camera' ? t.cameraEstimate :
               reading ? (zone ? t.chooseZone : t.again) : zone ? t.tapSpot : t.tapFrame(zoom.toFixed(1)))}
@@ -527,7 +551,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           </footer>
         </> : <div className={panel.setup}>
           <p>{t.manualAlternative}</p>
-          {error && <button className={panel.link} onClick={openSetup}>{t.settings}</button>}
+          {error && <button className={panel.link} onClick={openSetup}>{t.setupTab}</button>}
         </div>}
       />
     </>

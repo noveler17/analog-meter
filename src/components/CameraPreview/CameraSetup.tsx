@@ -5,6 +5,8 @@ import modal from '../Modal.module.css'
 import styles from './CameraTabs.module.css'
 
 interface Props {
+  changed: boolean
+  finish: () => void
   current: CameraReading | null
   aperture?: number
   applyLens: (value?: number) => void
@@ -19,7 +21,7 @@ interface Props {
   zone: boolean
 }
 
-export function CameraSetup({ current, aperture, applyLens, freeze, relative, reset, offset,
+export function CameraSetup({ changed, finish, current, aperture, applyLens, freeze, relative, reset, offset,
   reference, busy, expired, recovery, zone }: Props) {
   const { t } = useLocale()
   const [draft, setDraft] = useState(aperture?.toString() ?? '')
@@ -64,7 +66,7 @@ export function CameraSetup({ current, aperture, applyLens, freeze, relative, re
         </>
       ) : ready && !external ? (
         <>
-          <h2>{t.prepare}</h2>
+          {!changed && <button className={modal.primary} onClick={finish}>{t.viewPairs}</button>}
           <div className={styles.row}>
             <strong>{offset === null ? t.logCamera : t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' EV'}</strong>
             {offset !== null && <button className={styles.link} onClick={reset}>{t.release}</button>}
@@ -73,16 +75,17 @@ export function CameraSetup({ current, aperture, applyLens, freeze, relative, re
         </>
       ) : (
         <>
-          <h2>
+          <p>
             {current?.live && <span className={styles.step}>1/2</span>}
-            {current?.live ? t.prepare : t.referenceTitle}
-          </h2>
-          <p>{current?.live ? t.freezeHint : t.needReference}</p>
-          <button className={modal.primary} disabled={busy} onClick={freeze}>
-            {busy ? t.reading : !current?.live ? t.reference : zone ? t.center : t.freeze}
-          </button>
-          {external ? <button className={styles.link} onClick={() => setExternal(false)}>{t.cancel}</button> :
-            <button className={styles.link} onClick={relative}>{t.relativeOnly}</button>}
+            {current?.live ? t.freezeHint : t.needReference}
+          </p>
+          <div className={styles.entry}>
+            <button className={modal.primary} disabled={busy} onClick={freeze}>
+              {busy ? t.reading : !current?.live ? t.reference : zone ? t.center : t.freeze}
+            </button>
+            {external ? <button className={styles.link} onClick={() => setExternal(false)}>{t.cancel}</button> :
+              <button className={styles.link} disabled={busy} onClick={relative}>{t.relativeOnly}</button>}
+          </div>
         </>
       )}
     </div>

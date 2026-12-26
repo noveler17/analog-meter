@@ -77,7 +77,7 @@ export function ComboPairsList({
     state.setPriority(priorityF, prioritySS, { ...gear, hold: next })
   }
 
-  let caption = gear.nd ? '' : camera && !saved ? (reading?.source === 'reference' ? t.logReference : t.logCamera) : t.pairCount(pairs.length)
+  let caption = t.pairCount(pairs.length)
   if (!saved && (priorityF || prioritySS) && !hasMatch) caption = t.noPriority
   if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' ' + t.rangeError
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30

@@ -37,7 +37,7 @@ export function MeterLog({ log, close, open }: {
               return <li key={row.id} className={list.row}>
                 <small>{new Date(row.id).toLocaleString(language)}</small>
                 <div><strong>{displayEntry(t, row.value)}</strong></div>
-                <div>{displayEntry(t, row.detail)}</div>
+                <div>{displayEntry(t, row.detail, active ? capture?.pair : null)}</div>
                 {active && <strong>{t.selectedPair}&emsp;{active.apertureLabel}&emsp;{active.shutterLabel}</strong>}
                 {capture && <button onClick={() => (open ?? setSelected)(row.id)}>
                   {capture.ev === null && row.choice?.referenceEV == null ? t.enterReference : t.viewPairs}

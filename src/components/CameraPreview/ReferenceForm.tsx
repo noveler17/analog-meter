@@ -6,12 +6,13 @@ import styles from './CameraTabs.module.css'
 import modal from '../Modal.module.css'
 
 interface ReferenceFormProps {
+  setup?: boolean
   calibrated: boolean
   onApply: (reference: number | null) => void
   onClose: () => void
 }
 
-export function ReferenceForm({ calibrated, onApply, onClose }: ReferenceFormProps) {
+export function ReferenceForm({ setup, calibrated, onApply, onClose }: ReferenceFormProps) {
   const { t } = useLocale()
   const [source, setSource] = useState('ev')
   return (
@@ -29,7 +30,7 @@ export function ReferenceForm({ calibrated, onApply, onClose }: ReferenceFormPro
           onApply(Math.log2(aperture ** 2 / seconds * 100 / iso))
         }}
       >
-        <div className={modal.form}>
+        <div className={source === 'ev' ? styles.referenceFields : modal.form}>
           <label className={modal.field}>
             {t.source}
             <select className={modal.selectInput} value={source} onChange={e => setSource(e.target.value)}>
@@ -86,7 +87,7 @@ export function ReferenceForm({ calibrated, onApply, onClose }: ReferenceFormPro
             </button>
           )}
           <button className={modal.action} type="button" onClick={onClose}>{t.cancel}</button>
-          <button className={modal.primary} type="submit">{t.apply}</button>
+          <button className={modal.primary} type="submit">{setup ? t.applyPairs : t.apply}</button>
         </footer>
       </form>
       <p className={modal.hint}>{t.referenceHint}</p>

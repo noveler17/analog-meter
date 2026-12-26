@@ -118,3 +118,24 @@
   margin-inline-end: 10px;
 }
 .panel .setup p { word-break: keep-all; }
+
+.referenceFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+}
+.referenceFields label { font-size: 13px; }
+.referenceFields select { font-size: 14px; }
+@media (orientation:landscape) and (max-width:600px) {
+  .tabs button { font-size: 13px; }
+  .referenceFields { gap: 5px; }
+  .referenceFields label { font-size: 12px; }
+  .referenceFields select { padding-left: 4px; font-size: 12px; }
+  .setup footer button {
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: 12px;
+    white-space: normal;
+  }
+}

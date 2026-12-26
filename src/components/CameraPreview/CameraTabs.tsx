@@ -2,10 +2,10 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useLocale } from '../../i18n/context'
 import { useAppState } from '../../state/context'
 import { presetLabel, sameRange } from '../../state/presets'
-import { SettingsModal } from '../ComboPairs/SettingsModal'
+import { SettingsModal, type InlineSetup } from '../ComboPairs/SettingsModal'
 import styles from './CameraTabs.module.css'
 
-const tabs = ['meterTab', 'settings', 'log'] as const
+const tabs = ['settings', 'meterTab', 'log'] as const
 export type CameraTab = typeof tabs[number]
 
 interface Props {
@@ -47,7 +47,7 @@ export function CameraTabs(props: Props) {
               if (index === undefined) return
               event.preventDefault()
               props.select(tabs[index % tabs.length])
-            }}>{t[id]}</button>
+            }}>{id === 'settings' ? t.setupTab : t[id]}</button>
         ))}
       </div>}
       {tabs.map(id => (
@@ -66,13 +66,13 @@ export function CameraTabs(props: Props) {
   )
 }
 
-export function CameraSettings({ clearSelection, close }: { clearSelection: () => void; close: () => void }) {
+export function CameraSettings({ clearSelection, close, inline }: { clearSelection: () => void; close: () => void; inline: InlineSetup }) {
   const state = useAppState()
   const { t } = useLocale()
   const { priorityF, prioritySS, theme } = state
   const preset = state.presets.find(p => p.id === state.activePresetId)
   return (
-    <SettingsModal inline theme={theme} priorityF={priorityF} prioritySS={prioritySS}
+    <SettingsModal inline={inline} theme={theme} priorityF={priorityF} prioritySS={prioritySS}
       activePresetName={presetLabel(preset, state, t.edited)}
       onThemeChange={state.setTheme} onClose={close}
       onLoad={id => {
@@ -82,7 +82,6 @@ export function CameraSettings({ clearSelection, close }: { clearSelection: () =
       onApply={(f, ss, gear) => {
         if (!sameRange(f, priorityF) || !sameRange(ss, prioritySS)) clearSelection()
         state.setPriority(f, ss, gear)
-        close()
       }}
     />
   )

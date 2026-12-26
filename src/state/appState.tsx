@@ -97,6 +97,8 @@ export interface AppStateValue {
   theme: Theme
 }
 
+export type Conditions = Pick<AppStateAPI, 'gear' | 'priorityF' | 'prioritySS' | 'iso' | 'ei' | 'expiry'>
+
 type Action =
   | { type: 'set-iso'; iso: ISO; expiry?: string }
   | { type: 'toggle-photo' }
