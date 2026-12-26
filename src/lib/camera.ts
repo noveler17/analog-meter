@@ -60,7 +60,7 @@ function surface(video: HTMLVideoElement, width: number, height: number, live: b
   return canvas
 }
 
-export async function capture(video: HTMLVideoElement, zoom: number, spot?: Point, live = false) {
+export async function capture(video: HTMLVideoElement, zoom: number, spot?: Point, live = false, aspect?: number) {
   if (video.readyState < 2 || video.paused || !video.clientWidth || !video.clientHeight)
     throw new Error('Camera interrupted. Try again.')
   const rect = sampleRect(
@@ -68,6 +68,7 @@ export async function capture(video: HTMLVideoElement, zoom: number, spot?: Poin
     video.videoHeight,
     zoom,
     spot,
+    aspect,
   )
   const ratio = Math.min(1, (live ? 64 : 640) / Math.max(rect.width, rect.height))
   const width = Math.max(1, Math.round(rect.width * ratio))
@@ -124,10 +125,10 @@ export function exposureSettings(video: HTMLVideoElement, phoneAperture?: number
 
 // Start both canvas reads in the same task before waiting for the worker.
 export async function sampleFrame(video: HTMLVideoElement, zoom: number, spot: Point | undefined,
-  live: boolean, settings: ReturnType<typeof cameraSettings>) {
+  live: boolean, settings: ReturnType<typeof cameraSettings>, aspect: number) {
   const image = !live && spot ? freezePreview(video) : undefined
-  const sample = image && spot ? spotLight(image, spot) : capture(video, zoom, spot, live)
-  const needAverage = (spot || zoom > 1) && settings.aperture && settings.seconds && settings.iso
+  const sample = image && spot ? spotLight(image, spot) : capture(video, zoom, spot, live, aspect)
+  const needAverage = spot && settings.aperture && settings.seconds && settings.iso
   const [light, average] = await Promise.all([sample, needAverage ? capture(video, 1, undefined, true) : sample])
   return { image, light, estimate: estimateEV100(settings, light, average) }
 }

@@ -6,10 +6,11 @@ export function sampleRect(
   h: number,
   zoom: number,
   spot?: Point,
+  aspect = w / h,
 ) {
   const size = Math.min(w, h) * 0.05
-  const width = spot ? size : w / zoom
-  const height = spot ? size : h / zoom
+  const width = spot ? size : Math.min(w, h * aspect) / zoom
+  const height = spot ? size : Math.min(h, w / aspect) / zoom
   const cx = (spot?.x ?? 0.5) * w
   const cy = (spot?.y ?? 0.5) * h
   const x = Math.max(0, cx - width / 2)

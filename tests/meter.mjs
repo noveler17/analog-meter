@@ -42,6 +42,11 @@ async function meter(t, locale = 'en-US', size = [640, 480]) {
           const paint = () => {
             context.fillStyle = window.light || '#777'
             context.fillRect(0, 0, w, h)
+            if (window.brightEdges) {
+              context.fillStyle = '#fff'
+              context.fillRect(0, 0, w / 5, h)
+              context.fillRect(w * 4 / 5, 0, w / 5, h)
+            }
             if (window.right) {
               context.fillStyle = window.right
               context.fillRect(w * 2 / 3, 0, w / 3, h)
@@ -589,6 +594,29 @@ test('mode switches keep shared controls in place', async t => {
   }
 })
 
+test('35mm average excludes bright sides in portrait and includes them after rotation', async t => {
+  const { page, click } = await meter(t)
+  await page.evaluate(() => { window.allowed = true })
+  await click(/^Camera$/)
+  const live = page.getByText(/^Live .*stops/)
+  await live.waitFor()
+  const baseline = await live.innerText()
+  await page.locator('video').evaluate(async video => {
+    window.brightEdges = true
+    for (let i = 0; i < 3; i++) await new Promise(resolve => video.requestVideoFrameCallback(resolve))
+  })
+  await click(/^Measure$/)
+  assert.equal(await page.getByText(/^Held /).innerText(), baseline.replace('Live', 'Held'))
+  await click('Resume live')
+  assert.equal(await live.innerText(), baseline)
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.waitForFunction(() => {
+    const frame = document.querySelector('video + div').getBoundingClientRect()
+    return Math.abs(frame.width - frame.height * 3 / 2) < 1
+  })
+  await page.getByText(/^Live [ +]*[1-9]/).waitFor()
+})
+
 test('preview and metering frame keep square corners when zooming', async t => {
   const { page, retry } = await meter(t)
   await retry()
@@ -601,7 +629,8 @@ test('preview and metering frame keep square corners when zooming', async t => {
     assert.equal(await guide.locator('..').evaluate(radius), '0px', key)
     assert.equal(await guide.evaluate(radius), '0px', key)
     const frame = await guide.boundingBox()
-    if (key === 'Home') assert.deepEqual(frame, video)
+    assert(Math.abs(frame.width - frame.height * 2 / 3) < 1)
+    if (key === 'Home') assert(Math.abs(frame.height - video.height) < 1)
     else assert(frame.width < video.width)
   }
 })

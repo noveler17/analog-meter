@@ -52,6 +52,11 @@ test('linearize before averaging all pixels, including non-stride samples', () =
   assert.equal(averageLuminance(Uint8ClampedArray.from([...gray(0), ...gray(255)])), 0.5)
   assert.equal(previewStops(0.25) - previewStops(0.125), 1)
 })
+test('35mm crops stay centered inside the source at each zoom', () => {
+  assert.deepEqual(sampleRect(1200, 900, 1, undefined, 3 / 2), { x: 0, y: 50, width: 1200, height: 800 })
+  assert.deepEqual(sampleRect(900, 1200, 2, undefined, 2 / 3), { x: 250, y: 300, width: 400, height: 600 })
+  assert.deepEqual(sampleRect(1600, 900, 1, undefined, 3 / 2), { x: 125, y: 0, width: 1350, height: 900 })
+})
 test('zoom uses the full source frame in both orientations', () => {
   assert.deepEqual(sampleRect(1600, 900, 2), { x: 400, y: 225, width: 800, height: 450 })
   assert.deepEqual(sampleRect(900, 1600, 1), { x: 0, y: 0, width: 900, height: 1600 })

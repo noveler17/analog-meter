@@ -5,7 +5,7 @@ import { startCamera, sampleFrame, spotLight, exposureSettings, type CameraReadi
 import { changedExposure } from '../../lib/camera-exposure'
 import { ZONE_ROMAN } from '../../types'
 import { clipping, formatRelativeLight, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
-import type { Point } from '../../lib/geometry'
+import { sampleRect, type Point } from '../../lib/geometry'
 import { SpotMeter } from '../ZoneSystem/SpotMeter'
 import { ZoneBar } from '../ZoneSystem/ZoneBar'
 import { FocalDial } from '../Dials/FocalDial'
@@ -14,11 +14,12 @@ import { getMainFocalMm } from '../../lib/devices'
 import { ReferenceModal } from './ReferenceModal'
 import styles from './CameraPreview.module.css'
 
-function frameSize(ratio: number, zoom = 1) {
-  const size = 100 / zoom
+function frameSize(ratio: number, zoom = 1, aspect = ratio) {
+  // Express the crop in a source image 100 units tall, then fit the source to the preview.
+  const { width, height } = sampleRect(100 * ratio, 100, zoom, undefined, aspect)
   return {
-    width: `min(${size}cqw, ${size * ratio}cqh)`,
-    height: `min(${size}cqh, ${size / ratio}cqw)`,
+    width: `min(${width / ratio}cqw, ${width}cqh)`,
+    height: `min(${height}cqh, ${height / ratio}cqw)`,
   }
 }
 
@@ -69,6 +70,13 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
   const video = useRef<HTMLVideoElement>(null)
   const pending = useRef<symbol>()
   const supported = typeof navigator.mediaDevices?.getUserMedia === 'function'
+  const [orientation] = useState(() => window.matchMedia('(orientation: landscape)'))
+  const [aspect, setAspect] = useState(orientation.matches ? 3 / 2 : 2 / 3)
+  useEffect(() => {
+    const rotate = () => setAspect(orientation.matches ? 3 / 2 : 2 / 3)
+    orientation.addEventListener('change', rotate)
+    return () => orientation.removeEventListener('change', rotate)
+  }, [orientation])
   const [ratio, setRatio] = useState(4 / 3)
   function resize() {
     const stream = video.current
@@ -172,7 +180,7 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
           return
         }
         const target = zone ? (spot ?? { x: 0.5, y: 0.5 }) : undefined
-        const { light, estimate } = await sampleFrame(video.current!, zoom, target, true, settings)
+        const { light, estimate } = await sampleFrame(video.current!, zoom, target, true, settings, aspect)
         if (stopped || pending.current) return
         const warning = clipping(light)
         setNotice(warning)
@@ -190,7 +198,7 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
       stopped = true
       clearInterval(timer)
     }
-  }, [ready, reading, busy, notice, zoom, zone, spot, offset, reference, phoneAperture, onRead])
+  }, [ready, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, phoneAperture, onRead])
 
   useLayoutEffect(() => {
     if (!compare || !reading?.image || !frozen.current) return
@@ -218,7 +226,7 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
         setReference(null)
         setExpired(true)
       }
-      const { image, light, estimate } = await sampleFrame(video.current, zoom, target, false, settings)
+      const { image, light, estimate } = await sampleFrame(video.current, zoom, target, false, settings, aspect)
       if (pending.current !== id) return
       const warning = clipping(light)
       if (warning) {
@@ -296,7 +304,7 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
             {!zone && (
               <div
                 className={styles.guideBox}
-                style={frameSize(ratio, zoom)}
+                style={frameSize(ratio, zoom, aspect)}
               />
             )}
             {compare && reading?.image ? (
