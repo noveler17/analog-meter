@@ -95,6 +95,7 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
     } catch {
       if (sequence.current === id) {
         setReady(false)
+        setOffset(null)
         retry((n) => n + 1)
       }
     } finally {

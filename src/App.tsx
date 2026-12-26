@@ -13,6 +13,7 @@ import styles from './App.module.css'
 function AppShell() {
   const state = useAppState()
   const [camera, setCamera] = useState(false)
+  const [aperture, setAperture] = useState<number | null>(null)
   const [manual, setManual] = useState(12)
   const [reading, setReading] = useState<number | null>(null)
   const [panel, setPanel] = useState<'save' | 'load' | null>(null)
@@ -75,6 +76,8 @@ function AppShell() {
       </section>
       <main className={styles.rightPanel}>
         <ComboPairsList
+          aperture={aperture}
+          setAperture={setAperture}
           pairs={pairs}
           unmeasured={ev === null}
           ev={ev}
@@ -102,7 +105,10 @@ function AppShell() {
           <PresetPanel
             presets={state.presets}
             onSave={state.savePreset}
-            onLoad={state.loadPreset}
+            onLoad={(id) => {
+              setAperture(null)
+              state.loadPreset(id)
+            }}
             onDelete={state.deletePreset}
             drawerOpen={panel === 'load'}
             onDrawerClose={() => setPanel(null)}

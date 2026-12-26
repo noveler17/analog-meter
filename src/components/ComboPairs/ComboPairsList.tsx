@@ -8,6 +8,8 @@ import type { Theme } from '../../state/appState'
 import styles from './ComboPairs.module.css'
 
 interface ComboPairsListProps {
+  aperture: number | null
+  setAperture: (value: number | null) => void
   pairs: ComboPairHighlighted[]
   /** 아직 Measure를 누르지 않은 상태. */
   unmeasured?: boolean
@@ -23,6 +25,8 @@ interface ComboPairsListProps {
 }
 
 export function ComboPairsList({
+  aperture,
+  setAperture,
   pairs,
   unmeasured,
   ev,
@@ -36,7 +40,6 @@ export function ComboPairsList({
   onThemeChange,
 }: ComboPairsListProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [aperture, setAperture] = useState<number | null>(null)
   const preferred = pairs.find((p) => p.aperture === aperture)
   const active =
     preferred ??
