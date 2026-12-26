@@ -1822,3 +1822,135 @@ test('meter setup shortcut returns to the first action after browsing equipment'
   assert.equal(await settings.evaluate(el => el.scrollTop), 0)
   assert(await settings.locator('details[open]').count() > 0)
 })
+
+test('manual arc accepts a tap and a continuous drag in either layout', async t => {
+  const { page, click, ev } = await meter(t)
+  await click('Manual EV')
+  const gauge = page.getByRole('slider', { name: /Manual EV/ })
+  for (const [width, height] of [[390, 844], [568, 320]]) {
+    await page.setViewportSize({ width, height })
+    const point = value => gauge.evaluate((svg, v) => {
+      const a = (v - 8) * Math.PI / 30
+      const { x, y } = new DOMPoint(170 + 144 * Math.sin(a), 171 - 144 * Math.cos(a)).matrixTransform(svg.getScreenCTM())
+      return [x, y]
+    }, value)
+    await page.mouse.click(...await point(4))
+    assert.equal(await ev(), 4)
+    await page.mouse.move(...await point(4))
+    await page.mouse.down()
+    await page.mouse.move(...await point(14), { steps: 8 })
+    assert.equal(await ev(), 14)
+    await page.mouse.up()
+    await gauge.press('ArrowRight')
+    assert.equal(await ev(), 14.3)
+  }
+})
+
+test('camera keeps the shutter near the scene and the film controls with the pairs', async t => {
+  const { page, retry, button } = await meter(t)
+  await retry(true)
+  for (const [width, height] of [[844, 390], [480, 320], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width, height })
+    const measure = await button(/^Remeasure$/).boundingBox()
+    const film = await button(/^Film speed/).boundingBox()
+    const pane = await page.locator('main').boundingBox()
+    assert(measure.height >= 44 && measure.width >= 44)
+    assert(width > height ? measure.x + measure.width <= pane.x : measure.y + measure.height <= pane.y)
+    assert(film.x >= pane.x && film.y >= pane.y && film.y + film.height <= height)
+  }
+})
+
+test('saved exposure pairs survive tab changes, use capture ISO and return to the held result', async t => {
+  const { page, click, retry, iso, result, ev, activePair } = await meter(t)
+  await retry(true)
+  await iso(400)
+  assert.equal(await ev(), 14)
+  await click(/^Log$/)
+  await click(/View pairs/)
+  assert.equal(await ev(), 12)
+  await page.locator('main li label').filter({ hasText: /^f\/5\.6/ }).first().click()
+  assert.match(await result.innerText(), /f\/5\.6[\s\S]*1\/125/)
+  await click(/^Settings$/)
+  await click(/^Meter$/)
+  assert.match(await result.innerText(), /f\/5\.6/)
+  await click('Return to held reading')
+  assert.equal(await ev(), 14)
+  assert.equal(await page.evaluate(() => window.cameraRequests), 2)
+  await page.reload()
+  await click(/^Log$/)
+  await click(/View pairs/)
+  assert.match(await activePair.locator('..').innerText(), /f\/5\.6/)
+  assert.equal(await page.evaluate(() => window.cameraRequests ?? 0), 0)
+})
+
+test('a held relative reading takes a reference in Meter without a tab round trip', async t => {
+  const { page, retry, click, ev } = await meter(t)
+  await retry()
+  await click('Set reference')
+  assert.equal(await page.getByRole('tab', { selected: true }).innerText(), 'Meter')
+  await page.getByRole('spinbutton').fill('11')
+  await click(/^Log$/)
+  await click(/^Meter$/)
+  assert.equal(await page.getByRole('spinbutton').inputValue(), '11')
+  await page.getByRole('spinbutton').press('Enter')
+  assert.equal(await ev(), 11)
+  await click(/^Log$/)
+  assert.equal(await page.locator('#panel-log li').count(), 1)
+})
+
+test('an archived relative value needs its own EV and never calibrates the live scene', async t => {
+  const { page, retry, click, ev, result } = await meter(t)
+  await retry()
+  await click(/^Log$/)
+  await click('Enter reference EV')
+  assert.equal(await result.count(), 0)
+  await page.getByRole('spinbutton').fill('13')
+  await click(/^Settings$/)
+  await click(/^Meter$/)
+  assert.equal(await page.getByRole('spinbutton').inputValue(), '13')
+  await page.getByRole('spinbutton').press('Enter')
+  await result.waitFor()
+  assert.equal(await ev(), 13)
+  await click('Return to held reading')
+  assert.equal(await result.count(), 0)
+  await click('Resume live')
+  await page.getByText(/^Live .*stops/).waitFor()
+  await click(/^Log$/)
+  assert.equal(await page.locator('#panel-log li').count(), 1)
+  await click(/View pairs/)
+  assert.equal(await ev(), 13)
+})
+
+test('pair chosen after a hold is recalled without adding or changing the captured result', async t => {
+  const { page, click, retry, result } = await meter(t)
+  await retry(true)
+  await page.locator('main li label').filter({ hasText: /^f\/5\.6/ }).first().click()
+  await click(/^Log$/)
+  const entries = page.locator('#panel-log li')
+  assert.equal(await entries.count(), 1)
+  assert.match(await entries.first().innerText(), /f\/8.*Selected\s+f\/5\.6/s)
+  await click(/View pairs/)
+  assert.match(await result.innerText(), /f\/5\.6/)
+  await click(/Back to log/)
+  await click(/^Meter$/)
+  assert(await page.getByRole('button', { name: 'Resume live' }).isVisible())
+})
+
+test('automatic camera entry centers the actual compensation before and after tab changes', async t => {
+  const { page, click } = await meter(t)
+  await page.evaluate(() => { window.allowed = true; window.metadata = { iso: 100, exposureTime: 100, fNumber: 2 } })
+  await click(/^Camera$/)
+  await page.locator('main output').waitFor()
+  const ec = page.getByRole('slider', { name: 'Exposure compensation' })
+  for (const [width, height] of [[390, 844], [480, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    assert(await ec.evaluate(el => {
+      const box = el.getBoundingClientRect()
+      const selected = el.querySelector('[aria-pressed=true]').getBoundingClientRect()
+      return el.getAttribute('aria-valuetext') === '0' &&
+        Math.abs(selected.x + selected.width / 2 - box.x - box.width / 2) < 1
+    }))
+    await click(/^Log$/)
+    await click(/^Meter$/)
+  }
+})

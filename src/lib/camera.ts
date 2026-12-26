@@ -110,7 +110,7 @@ export async function capture(video: HTMLVideoElement, zoom: number, spot?: Poin
 }
 
 export type ReadingSource = 'camera' | 'reference' | 'relative'
-export type CameraReading = { stops: number; ev: number | null; source: ReadingSource; live: boolean; needsAperture: boolean }
+export type CameraReading = { heldId?: number; stops: number; ev: number | null; source: ReadingSource; live: boolean; needsAperture: boolean }
 
 export function exposureSettings(video: HTMLVideoElement, phoneAperture?: number | null) {
   const stream = video.srcObject as MediaStream | null

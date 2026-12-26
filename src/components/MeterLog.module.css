@@ -1,0 +1,49 @@
+.row {
+  border-top: 1px solid var(--gray-700);
+  padding: 10px 0;
+  line-height: 1.45;
+  display: grid;
+  gap: 4px;
+}
+.row button, .top button, .bottom button:not(:last-child) {
+  color: var(--green);
+  font-weight: 650;
+  padding: 0 6px;
+}
+.row button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  background: var(--green-glow);
+  border-radius: 9px;
+  padding-inline: 10px;
+  text-align: left;
+}
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.detail > section { min-height: 134px; }
+.top, .bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 13px;
+}
+.top strong { font-family: var(--font-mono); }
+.top button { padding-left: 0; }
+.bottom button { flex: 1; }
+.reference { display: grid; gap: 8px; }
+.reference label { display: grid; gap: 4px; }
+.reference p { margin: 0; }
+@media (max-height: 550px) {
+  .detail { gap: 3px; }
+  .top { font-size: 12px; }
+}

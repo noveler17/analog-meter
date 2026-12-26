@@ -148,7 +148,6 @@
 
 @media (orientation: landscape) and (min-width: 480px) and (max-width: 540px) {
   .preview button { padding-inline: 5px; }
-
 }
 
 @media (max-width: 479px) and (max-height: 500px) {
@@ -170,4 +169,48 @@
   .tools > :last-child { width: 100%; flex: none; }
   .pattern { width: 100%; }
   .pattern button { font-size: 13px; }
+}
+
+.shooting {
+  order: 1;
+  display: flex;
+  align-items: stretch;
+  gap: var(--panel-gap);
+}
+.shooting > div { flex: 1; }
+.shooting > button {
+  width: 38%;
+  padding-inline: 4px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+.archive {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: white;
+  background: #112b22;
+  padding: 8px 16px;
+  line-height: 1.4;
+  overflow: auto;
+  gap: 8px;
+}
+.archive strong { font-size: 17px; color: var(--signal); }
+@container (max-width: 300px) {
+  .shooting > button { font-size: 12px; }
+}
+.archive time, .archive span { font-size: 13px; color: #cce6d9; }
+.archive b { font: 650 clamp(15px, 5cqw, 22px) var(--font-mono); }
+@container (max-height: 155px) {
+  .archive { gap: 3px; padding: 4px; }
+  .archive time { display: none; }
+  .archive span { font-size: 12px; }
+}
+/* Keep the capture action on the scene side, close to the thumb. */
+@media (orientation: portrait) and (max-width: 599px) and (min-height: 660px) {
+  .shooting { display: contents; }
+  .shooting > div { flex: none; }
+  .shooting > button { order: 1; width: 100%; min-height: 46px; }
 }

@@ -11,6 +11,7 @@ export type CameraTab = typeof tabs[number]
 interface Props {
   tab: CameraTab
   pending: boolean
+  keepMeter: boolean
   setupRequest: number
   error: string
   select: (tab: CameraTab) => void
@@ -21,6 +22,11 @@ interface Props {
 
 export function CameraTabs(props: Props) {
   const { t } = useLocale()
+  const history = useRef<HTMLElement>(null)
+  const logPosition = useRef(0)
+  useLayoutEffect(() => {
+    if (props.tab === 'log') history.current?.scrollTo(0, logPosition.current)
+  }, [props.tab])
   const settings = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     settings.current?.scrollTo(0, 0)
@@ -46,10 +52,14 @@ export function CameraTabs(props: Props) {
       </div>}
       {tabs.map(id => (
         <section key={id} id={'panel-' + id} role="tabpanel" aria-labelledby={'tab-' + id}
-          ref={id === 'settings' ? settings : undefined}
+          ref={id === 'settings' ? settings : id === 'log' ? history : undefined}
+          onScroll={id === 'log' ? event => {
+            if (!event.currentTarget.hidden) logPosition.current = event.currentTarget.scrollTop
+          } : undefined}
           hidden={props.pending || props.tab !== id} className={id === 'meterTab' ? styles.meter : styles.scroll}>
           {/* Keep drafts mounted. Recreate the results list when it has a measurable width. */}
-          {(id === 'settings' || id === props.tab) && props[id]}
+          {(id === 'settings' || (!props.pending && id === props.tab) ||
+            (id === 'meterTab' && props.keepMeter)) && props[id]}
         </section>
       ))}
     </main>

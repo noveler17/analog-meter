@@ -1,13 +1,44 @@
+import type { PointerEvent } from 'react'
 import { useLocale } from '../i18n/context'
 import styles from '../App.module.css'
 
 export function ManualMeter({ value, change }: { value: number; change: (ev: number) => void }) {
   const { t } = useLocale()
   const steps = Math.round(value * 3)
+  const move = (next: number) => change(Math.max(-12, Math.min(60, next)) / 3)
+
+  function point(event: PointerEvent<SVGSVGElement>) {
+    const svg = event.currentTarget
+    const transform = svg.getScreenCTM()
+    if (!transform) return
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse())
+    const x = p.x - 170
+    const y = 171 - p.y
+    // The readout is inside the arc. Don't jump between the ends near its pivot.
+    if (Math.hypot(x, y) < 98 || y < 0) return
+    move(24 + Math.round(Math.atan2(x, y) * 90 / Math.PI))
+  }
+
   return (
     <div className={styles.manual}>
       <small>{t.manualHelp}</small>
-      <svg viewBox="0 0 340 158" aria-hidden="true">
+      <svg viewBox="0 0 340 158" role="slider" tabIndex={0} aria-label={t.manualValue}
+        aria-valuemin={-4} aria-valuemax={20} aria-valuenow={value} aria-valuetext={value.toFixed(1) + ' EV'}
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          point(event)
+        }}
+        onPointerMove={event => {
+          if (event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId)) point(event)
+        }}
+        onKeyDown={event => {
+          const next = { ArrowLeft: steps - 1, ArrowDown: steps - 1, ArrowRight: steps + 1,
+            ArrowUp: steps + 1, Home: -12, End: 60, PageUp: steps + 3, PageDown: steps - 3 }[event.key]
+          if (next === undefined) return
+          event.preventDefault()
+          move(next)
+        }}>
         <g transform="translate(170 171)">
           {Array.from({ length: 73 }, (_, i) => {
             const angle = (i - 36) * 2
@@ -63,15 +94,7 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
         >
           −
         </button>
-        <input
-          aria-label={t.manualValue}
-          type="range"
-          min={-12}
-          max={60}
-          value={steps}
-          aria-valuetext={value.toFixed(1) + ' EV'}
-          onChange={(e) => change(Number(e.target.value) / 3)}
-        />
+        <span>⅓ EV</span>
         <button
           aria-label={t.increase}
           disabled={steps >= 60}

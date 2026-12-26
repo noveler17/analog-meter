@@ -199,7 +199,7 @@
 .launchTools { min-width: 0; }
 .launchTools .header strong { font-size: 12px; }
 .feature > div + div { border-left: 1px solid currentColor; }
-.feature small {
+.feature .axis small {
   display: block;
   font: 600 13px var(--font-sans);
   letter-spacing: normal;

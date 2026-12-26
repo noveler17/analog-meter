@@ -68,14 +68,10 @@
   align-items: center;
   gap: 16px;
 }
-.adjust input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  margin: 0;
-  accent-color: var(--green);
-  cursor: pointer;
-}
+.manual svg, .manual svg * { touch-action: none; cursor: ew-resize; }
+.manual svg:focus-visible { border-radius: 16px; }
+.adjust { justify-content: center; }
+.adjust span { font: 600 14px var(--font-mono); color: var(--gray-300); }
 .adjust button {
   font-size: 23px;
   border-radius: 50%;

@@ -10,8 +10,10 @@ import { ECDial } from './components/Dials/ECDial'
 import type { CameraReading, ReadingSource } from './lib/camera'
 import { AppStateProvider } from './state/appState'
 import { useAppState } from './state/context'
-import { useMeterLog } from './state/useMeterLog'
+import { useMeterLog, type Snapshot } from './state/useMeterLog'
 import { MeterLog } from './components/MeterLog'
+import { sameGear } from './state/presets'
+import { savedExposure } from './lib/saved-exposure'
 import { activePair, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
 import styles from './App.module.css'
 
@@ -47,11 +49,13 @@ function AppShell() {
     function write(value: number | null, replaceOnly: boolean, origin: ReadingSource) {
       const pair = value === null ? null : activePair(
         combinations(exposureEV(value, state.ei, state.ec, zone) - state.gear.nd), selection, state.gear.hold)
-      log.update(logEntry({
+      const capture: Snapshot = {
+        gear: state.gear,
         id, stops, ev: value, source: origin, pair,
         iso: state.iso, ei: state.expiry ? state.ei : undefined, nd: state.gear.nd,
         area: zone === undefined ? { mm: state.focalLength35mm, ec: state.ec, portrait: state.portrait } : { zone },
-      }), replaceOnly)
+      }
+      log.update({ ...logEntry(capture), capture }, replaceOnly)
     }
     write(absolute, false, source)
     return (value: number | null, next: ReadingSource) => write(value, true, next)
@@ -70,7 +74,7 @@ function AppShell() {
 
   const source = (
     <div className={styles.source}>
-      {!starting && <FilmButton />}
+      {!starting && !camera && <FilmButton />}
       <nav className={styles.modes} aria-label={t.mode}>
         <button aria-pressed={mode === 'manual'} onClick={() => {
           setMode('manual')
@@ -85,10 +89,21 @@ function AppShell() {
       </nav>
     </div>
   )
+  function selectPair(value: number | null, hold = state.gear.hold) {
+    setSelection(value)
+    if (!reading?.heldId || value === null) return
+    const entry = log.rows.find(row => row.id === reading.heldId)
+    const capture = entry?.capture
+    // Selecting a combination is separate from changing the film or the metering conditions.
+    if (!entry || !capture || capture.iso !== state.iso || !sameGear({ ...capture.gear, hold: state.gear.hold }, state.gear)) return
+    const choice = { hold, value }
+    if (savedExposure({ ...entry, choice }, capture)?.ev === ev) log.choose(entry.id, choice)
+  }
+
   const combinationsPanel = (
     <ComboPairsList
       selection={selection}
-      setSelection={setSelection}
+      setSelection={selectPair}
       pairs={pairs}
       ev={ev}
       reading={reading}

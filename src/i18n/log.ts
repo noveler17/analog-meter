@@ -13,7 +13,7 @@ const tokens = {
   logRange: 'Out of range',
 }
 
-interface Capture {
+export interface Capture {
   id: number
   iso: number
   ei?: number

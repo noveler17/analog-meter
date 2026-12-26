@@ -1,12 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Capture } from '../i18n/log'
+import { restoreGear, type Gear } from '../lib/gear'
 
 const key = 'analog-meter:readings'
-type Entry = { id: number; value: string; detail: string }
+export type Snapshot = Capture & { gear: Gear }
+export type Choice = { hold: Gear['hold']; value: number | null; referenceEV?: number }
+export type Entry = {
+  id: number
+  value: string
+  detail: string
+  capture?: Snapshot
+  choice?: Choice
+}
+
+function restoreEntry(row: Entry): Entry {
+  const c = row.capture
+  if (!c) return row
+  const valid = c.id === row.id && (c.ev === null || Number.isFinite(c.ev)) &&
+    Number.isFinite(c.iso) && c.iso > 0 && (c.ei === undefined || (Number.isFinite(c.ei) && c.ei > 0)) &&
+    c.area && typeof c.area === 'object' &&
+    ('zone' in c.area ? Number.isInteger(c.area.zone) && c.area.zone >= 3 && c.area.zone <= 7 :
+      Number.isFinite(c.area.ec) && Number.isFinite(c.area.mm)) && c.gear
+  if (!valid) return { ...row, capture: undefined, choice: undefined }
+  const choice = row.choice
+  const usable = choice && (choice.hold === 'aperture' || choice.hold === 'shutter') &&
+    (choice.value === null || Number.isFinite(choice.value)) &&
+    (choice.referenceEV === undefined || Number.isFinite(choice.referenceEV))
+  return { ...row, capture: { ...c, gear: restoreGear(c.gear) }, choice: usable ? choice : undefined }
+}
 
 function restore(): Entry[] {
   const rows: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
   return Array.isArray(rows) ? rows.filter(row => Number.isFinite(row?.id) &&
-    typeof row.value === 'string' && typeof row.detail === 'string').slice(0, 30) : []
+    typeof row.value === 'string' && typeof row.detail === 'string').slice(0, 30).map(restoreEntry) : []
 }
 
 function load(fallback: Entry[] = []) {
@@ -35,17 +61,12 @@ export function useMeterLog() {
     return () => window.removeEventListener('storage', sync)
   }, [publish])
 
-  const update = useCallback((entry?: Entry, replaceOnly = false) => {
+  const edit = useCallback((transform: (rows: Entry[]) => Entry[]) => {
     function write() {
       // A held reading may outlive a clear or eviction, including in another tab.
       const current = latest.current
       const log = current.temporary ? current : load(current.rows)
-      let rows: Entry[] = []
-      if (entry) {
-        rows = replaceOnly
-          ? log.rows.map(row => row.id === entry.id ? entry : row)
-          : [entry, ...log.rows.filter(row => row.id !== entry.id)].slice(0, 30)
-      }
+      const rows = transform(log.rows)
       let temporary = log.temporary
       if (!temporary) {
         try {
@@ -61,5 +82,15 @@ export function useMeterLog() {
     else write()
   }, [publish])
 
-  return { ...log, update }
+  const update = useCallback((entry?: Entry, replaceOnly = false) => edit(rows => {
+    if (!entry) return []
+    if (replaceOnly) return rows.map(row => row.id === entry.id ? entry : row)
+    return [entry, ...rows.filter(row => row.id !== entry.id)].slice(0, 30)
+  }), [edit])
+
+  const choose = useCallback((id: number, choice: Choice) => edit(rows =>
+    rows.map(row => row.id === id ? { ...row, choice } : row)
+  ), [edit])
+
+  return { ...log, update, choose }
 }
