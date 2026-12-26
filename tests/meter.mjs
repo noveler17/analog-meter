@@ -54,8 +54,13 @@ async function meter(t, locale = 'en-US', size = [640, 480]) {
           }
           paint()
           const stream = canvas.captureStream(12)
-          const timer = setInterval(() => stream.active ? paint() : clearInterval(timer), 50)
-          window.lastTrack = stream.getVideoTracks()[0]
+          const track = stream.getVideoTracks()[0]
+          const timer = setInterval(() => {
+            if (!stream.active) return clearInterval(timer)
+            paint()
+            track.requestFrame?.()
+          }, 50)
+          window.lastTrack = track
           if (window.metadata) window.lastTrack.getSettings = () => window.metadata
           return stream
         },
@@ -116,7 +121,7 @@ async function setScene(page, { light = '#777', right, brightEdges = false }) {
     ctx.drawImage(video, 0, 0, 10, 1)
     const pixels = ctx.getImageData(0, 0, 10, 1).data
     return Math.abs(pixels[5 * 4] - center) < 5 && Math.abs(pixels[9 * 4] - edge) < 5
-  }, [light, brightEdges ? '#fff' : right ?? light].map(gray => parseInt(gray[1], 16) * 17))
+  }, [light, brightEdges ? '#fff' : right ?? light].map(gray => parseInt(gray[1], 16) * 17), { polling: 50, timeout: 10000 })
 }
 
 test('manual EV limits, fallback selection and keyboard navigation', async t => {
@@ -1839,8 +1844,10 @@ test('manual arc accepts a tap and a continuous drag in either layout', async t 
     await page.mouse.move(...await point(4))
     await page.mouse.down()
     await page.mouse.move(...await point(14), { steps: 8 })
-    assert.equal(await ev(), 14)
+    // Move events can be coalesced. Verify live movement, then the exact release point.
+    await page.waitForFunction(() => Number(document.querySelector('svg[role=slider]').getAttribute('aria-valuenow')) > 4)
     await page.mouse.up()
+    assert.equal(await ev(), 14)
     await gauge.press('ArrowRight')
     assert.equal(await ev(), 14.3)
   }

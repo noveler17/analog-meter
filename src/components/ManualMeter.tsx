@@ -19,6 +19,10 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
     move(24 + Math.round(Math.atan2(x, y) * 90 / Math.PI))
   }
 
+  function drag(event: PointerEvent<SVGSVGElement>) {
+    if (event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId)) point(event)
+  }
+
   return (
     <div className={styles.manual}>
       <small>{t.manualHelp}</small>
@@ -29,9 +33,8 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
           event.currentTarget.setPointerCapture(event.pointerId)
           point(event)
         }}
-        onPointerMove={event => {
-          if (event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId)) point(event)
-        }}
+        onPointerMove={drag}
+        onPointerUp={drag}
         onKeyDown={event => {
           const next = { ArrowLeft: steps - 1, ArrowDown: steps - 1, ArrowRight: steps + 1,
             ArrowUp: steps + 1, Home: -12, End: 60, PageUp: steps + 3, PageDown: steps - 3 }[event.key]
