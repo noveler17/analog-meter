@@ -1543,6 +1543,16 @@ test('film setup fits small screens in each language with a saved roll', async t
             box.height < 44 || box.width < 44 || button.scrollWidth > button.clientWidth
         }).map(button => button.innerText))
       assert.deepEqual(clipped, [], locale + ' ' + width)
+      const selected = page.getByRole('group').getByRole('button', { pressed: true })
+      assert.equal(await selected.innerText(), '1600')
+      assert(await selected.evaluate(button => {
+        const digits = document.createRange()
+        digits.selectNodeContents(button)
+        const text = digits.getBoundingClientRect()
+        const box = button.getBoundingClientRect()
+        return Math.abs(text.left + text.right - box.left - box.right) < 2 &&
+          getComputedStyle(button, '::after').content === 'none'
+      }), 'Keep all four ISO digits centered without a superimposed mark')
     }
   }
 })
