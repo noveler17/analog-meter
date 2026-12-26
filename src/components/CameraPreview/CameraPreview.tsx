@@ -23,14 +23,15 @@ type Probe = { point: Point; delta: number }
 type Props = {
   phoneAperture?: number | null
   onSessionEnd?: () => void
-  onReady?: () => void
   onRead: (reading: CameraReading | null) => void
   record: (id: number, stops: number, absolute: number | null, source: ReadingSource) => Reading['revise']
 }
 
-function readingFor(stops: number, estimate: number | null, offset: number | null, live: boolean): CameraReading {
-  if (offset !== null) return { stops, ev: stops + offset, source: 'reference', live }
-  return { stops, ev: estimate, source: estimate === null ? 'relative' : 'camera', live }
+function readingFor(stops: number, estimate: number | null, offset: number | null, live: boolean,
+  settings: Reading['settings']): CameraReading {
+  const needsAperture = !!settings.seconds && !!settings.iso && settings.aperture === null
+  if (offset !== null) return { stops, ev: stops + offset, source: 'reference', live, needsAperture }
+  return { stops, ev: estimate, source: estimate === null ? 'relative' : 'camera', live, needsAperture }
 }
 
 function describe({ stops, ev }: CameraReading) {
@@ -46,7 +47,7 @@ function describeSpan(probes: Probe[], latitude: number) {
   return summary + (span > latitude ? ', over by ' + (span - latitude).toFixed(1) + ' EV' : ', within film range')
 }
 
-export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onReady }: Props) {
+export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd }: Props) {
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
   const zoom = Math.max(1, mm / getMainFocalMm(device))
@@ -65,7 +66,6 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
   const [referenceOpen, setReferenceOpen] = useState(false)
 
   const [live, setLive] = useState<CameraReading | null>(null)
-  const [needsAperture, setNeedsAperture] = useState(false)
   const [compare, setCompare] = useState(false)
   const [probes, setProbes] = useState<Probe[]>([])
   const frozen = useRef<HTMLCanvasElement>(null)
@@ -73,7 +73,6 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
   const clearMeasurement = useCallback(() => {
     pending.current = undefined
     setLive(null)
-    setNeedsAperture(false)
     setCompare(false)
     setProbes([])
     setBusy(false)
@@ -116,7 +115,6 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
         if (signal.aborted) return
         player.addEventListener('pause', () => fail('Video paused. Reference cleared.'), { signal })
         setReady(true)
-        onReady?.()
       } catch (err) {
         if (!supported) {
           fail(window.isSecureContext
@@ -137,7 +135,7 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
       controller.abort()
       pending.current = undefined
     }
-  }, [error, endSession, supported, onReady])
+  }, [error, endSession, supported])
 
   // Frame size only affects the average, never the spot sample.
   const frame = zone ? null : mm
@@ -161,9 +159,8 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
         if (stopped || pending.current) return
         const warning = clipping(light)
         setNotice(warning)
-        const next = warning ? null : readingFor(previewStops(light), estimate, offset, true)
+        const next = warning ? null : readingFor(previewStops(light), estimate, offset, true, settings)
         setLive(next)
-        setNeedsAperture(!!settings.seconds && !!settings.iso && settings.aperture === null)
         onRead(next)
       } catch {
         if (stopped || pending.current) return
@@ -215,9 +212,8 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
       }
       const raw = previewStops(light)
       const timestamp = Date.now()
-      const next = readingFor(raw, estimate, stale ? null : offset, false)
+      const next = readingFor(raw, estimate, stale ? null : offset, false, settings)
       const revise = record(timestamp, raw, next.ev, next.source)
-      setNeedsAperture(!!settings.seconds && !!settings.iso && settings.aperture === null)
       setReading({ raw, image, settings, estimate, revise })
       onRead(next)
     } catch {
@@ -255,7 +251,7 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
   const comparison = delta !== undefined
     ? 'Zone ' + ZONE_ROMAN[zoneAt(delta)] + ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV)'
     : 'Tap to compare'
-  const current = reading ? readingFor(reading.raw, reading.estimate, offset, false) : live
+  const current = reading ? readingFor(reading.raw, reading.estimate, offset, false, reading.settings) : live
   const status = notice || (compare ? comparison : busy ? 'Reading…' :
     current ? (current.live ? 'Live ' : 'Held ') + describe(current) : 'Live Waiting…')
   return (
@@ -349,7 +345,7 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
               current?.source === 'reference' ? 'Reference estimate (auto exposure may vary)' :
               current?.source === 'camera' ? 'Camera estimate (unverified)' :
               expired ? 'Camera exposure changed. Set a new reference' :
-              current && needsAperture ? 'Confirm phone aperture in Settings' :
+              current?.needsAperture ? 'Confirm phone aperture in Settings' :
               reading ? (zone ? 'Choose a target zone or compare spots' : 'Tap to measure again or resume live') :
               zone ? 'Tap a spot or meter the center' : 'Tap to meter the ' + zoom.toFixed(1) + '× frame'}
           </small>
@@ -361,7 +357,7 @@ export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onR
                 setExpired(false)
                 const calibration = value === null ? null : { offset: value - reading.raw, settings: reading.settings }
                 setReference(calibration)
-                const next = readingFor(reading.raw, reading.estimate, calibration?.offset ?? null, false)
+                const next = readingFor(reading.raw, reading.estimate, calibration?.offset ?? null, false, reading.settings)
                 onRead(next)
                 reading.revise(next.ev, next.source)
                 setReferenceOpen(false)

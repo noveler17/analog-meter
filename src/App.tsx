@@ -20,10 +20,7 @@ function AppShell() {
   const [manual, setManual] = useState(12)
   const [reading, setReading] = useState<CameraReading | null>(null)
   const [phoneAperture, setPhoneAperture] = useState<number>()
-  const [connected, setConnected] = useState(false)
-  const cameraReady = useCallback(() => setConnected(true), [])
   const endSession = useCallback(() => {
-    setConnected(false)
     setPhoneAperture(undefined)
     setReading(null)
   }, [])
@@ -99,7 +96,6 @@ function AppShell() {
             onRead={setReading}
             record={record}
             phoneAperture={phoneAperture}
-            onReady={cameraReady}
             onSessionEnd={endSession}
           />
         ) : (
@@ -115,7 +111,7 @@ function AppShell() {
           reading={reading}
           camera={camera}
           phoneAperture={phoneAperture}
-          onPhoneApertureChange={connected ? setPhoneAperture : undefined}
+          onPhoneApertureChange={reading?.needsAperture || phoneAperture !== undefined ? setPhoneAperture : undefined}
           onLogClick={() => setShowLog(true)}
         />
         <footer className={styles.dialStack}>

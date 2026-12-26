@@ -120,7 +120,8 @@ export function ComboPairsList({
       {ev === null && (
         <div className={styles.emptyState}>
           {relative === undefined ? 'Waiting for a usable frame.' :
-            reading?.live ? 'Tap to hold a reading, then set a reference for exposure pairs.' :
+            reading?.needsAperture ? 'Enter the phone lens f-number or use a reference reading.' :
+            reading?.live ? 'Camera data incomplete. Hold a reading to set a reference.' :
             'Use Set reference with EV or metered camera settings to see exposure pairs.'}
         </div>
       )}
