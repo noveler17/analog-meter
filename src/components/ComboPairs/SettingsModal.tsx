@@ -1,3 +1,5 @@
+import { restoreGear, scales, type Gear } from '../../lib/gear'
+import { useAppState } from '../../state/context'
 // AnalogMeter — Settings Modal (Priority 범위 + Theme + GitHub 링크).
 // 기존 PrioritySettingsModal에서 확장: 테마 선택과 GitHub 이슈 링크 추가.
 
@@ -19,7 +21,7 @@ interface SettingsModalProps {
   priorityF: FRange | null
   prioritySS: SSRange | null
   theme: Theme
-  onApply: (f: FRange | null, ss: SSRange | null) => void
+  onApply: (f: FRange | null, ss: SSRange | null, gear: Gear) => void
   onThemeChange: (t: Theme) => void
   onClose: () => void
 }
@@ -32,6 +34,12 @@ export function SettingsModal({
   onThemeChange,
   onClose,
 }: SettingsModalProps) {
+  const state = useAppState()
+  const [gear, setGear] = useState(state.gear)
+  const { apertures, times } = scales(gear.divisions)
+  const lens = apertures.map(v => ({ v, label: formatAperture(v) }))
+  const shutter = [...times].reverse().map(v => ({ v, label: formatShutter(v) }))
+  const stops = Array.from({ length: 21 }, (_, v) => ({ v, label: v ? v + ' EV' : 'Off' }))
   const [draftTheme, setDraftTheme] = useState(theme)
   const [fEnabled, setFEnabled] = useState<boolean>(priorityF !== null)
   const [fLow, setFLow] = useState<FStop>(priorityF?.[0] ?? F_STOP_VALUES[3])
@@ -58,7 +66,7 @@ export function SettingsModal({
       ? ([Math.min(ssLow, ssHigh), Math.max(ssLow, ssHigh)] as SSRange)
       : null
     onThemeChange(draftTheme)
-    onApply(fRange, ssRange)
+    onApply(fRange, ssRange, restoreGear(gear))
   }
 
   return (
@@ -145,6 +153,48 @@ export function SettingsModal({
               disabled={!ssEnabled}
             />
           </div>
+        </fieldset>
+
+        <fieldset className={styles.modalGroup}>
+          <legend className={styles.modalGroupTitle}>CAMERA &amp; LENS</legend>
+          <div className={styles.rangeRow}>
+            <label className={styles.selectLabel}>
+              <span className={styles.selectCaption}>HOLD</span>
+              <select className={styles.selectInput} value={gear.hold}
+                onChange={e => setGear({ ...gear, hold: e.target.value === 'shutter' ? 'shutter' : 'aperture' })}>
+                <option value="aperture">Aperture</option>
+                <option value="shutter">Shutter</option>
+              </select>
+            </label>
+            <SelectStop label="STEPS" value={gear.divisions}
+              options={[{v:3, label:'1/3'}, {v:2, label:'1/2'}, {v:1, label:'Full'}]}
+              onChange={divisions => setGear(restoreGear({ ...gear, divisions }))} />
+          </div>
+          <div className={styles.rangeRow}>
+            <SelectStop label="WIDEST" options={lens} value={gear.wide}
+              onChange={wide => setGear({ ...gear, wide, narrow: Math.max(wide, gear.narrow) })} />
+            <SelectStop label="NARROWEST" options={lens} value={gear.narrow}
+              onChange={narrow => setGear({ ...gear, narrow, wide: Math.min(narrow, gear.wide) })} />
+          </div>
+          <div className={styles.rangeRow}>
+            <SelectStop label="SHORTEST" options={shutter} value={gear.fastest}
+              onChange={fastest => setGear({ ...gear, fastest, slowest: Math.max(fastest, gear.slowest) })} />
+            <SelectStop label="LONGEST" options={shutter} value={gear.slowest}
+              onChange={slowest => setGear({ ...gear, slowest, fastest: Math.min(slowest, gear.fastest) })} />
+          </div>
+          <p className={modal.hint}>These limits exclude pairs. Recheck them after changing steps. Priority only highlights matches.</p>
+          <label className={styles.toggleLabel}>
+            <input type="checkbox" checked={gear.bulb && gear.hold === 'aperture'}
+              disabled={gear.hold === 'shutter'} onChange={e => setGear({ ...gear, bulb: e.target.checked })} />
+            Bulb beyond dial (aperture only)
+          </label>
+          <div className={styles.rangeRow}>
+            <SelectStop label="ND FILTER" options={stops} value={gear.nd}
+              onChange={nd => setGear({ ...gear, nd })} />
+            <SelectStop label="FILM LATITUDE" options={stops} value={gear.latitude}
+              onChange={latitude => setGear({ ...gear, latitude })} />
+          </div>
+          <p className={modal.hint}>Meter without the filter. Film latitude checks the span in Compare.</p>
         </fieldset>
 
         {/* GitHub 링크 */}

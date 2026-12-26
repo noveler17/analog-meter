@@ -4,7 +4,7 @@ import { webkit } from 'playwright'
 import { createServer } from 'vite'
 
 const browser = await webkit.launch()
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
+const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false } })
 
 before(() => server.listen())
 after(async () => {
@@ -13,12 +13,13 @@ after(async () => {
 })
 
 async function meter(t) {
-  const page = await browser.newPage({ viewport: { width: 375, height: 667 } })
+  const context = await browser.newContext({ viewport: { width: 375, height: 667 } })
+  const page = await context.newPage()
   page.setDefaultTimeout(5000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   t.after(async () => {
-    await page.close()
+    await context.close()
     assert.deepEqual(errors, [])
   })
 
@@ -118,7 +119,7 @@ test('theme and priority changes preserve or reset the aperture independently', 
 
   await click(/^Settings$/)
   await page.getByRole('radio', { name: 'SYSTEM' }).check()
-  await page.getByRole('checkbox', { name: /Aperture/i }).check()
+  await page.getByRole('checkbox', { name: 'APERTURE PRIORITY', exact: true }).check()
   assert(await page.getByRole('combobox').evaluateAll(items => items.every(el => el.offsetHeight >= 44)))
   await page.getByRole('combobox').first().selectOption('4')
   await click('APPLY')
@@ -128,7 +129,7 @@ test('theme and priority changes preserve or reset the aperture independently', 
   await click('APPLY')
   assert.match(await result.innerText(), /f\/5\.6/)
   await click(/^Settings$/)
-  await page.getByRole('checkbox', { name: /Aperture/i }).uncheck()
+  await page.getByRole('checkbox', { name: 'APERTURE PRIORITY', exact: true }).uncheck()
   await click('APPLY')
   assert.match(await result.innerText(), /f\/8/)
 })
@@ -640,4 +641,182 @@ test('a reported automatic exposure change invalidates the reference', async t =
   await page.getByText(/^Held · .*stops/).waitFor()
   await page.getByText(/Camera exposure changed/).waitFor()
   assert.equal(await result.count(), 0)
+})
+
+async function clearMeterLog(page) {
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Clear log' }).click()
+  await page.getByRole('dialog').locator('li').first().waitFor({ state: 'hidden' })
+}
+
+test('reference edits preserve ISO at capture time', async t => {
+  const { page, click, retry, iso, calibrate } = await meter(t)
+  await retry()
+  await iso.press('ArrowRight')
+  assert.equal(await iso.getAttribute('aria-valuenow'), '125')
+  await calibrate()
+  await click(/^Log$/)
+  const row = page.getByRole('dialog').locator('li')
+  assert.match(await row.innerText(), /12\.0 EV.*ISO 100/s)
+})
+
+test('resetting a reference does not revive a cleared reading', async t => {
+  const { page, click, retry } = await meter(t)
+  await retry(true)
+  await click(/^Log$/)
+  const row = page.getByRole('dialog').locator('li')
+  await clearMeterLog(page)
+  await click(/^Close$/)
+  await click(/^Offset/)
+  await click(/^Reset$/i)
+  await click(/^Log$/)
+  assert.equal(await row.count(), 0)
+  await page.reload()
+  await click(/^Log$/)
+  assert.equal(await row.count(), 0)
+})
+
+test('a second tab clearing the meter log cannot be undone by a stale tab', async t => {
+  const { page, click, retry } = await meter(t)
+  await retry()
+  await click(/^Log$/)
+  const rows = page.getByRole('dialog').locator('li')
+  await rows.first().waitFor()
+  const second = await page.context().newPage()
+  await second.goto(page.url())
+  await second.getByRole('button', { name: 'Log', exact: true }).click()
+  await clearMeterLog(second)
+  await rows.first().waitFor({ state: 'hidden' })
+  await click(/^Close$/)
+  await click(/^Measure$/)
+  await page.getByText(/^Held ·/).waitFor()
+  const remote = second.getByRole('dialog').locator('li')
+  await remote.first().waitFor()
+  assert.equal(await remote.count(), 1)
+  await page.reload()
+  await click(/^Log$/)
+  assert.equal(await rows.count(), 1)
+})
+
+test('dark and clipped measurements resume live sampling without logging a reading', async t => {
+  const { page, click, retry, result } = await meter(t)
+  await retry(true)
+  for (const [light, message] of [['#000', 'Too dark to read'], ['#fff', 'Highlights clipped']]) {
+    await page.locator('video').evaluate(async (video, color) => {
+      window.light = color
+      for (let i = 0; i < 3; i++) await new Promise(resolve => video.requestVideoFrameCallback(resolve))
+    }, light)
+    await click(/^Measure$/)
+    await page.getByText(message).waitFor()
+    await page.evaluate(() => { window.light = '#777' })
+    await page.getByText(/^Live · .*12\.0 EV/).waitFor()
+    assert.equal(await result.count(), 0)
+  }
+  await click(/^Log$/)
+  assert.equal(await page.getByRole('dialog').locator('li').count(), 1)
+})
+
+test('rotating a comparison keeps the frozen frame proportional and taps inside the image', async t => {
+  const { page, click, retry } = await meter(t)
+  await page.evaluate(() => { window.right = '#eee' })
+  await retry()
+  await click('Toggle Zone System')
+  await click('Select Zone III')
+  await click('Meter center')
+  await click(/^Compare$/)
+  const frame = page.locator('canvas')
+  await frame.waitFor()
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas')
+    const bounds = canvas.getBoundingClientRect()
+    return matchMedia('(orientation: landscape)').matches &&
+      Math.abs(bounds.width - bounds.height * canvas.width / canvas.height) < 2
+  })
+  const preview = page.locator('video').locator('..')
+  const outer = await preview.boundingBox()
+  const image = await frame.boundingBox()
+  assert(image.width < outer.width - 10 || image.height < outer.height - 10)
+  const bar = image.width < outer.width - 10
+    ? { x: 4, y: outer.height * 0.6 }
+    : { x: outer.width * 0.5, y: outer.height - 4 }
+  await preview.click({ position: bar })
+  await page.getByText('Tap to compare').waitFor()
+  const tap = x => page.mouse.click(image.x + image.width * x, image.y + image.height * 0.55)
+  await tap(0.85)
+  await page.getByText(/^Zone V · \+2/).waitFor()
+  await tap(0.2)
+  await page.getByText(/3 spots · Span 2\./).waitFor()
+})
+
+test('camera limits, hold shutter, ND and preset restore', async t => {
+  const {page, click, result, iso, ev} = await meter(t)
+  const choose = (name, value) => page.getByRole('combobox', {name, exact:true}).selectOption(String(value))
+  await click(/^Settings$/)
+  await choose('HOLD', 'shutter')
+  await choose('STEPS', 1)
+  await choose('WIDEST', 4)
+  await choose('NARROWEST', 11)
+  await choose('SHORTEST', 1/125)
+  await click('APPLY')
+  assert.equal(await page.locator('main li').count(), 3)
+  assert.match(await result.innerText(), /1\/60/)
+  await iso.press('ArrowRight')
+  await iso.press('ArrowRight')
+  await iso.press('ArrowRight')
+  assert.match(await result.innerText(), /f\/11.*1\/60/s)
+  await click(/^Save$/)
+  await page.getByRole('textbox').fill('Body')
+  await page.keyboard.press('Enter')
+  await click(/^Settings$/)
+  await choose('ND FILTER', 3)
+  await click('APPLY')
+  assert.equal(await ev(), 10)
+  await page.reload()
+  assert.equal(await ev(), 9)
+  await click(/^Load/)
+  await click(/^Body ISO/)
+  assert.equal(await ev(), 13)
+  await click(/^Settings$/)
+  assert.equal(await page.getByRole('combobox', {name:'ND FILTER'}).inputValue(), '0')
+  assert.equal(await page.getByRole('combobox', {name:'SHORTEST'}).inputValue(), String(1/125))
+})
+
+test('Bulb shutter opens a manual timer with optional film correction', async t => {
+  const {page, click, result} = await meter(t)
+  await click(/^Settings$/)
+  await page.getByRole('checkbox', {name:/Bulb/}).check()
+  await page.getByRole('combobox', {name:'ND FILTER'}).selectOption('12')
+  await click('APPLY')
+  assert.match(await result.innerText(), /B 64"/)
+  await click(/Shutter · Timer/)
+  const power = page.getByRole('spinbutton', {name:'Film exponent'})
+  await power.fill('1.5')
+  const timer = page.getByRole('timer')
+  assert.equal(await timer.innerText(), '512.0 s')
+  await power.fill('1')
+  await click(/^Start$/i)
+  page.once('dialog', prompt => prompt.dismiss())
+  await page.keyboard.press('Escape')
+  assert(await timer.isVisible())
+  await click(/^Reset$/i)
+  assert.equal(await timer.innerText(), '64.0 s')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('dialog').count(), 0)
+})
+
+test('long Bulb times fit on a single line at 320px', async t => {
+  const {page, click} = await meter(t)
+  await page.setViewportSize({width:320, height:568})
+  await click(/^Settings$/)
+  await page.getByLabel('ND FILTER').selectOption('20')
+  await page.getByLabel(/Bulb/).check()
+  await click('APPLY')
+  await page.getByRole('button', {name:/Timer/}).waitFor()
+  assert(await page.locator('main li label span + span').evaluateAll(labels =>
+    labels.length > 0 && labels.every(el => {
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      return text.getClientRects().length === 1 && el.scrollWidth <= el.closest('li').clientWidth
+    })))
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { startCamera, capture, freezePreview, spotLight, exposureSettings, changedExposure } from '../../lib/camera'
 import { ZONE_ROMAN } from '../../types'
 import { clipping, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
@@ -12,14 +12,29 @@ import { getMainFocalMm } from '../../lib/devices'
 import { ReferenceModal } from './ReferenceModal'
 import styles from './CameraPreview.module.css'
 
-type Reading = { raw: number; id: number; settings: ReturnType<typeof exposureSettings>; image?: HTMLCanvasElement }
+type Reading = {
+  raw: number
+  settings: ReturnType<typeof exposureSettings>
+  image?: HTMLCanvasElement
+  revise: (value: number | null) => void
+}
+type Probe = { point: Point; delta: number }
 type Props = {
   onRead: (ev: number | null) => void
-  record: (id: number, stops: number, absolute: number | null) => void
+  record: (id: number, stops: number, absolute: number | null) => Reading['revise']
 }
 
 function describe(raw: number, offset: number | null) {
   return offset === null ? raw.toFixed(1) + ' stops vs 18%' : '≈ ' + (raw + offset).toFixed(1) + ' EV₁₀₀'
+}
+
+function describeSpan(probes: Probe[], latitude: number) {
+  if (!probes.length) return 'Frozen frame · Tap another point to compare'
+  const stops = [0, ...probes.map(probe => probe.delta)]
+  const span = Math.round((Math.max(...stops) - Math.min(...stops)) * 10) / 10
+  const summary = stops.length + ' spots · Span ' + span.toFixed(1) + ' EV'
+  if (!latitude) return summary
+  return summary + (span > latitude ? ' · Over by ' + (span - latitude).toFixed(1) + ' EV' : ' · Within film')
 }
 
 export function CameraPreview({ onRead, record }: Props) {
@@ -42,14 +57,14 @@ export function CameraPreview({ onRead, record }: Props) {
 
   const [live, setLive] = useState('')
   const [compare, setCompare] = useState(false)
-  const [probe, setProbe] = useState<{ point: Point; light: number }>()
+  const [probes, setProbes] = useState<Probe[]>([])
   const frozen = useRef<HTMLCanvasElement>(null)
 
   const clearMeasurement = useCallback(() => {
     pending.current = undefined
     setLive('')
     setCompare(false)
-    setProbe(undefined)
+    setProbes([])
     setBusy(false)
     setReferenceOpen(false)
     setSpot(undefined)
@@ -116,7 +131,7 @@ export function CameraPreview({ onRead, record }: Props) {
   useEffect(clearMeasurement, [frame, clearMeasurement])
 
   useEffect(() => {
-    if (!ready || reading || busy || notice) return
+    if (!ready || reading || busy) return
     let stopped = false
     async function sample() {
       try {
@@ -126,21 +141,25 @@ export function CameraPreview({ onRead, record }: Props) {
           setLive('')
           return
         }
-        const light = await capture(video.current!, zoom, zone ? { x: 0.5, y: 0.5 } : undefined, true)
-        if (!stopped) setLive(clipping(light) || describe(previewStops(light), offset))
+        const target = zone ? (spot ?? { x: 0.5, y: 0.5 }) : undefined
+        const light = await capture(video.current!, zoom, target, true)
+        if (stopped) return
+        const warning = clipping(light)
+        if (notice) setNotice(warning)
+        setLive(warning || describe(previewStops(light), offset))
       } catch {
         if (!stopped) setLive('Waiting for frame…')
       }
     }
-    void sample()
+    if (!notice) void sample()
     const timer = window.setInterval(sample, 350)
     return () => {
       stopped = true
       clearInterval(timer)
     }
-  }, [ready, reading, busy, notice, zoom, zone, offset, reference])
+  }, [ready, reading, busy, notice, zoom, zone, spot, offset, reference])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!compare || !reading?.image || !frozen.current) return
     const canvas = frozen.current
     canvas.width = reading.image.width
@@ -153,7 +172,7 @@ export function CameraPreview({ onRead, record }: Props) {
     const id = Symbol()
     pending.current = id
     setCompare(false)
-    setProbe(undefined)
+    setProbes([])
     setSpot(target)
     setLive('')
     setBusy(true)
@@ -177,9 +196,9 @@ export function CameraPreview({ onRead, record }: Props) {
       const raw = previewStops(light)
       const timestamp = Date.now()
       const absolute = stale || offset === null ? null : raw + offset
-      setReading({ raw, id: timestamp, image, settings })
+      const revise = record(timestamp, raw, absolute)
+      setReading({ raw, image, settings, revise })
       onRead(absolute)
-      record(timestamp, raw, absolute)
     } catch {
       if (pending.current === id) {
         endSession('Frame unavailable. Retry and check your reference.')
@@ -189,12 +208,30 @@ export function CameraPreview({ onRead, record }: Props) {
     }
   }
 
-  const delta = probe && reading && !clipping(probe.light) ? previewStops(probe.light) - reading.raw : null
-  const mapped = delta === null ? null : classifyZoneByEV(delta + state.selectedZone, 5)
-  const comparison = mapped !== null && delta !== null
-    ? 'Zone ' + ZONE_ROMAN[mapped] + ' · ' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV'
-    : probe ? clipping(probe.light) : 'Tap to compare'
-  const status = compare ? comparison : notice || (busy ? 'Reading…' : reading
+  function comparePoint(point: Point, rect: DOMRect) {
+    if (!reading?.image) return
+    const index = probes.findIndex(p =>
+      Math.hypot((p.point.x - point.x) * rect.width, (p.point.y - point.y) * rect.height) <= 13)
+    if (index !== -1) {
+      setNotice('')
+      setProbes(probes.filter((_, i) => i !== index))
+      return
+    }
+    const light = spotLight(reading.image, point)
+    const warning = clipping(light)
+    setNotice(warning)
+    if (!warning) {
+      const delta = previewStops(light) - reading.raw
+      setProbes([...probes.slice(-7), { point, delta }])
+    }
+  }
+
+  const zoneAt = (delta: number) => classifyZoneByEV(delta + state.selectedZone, 5)
+  const delta = probes[probes.length - 1]?.delta
+  const comparison = delta !== undefined
+    ? 'Zone ' + ZONE_ROMAN[zoneAt(delta)] + ' · ' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV'
+    : 'Tap to compare'
+  const status = notice || (compare ? comparison : busy ? 'Reading…' : reading
     ? 'Held · ' + describe(reading.raw, offset)
     : 'Live · ' + (live || 'Waiting…'))
   return (
@@ -203,14 +240,14 @@ export function CameraPreview({ onRead, record }: Props) {
         className={styles.preview}
         onClick={(e) => {
           if (!zone || e.target !== e.currentTarget) return
-          const rect = e.currentTarget.getBoundingClientRect()
+          const rect = (frozen.current ?? e.currentTarget).getBoundingClientRect()
+          if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return
           const point = {
             x: (e.clientX - rect.left) / rect.width,
             y: (e.clientY - rect.top) / rect.height,
           }
-          if (compare && reading?.image) {
-            setProbe({ point, light: spotLight(reading.image, point) })
-          } else void measure(point)
+          if (compare) comparePoint(point, rect)
+          else void measure(point)
         }}
       >
         <video ref={video} className={styles.video} playsInline muted autoPlay />
@@ -225,10 +262,21 @@ export function CameraPreview({ onRead, record }: Props) {
                 }}
               />
             )}
-            {compare && <canvas className={styles.frozen} ref={frozen} />}
+            {compare && reading?.image ? (
+              <div className={styles.frozen}>
+                <div className={styles.image} style={{
+                  aspectRatio: reading.image.width / reading.image.height,
+                  width: 'min(100%, ' + (100 * reading.image.width / reading.image.height) + 'cqh)',
+                }}>
+                  <canvas ref={frozen} />
+                  {spot && <SpotMeter {...spot} zone={state.selectedZone} />}
+                  {probes.map(p => (
+                    <SpotMeter key={p.point.x + ',' + p.point.y} {...p.point} zone={zoneAt(p.delta)} />
+                  ))}
+                </div>
+              </div>
+            ) : spot && <SpotMeter {...spot} zone={state.selectedZone} />}
             <ZSysToggle enabled={zone} onChange={state.setZoneSysEnabled} />
-            {spot && <SpotMeter {...spot} zone={state.selectedZone} />}
-            {probe && mapped !== null && <SpotMeter {...probe.point} zone={mapped} />}
             {reading && (
               <button className={styles.resume} onClick={() => {
                 if (zone && !compare) setCompare(true)
@@ -270,7 +318,7 @@ export function CameraPreview({ onRead, record }: Props) {
             </button>
           </div>
           <small>
-            {compare ? 'Frozen frame · Tap another point to compare' :
+            {compare ? describeSpan(probes, state.gear.latitude) :
               offset !== null ? 'Estimate only · Auto exposure may bias EV' :
               expired ? 'Camera exposure changed · Set a new reference' :
               reading ? 'Set reference for shutter and aperture' :
@@ -284,7 +332,7 @@ export function CameraPreview({ onRead, record }: Props) {
                 setExpired(false)
                 setReference(value === null ? null : { offset: value - reading.raw, settings: reading.settings })
                 onRead(value)
-                record(reading.id, reading.raw, value)
+                reading.revise(value)
                 setReferenceOpen(false)
               }}
             />

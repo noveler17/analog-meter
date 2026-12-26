@@ -82,7 +82,23 @@
 .frozen {
   position: absolute;
   inset: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: black;
+  pointer-events: none;
+}
+.image {
+  position: relative;
+}
+.image canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
+}
+
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 540px) {
+  .preview button { padding-inline: 5px; }
 }
