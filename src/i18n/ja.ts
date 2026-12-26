@@ -2,6 +2,13 @@ import type { Messages } from './en'
 
 export const ja: Messages = {
   filmSpeed: 'フィルム感度',
+  expiredFilm: '期限切れフィルム',
+  expiryYear: '使用期限の年',
+  month: '月',
+  expiryScope: '常温保存のカラーネガ用です。低温保存、白黒、リバーサルの場合はオフにしてください。',
+  expiryRule: '10年ごとに1段、最大3段までの目安です。先に試し撮りしてください。',
+  meterAt: '測光感度',
+  boxSpeed: '表示感度に戻す',
   filmHelp: 'フィルムに記載されたISOを選んでください。次の撮影でもこの値を使います。',
   lockAperture: '絞り固定',
   lockShutter: 'シャッター速度固定',

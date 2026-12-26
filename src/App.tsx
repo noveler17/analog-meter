@@ -38,7 +38,7 @@ function AppShell() {
   }, [])
   const zone = camera && state.zoneSysEnabled ? state.selectedZone : undefined
   const raw = mode === 'manual' ? manual : reading?.ev ?? null
-  const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone) - state.gear.nd
+  const ev = raw === null ? null : exposureEV(raw, state.ei, state.ec, zone) - state.gear.nd
   const log = useMeterLog()
   const [showLog, setShowLog] = useState(false)
   function combinations(value: number) {
@@ -50,10 +50,10 @@ function AppShell() {
   function record(id: number, stops: number, absolute: number | null, source: ReadingSource) {
     function write(value: number | null, replaceOnly: boolean, origin: ReadingSource) {
       const pair = value === null ? null : activePair(
-        combinations(exposureEV(value, state.iso, state.ec, zone) - state.gear.nd), selection, state.gear.hold)
+        combinations(exposureEV(value, state.ei, state.ec, zone) - state.gear.nd), selection, state.gear.hold)
       log.update(logEntry({
         id, stops, ev: value, source: origin, pair,
-        iso: state.iso, nd: state.gear.nd,
+        iso: state.iso, ei: state.expiry ? state.ei : undefined, nd: state.gear.nd,
         area: zone === undefined ? { mm: state.focalLength35mm, ec: state.ec } : { zone },
       }), replaceOnly)
     }

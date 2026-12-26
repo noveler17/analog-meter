@@ -65,3 +65,26 @@
   .start .picker { grid-area: 1 / 2 / 3; }
   .prompt p { font-size: 12px; }
 }
+.expiry, .check {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--gray-300);
+}
+.check { justify-content: flex-start; }
+.check input { width: 20px; height: 20px; accent-color: var(--green); }
+.date {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 10px;
+}
+.rating { color: var(--green); font-weight: 600; }
+@media (max-height: 740px) {
+  .start { gap: 8px; }
+  .strip { max-height: 17dvh; }
+}
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 560px) {
+  .start .picker { grid-row: 1 / 4; }
+}

@@ -56,7 +56,14 @@ export function ScrollDial<T extends number>({
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    if (scrollingTo.current !== currentIndex) el.scrollLeft = currentIndex * cellWidth
+    // A parent dialog opens in its layout effect after child effects have run.
+    if (!el.clientWidth) {
+      queueMicrotask(() => {
+        if (el.isConnected) el.scrollLeft = currentIndex * cellWidth
+      })
+    } else if (scrollingTo.current !== currentIndex) {
+      el.scrollLeft = currentIndex * cellWidth
+    }
     scrollingTo.current = null
   }, [currentIndex, cellWidth])
 

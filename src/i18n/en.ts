@@ -2,6 +2,13 @@ import type { Gear } from '../lib/gear'
 
 export const en = {
   filmSpeed: 'Film speed',
+  expiredFilm: 'Expired film',
+  expiryYear: 'Expiration year',
+  month: 'Month',
+  expiryScope: 'Room-temperature color negatives only. For cold-stored, B&W or slide film, leave this off.',
+  expiryRule: 'Estimate only. One stop per 10 years, up to 3 stops. Test a frame first.',
+  meterAt: 'Meter at',
+  boxSpeed: 'Use box speed',
   filmHelp: 'Choose the ISO printed on your film. This stays set for your next shot.',
   lockAperture: 'Hold aperture',
   lockShutter: 'Hold shutter',

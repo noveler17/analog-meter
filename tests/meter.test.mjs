@@ -77,3 +77,14 @@ test('nominal end stops remain available within half a third of a stop', () => {
   assert.equal(shutter(slowestEV - 0.16, 5.6), 30)
   assert.equal(shutter(slowestEV - 0.17, 5.6), undefined)
 })
+
+test('expired negative estimates use calendar months, preserve box speed and cap at three stops', async () => {
+  const { filmRating } = await import('../src/lib/film.ts')
+  const now = new Date(2026, 11, 1)
+  for (const expiry of [undefined, '2010-00', '2000-13', '2027-01', '2026-12', '2025-05']) {
+    assert.deepEqual(filmRating(400, expiry, now), { ei: 400, stops: 0 })
+  }
+  assert.deepEqual(filmRating(400, '2025-04', now), { ei: 320, stops: 1 / 3 })
+  assert.deepEqual(filmRating(400, '2016-12', now), { ei: 200, stops: 1 })
+  assert.deepEqual(filmRating(400, '1900-01', now), { ei: 50, stops: 3 })
+})

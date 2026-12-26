@@ -16,6 +16,7 @@ const tokens = {
 interface Capture {
   id: number
   iso: number
+  ei?: number
   nd: number
   area: { zone: ZoneIndex } | { mm: number; ec: number }
   stops: number
@@ -26,12 +27,12 @@ interface Capture {
 
 const spotPrefix = 'Spot → Zone'
 
-export function logEntry({ id, iso, nd, area, stops, ev, source, pair }: Capture) {
+export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Capture) {
   const mode = 'zone' in area ? spotPrefix + ' ' + ZONE_ROMAN[area.zone] : area.mm + ' mm, EC ' + area.ec
   const label = ev === null ? formatRelativeLight(stops, tokens.relativeUnit) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
   const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : ev === null ? tokens.logRelative : tokens.logRange
   const method = source === 'camera' ? tokens.logCamera : source === 'reference' ? tokens.logReference : ''
-  return { id, value: label + ', ISO ' + iso, detail: [method, mode, nd ? `ND ${nd}` : null, settings].filter(Boolean).join(', ') }
+  return { id, value: label + ', ISO ' + iso + (ei ? ', EI ' + ei : ''), detail: [method, mode, nd ? `ND ${nd}` : null, settings].filter(Boolean).join(', ') }
 }
 
 export function displayEntry(t: Messages, text: string) {

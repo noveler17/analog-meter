@@ -1,3 +1,4 @@
+import { filmRating } from '../../lib/film'
 import { useLocale } from '../../i18n/context'
 import { useState } from 'react'
 import { formatAperture, formatShutter } from '../../lib/exposure-engine'
@@ -14,7 +15,7 @@ interface PresetPanelProps {
   onClose: () => void
 }
 
-type Settings = Pick<Preset, 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' | 'zoneSysEnabled' | 'selectedZone'>
+type Settings = Pick<Preset, 'expiry' | 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' | 'zoneSysEnabled' | 'selectedZone'>
 
 function Summary({ settings }: { settings: Settings }) {
   const { t } = useLocale()
@@ -26,6 +27,7 @@ function Summary({ settings }: { settings: Settings }) {
   return (
     <span className={styles.slotMeta}>
       ISO {iso}, EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)}, {Math.round(focalLength35mm)}mm
+      {settings.expiry && <span>{t.expiredFilm} {settings.expiry}, EI {filmRating(iso, settings.expiry).ei}</span>}
       {settings.zoneSysEnabled !== undefined && (
         <span>
           {settings.zoneSysEnabled ? t.spot : t.average}

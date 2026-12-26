@@ -1,3 +1,4 @@
+import { filmRating } from '../lib/film'
 import { useState } from 'react'
 import { useLocale } from '../i18n/context'
 import { useAppState } from '../state/context'
@@ -10,9 +11,6 @@ function FilmStrip({ iso }: { iso: number }) {
   return (
     <svg className={styles.strip} viewBox="0 0 360 152" aria-hidden="true">
       <defs>
-        <pattern id="sprockets" width="19" height="12" patternUnits="userSpaceOnUse">
-          <rect x="5" width="9" height="8" rx="2" fill="var(--bg)" />
-        </pattern>
         <linearGradient id="barrel">
           <stop stopColor="#141414" />
           <stop offset=".24" stopColor="#565752" />
@@ -21,7 +19,9 @@ function FilmStrip({ iso }: { iso: number }) {
         </linearGradient>
       </defs>
       <rect x="64" y="16" width="296" height="120" rx="5" fill="#252722" />
-      {[24, 120].map(y => <rect key={y} x="80" y={y} width="275" height="8" fill="url(#sprockets)" />)}
+      {[24, 120].map(y => <g key={y}>
+        {Array.from({ length: 14 }, (_, i) => <rect key={i} x={97 + i * 19} y={y} width="9" height="8" rx="2" fill="var(--bg)" />)}
+      </g>)}
       <rect x="100" y="39" width="247" height="74" rx="3" fill="#10130f" />
       <text x="115" y="83" fontSize="19" fill="#dfdfd7">ISO</text>
       <text x="334" y="96" fontSize="56" fontWeight="700" textAnchor="end" fill="#81eb89">{iso}</text>
@@ -65,36 +65,95 @@ export function FilmStart() {
         <h1>{t.filmSpeed}</h1>
         <p>{t.filmHelp}</p>
       </div>
-      <Picker value={iso} change={setISO} />
+      <Picker value={iso} change={value => { if (value !== iso) setISO(value) }} />
+      <FilmButton launch />
     </div>
   )
 }
 
-export function FilmButton() {
+export function FilmButton({ launch = false }: { launch?: boolean }) {
   const { t } = useLocale()
-  const { iso, setISO } = useAppState()
-  const [draft, setDraft] = useState<number | null>(null)
+  const { iso, expiry, ei } = useAppState()
+  const [open, setOpen] = useState(false)
   return (
     <>
-      <button className={styles.filmButton} aria-haspopup="dialog" onClick={() => setDraft(iso)}>
-        <span>{t.filmSpeed}</span>
-        <strong>ISO {iso} ▾</strong>
+      <button className={launch ? styles.expiry : styles.filmButton} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {launch ? (
+          <>{t.expiredFilm}{expiry && `  ${expiry}  →  EI ${ei}`} ▾</>
+        ) : (
+          <>
+            <span>{expiry ? 'ISO ' + iso : t.filmSpeed}</span>
+            <strong>{expiry ? 'EI ' + ei : 'ISO ' + iso} ▾</strong>
+          </>
+        )}
       </button>
-      {draft !== null && (
-        <Modal title={t.filmSpeed} onClose={() => setDraft(null)}>
-          <div className={modal.body}>
-            <p className={modal.hint}>{t.filmHelp}</p>
-            <Picker value={draft} change={setDraft} />
-          </div>
-          <footer className={modal.actions}>
-            <button className={modal.action} onClick={() => setDraft(null)}>{t.cancel}</button>
-            <button className={modal.primary} onClick={() => {
-              setISO(draft)
-              setDraft(null)
-            }}>{t.apply} ISO {draft}</button>
-          </footer>
-        </Modal>
-      )}
+      {open && <FilmEditor launch={launch} close={() => setOpen(false)} />}
     </>
+  )
+}
+
+function FilmEditor({ launch, close }: { launch: boolean; close: () => void }) {
+  const { t } = useLocale()
+  const { iso, expiry, setISO } = useAppState()
+  const [draft, setDraft] = useState(iso)
+  const [enabled, enable] = useState(launch || !!expiry)
+  const [year, setYear] = useState(expiry?.slice(0, 4) ?? '')
+  const [month, setMonth] = useState(expiry?.slice(5) ?? '12')
+  const date = enabled && year ? year + '-' + month : undefined
+  const { ei, stops } = filmRating(draft, date)
+  const currentYear = new Date().getFullYear()
+  function apply(value?: string) {
+    setISO(draft, value)
+    close()
+  }
+  return (
+    <Modal title={launch ? t.expiredFilm : t.filmSpeed} onClose={close}>
+      <div className={modal.body}>
+        {!launch && (
+          <>
+            <p className={modal.hint}>{t.filmHelp}</p>
+            <Picker value={draft} change={value => {
+              if (value !== draft) enable(false)
+              setDraft(value)
+            }} />
+            <label className={styles.check}>
+              <input type="checkbox" checked={enabled} onChange={e => enable(e.target.checked)} />
+              {t.expiredFilm}
+            </label>
+          </>
+        )}
+        {enabled && (
+          <>
+            <p className={modal.hint}>{t.expiryScope}</p>
+            <div className={styles.date}>
+              <label className={modal.field}>{t.expiryYear}
+                <select className={modal.selectInput} value={year} onChange={e => setYear(e.target.value)}>
+                  <option value="">YYYY</option>
+                  {Array.from({ length: currentYear - 1899 }, (_, i) =>
+                    <option key={i}>{currentYear - i}</option>)}
+                </select>
+              </label>
+              <label className={modal.field}>{t.month}
+                <select className={modal.selectInput} value={month} onChange={e => setMonth(e.target.value)}>
+                  {Array.from({ length: 12 }, (_, i) =>
+                    <option key={i}>{String(i + 1).padStart(2, '0')}</option>)}
+                </select>
+              </label>
+            </div>
+            <output className={styles.rating}>
+              ISO {draft} {date && `→ ${t.meterAt} EI ${ei} (+${Number(stops.toFixed(1))} EV)`}
+            </output>
+            <p className={modal.hint}>{t.expiryRule}</p>
+            {launch && expiry && <button className={modal.action} onClick={() => apply()}>{t.boxSpeed}</button>}
+          </>
+        )}
+      </div>
+      <footer className={modal.actions}>
+        <button className={modal.action} onClick={close}>{t.cancel}</button>
+        <button className={modal.primary} disabled={enabled && !date} onClick={() => apply(date)}>
+          {t.apply} {date ? 'EI ' + ei : 'ISO ' + draft}
+        </button>
+      </footer>
+    </Modal>
   )
 }

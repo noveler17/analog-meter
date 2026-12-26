@@ -2,6 +2,13 @@ import type { Messages } from './en'
 
 export const ko: Messages = {
   filmSpeed: '필름 감도',
+  expiredFilm: '만료 필름',
+  expiryYear: '유통기한 연도',
+  month: '월',
+  expiryScope: '상온에 보관한 컬러 네거티브용입니다. 냉장 보관, 흑백, 슬라이드 필름은 보정을 꺼 두세요.',
+  expiryRule: '10년마다 1스톱씩 최대 3스톱까지 추정합니다. 먼저 시험 촬영해 보세요.',
+  meterAt: '측광 감도',
+  boxSpeed: '표시 감도로 복원',
   filmHelp: '필름 포장에 적힌 ISO를 고르세요. 다음 촬영에도 이 값을 사용합니다.',
   lockAperture: '조리개 고정',
   lockShutter: '셔터 속도 고정',
