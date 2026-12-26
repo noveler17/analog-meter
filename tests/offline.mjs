@@ -1,0 +1,39 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+import { readFile } from 'node:fs/promises'
+
+test('Pages build opens offline with the current assets and interactive manual controls', { timeout: 45000 }, async t => {
+  let url = process.env.METER_URL
+  if (!url) {
+    const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
+    t.after(() => server.close())
+    url = server.resolvedUrls.local[0]
+  }
+  const html = await readFile('dist/index.html', 'utf8')
+  const assets = [...html.matchAll(/(?:src|href)="([^"]+\/assets\/[^"]+\.(?:css|js))"/g)].map(m => m[1])
+  assert.ok(assets.length >= 2)
+  const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
+  t.after(() => browser.close())
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 } })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const response = await page.goto(url)
+  assert.equal(response.status(), 200)
+  for (const file of assets) assert.ok((await response.text()).includes(file), 'Missing deployed asset ' + file)
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), url)
+  await context.setOffline(true)
+  const reload = await page.reload()
+  assert.ok(reload.fromServiceWorker())
+  const output = page.locator('main output')
+  const before = await output.innerText()
+  await page.getByRole('slider', { name: 'Manual EV', exact: false }).press('ArrowRight')
+  assert.notEqual(await output.innerText(), before)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+})
