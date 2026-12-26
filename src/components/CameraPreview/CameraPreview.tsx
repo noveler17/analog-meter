@@ -3,7 +3,8 @@ import { displayEntry } from '../../i18n/log'
 import type { Messages } from '../../i18n/en'
 import { useLocale } from '../../i18n/context'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { startCamera, sampleFrame, spotLight, exposureSettings, type CameraReading, type ReadingSource } from '../../lib/camera'
+import { nativeCamera } from '../../lib/native-camera'
+import { dimensions, type Preview, startCamera, sampleFrame, spotLight, exposureSettings, type CameraReading, type ReadingSource } from '../../lib/camera'
 import { changedExposure, estimateEV100, withLens } from '../../lib/camera-exposure'
 import { ZONE_ROMAN } from '../../types'
 import { clipping, formatRelativeLight, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
@@ -65,7 +66,7 @@ function readingFor(stops: number, estimate: number | null, offset: number | nul
 }
 
 type CameraError = 'privacy' | 'disconnected' | 'paused' | 'unsupported' | 'insecure' |
-  'denied' | 'missing' | 'unavailable' | 'frameError'
+  'denied' | 'nativeDenied' | 'missing' | 'unavailable' | 'frameError'
 
 function describe(t: Messages, { stops, ev }: CameraReading) {
   return ev === null ? formatRelativeLight(stops, t.relativeUnit) : t.scene + ' ≈ ' + ev.toFixed(1) + ' EV₁₀₀'
@@ -85,9 +86,10 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
   const zoom = Math.max(1, mm / getMainFocalMm(device))
-  const video = useRef<HTMLVideoElement>(null)
+  const video = useRef<Preview | null>(null)
+  const attach = useCallback((node: Preview | null) => { video.current = node }, [])
   const pending = useRef<symbol>()
-  const supported = typeof navigator.mediaDevices?.getUserMedia === 'function'
+  const supported = nativeCamera || typeof navigator.mediaDevices?.getUserMedia === 'function'
   const aspect = state.portrait ? 2 / 3 : 3 / 2
   const [phoneAperture, setPhoneAperture] = useState<number>()
   const [tab, setTab] = useState<CameraTab>()
@@ -97,7 +99,9 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const [ratio, setRatio] = useState(4 / 3)
   function resize() {
     const stream = video.current
-    if (stream?.videoWidth && stream.videoHeight) setRatio(stream.videoWidth / stream.videoHeight)
+    if (!stream) return
+    const [width, height] = dimensions(stream)
+    if (width && height) setRatio(width / height)
   }
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<CameraError | ''>('')
@@ -161,7 +165,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       if (signal.aborted) return
       if (document.hidden) return pause()
       try {
-        await startCamera(player, signal, () => fail('disconnected'))
+        await startCamera(player, signal, () => fail('disconnected'), resize)
         if (signal.aborted) return
         player.addEventListener('pause', () => fail('paused'), { signal })
         setReady(true)
@@ -171,7 +175,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
             ? 'unsupported'
             : 'insecure')
         } else if (err instanceof DOMException && err.name === 'NotAllowedError') {
-          fail('denied')
+          fail(nativeCamera ? 'nativeDenied' : 'denied')
         } else if (err instanceof DOMException && err.name === 'NotFoundError') {
           fail('missing')
         } else {
@@ -433,7 +437,9 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
             else void measure(point)
           }}
         >
-          <video ref={video} onResize={resize} onLoadedMetadata={resize} style={frameSize(ratio)} className={styles.video} playsInline muted autoPlay />
+          {nativeCamera
+            ? <canvas ref={attach} style={frameSize(ratio)} className={styles.video} />
+            : <video ref={attach} onResize={resize} onLoadedMetadata={resize} style={frameSize(ratio)} className={styles.video} playsInline muted autoPlay />}
           {reviewing ? (
             <div className={styles.archive}>
               <strong>{t.savedReading}</strong>

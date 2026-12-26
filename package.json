@@ -10,13 +10,19 @@
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:ui": "node tests/meter.mjs",
-    "test:offline": "node --test tests/offline.mjs"
+    "test:offline": "node --test tests/offline.mjs",
+    "build:native": "tsc -b && vite build --mode native",
+    "sync:native": "pnpm build:native && cap sync"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "@eslint/js": "^9.9.0",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.1",

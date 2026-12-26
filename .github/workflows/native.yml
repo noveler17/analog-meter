@@ -1,0 +1,70 @@
+name: Native builds
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-latest
+          - platform: ios
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:native
+      - run: pnpm exec cap sync ${{ matrix.platform }}
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - if: matrix.platform == 'android'
+        name: Build and verify Android preview
+        working-directory: android
+        run: |
+          ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
+          mkdir -p ../packages
+          apk=../packages/AnalogMeter-android-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify "$apk"
+          unzip -p "$apk" assets/public/index.html | grep '/assets/index-'
+      - if: matrix.platform == 'ios'
+        name: Build iOS device target and simulator preview
+        run: |
+          set -o pipefail
+          project=ios/App/App.xcodeproj
+          xcodebuild -version
+          xcodebuild -quiet -project "$project" -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -quiet -project "$project" -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build build
+          app=build/Build/Products/Debug-iphonesimulator/App.app
+          grep '/assets/index-' "$app/public/index.html"
+          mkdir -p packages
+          ditto -c -k --keepParent "$app" packages/AnalogMeter-ios-simulator.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AnalogMeter-${{ matrix.platform }}-${{ github.sha }}
+          path: packages/
+          if-no-files-found: error

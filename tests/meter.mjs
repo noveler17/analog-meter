@@ -2232,3 +2232,81 @@ test('reference starts from the held EV100 and keeps the applied value when edit
   await click(/^Reset$/)
   assert.equal(await ev(), 10.6)
 })
+
+test('native camera uses paired frames and metadata without opening a second web camera', async t => {
+  const { page, click, ev } = await meter(t, 'ko-KR')
+  await page.addInitScript(() => {
+    window.androidBridge = {}
+    window.actions = []
+    window.Capacitor = {
+      PluginHeaders: [{ name: 'MeterCamera', methods: ['start', 'read', 'stop'].map(name => ({ name, rtype: 'promise' })) }],
+      async nativePromise(plugin, method) {
+        window.actions.push([plugin, method])
+        if (method !== 'read') return {}
+        const canvas = document.createElement('canvas')
+        canvas.width = 320
+        canvas.height = 240
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#777'
+        ctx.fillRect(0, 0, 320, 240)
+        return { jpeg: canvas.toDataURL('image/jpeg').split(',')[1], rotation: 90,
+          iso: window.sensorISO ?? 100, seconds: 0.01, fNumber: 2 }
+      },
+    }
+  })
+  await page.reload()
+  assert.equal(await page.evaluate(() => window.actions.length), 0)
+  await click(/^카메라$/)
+  await page.getByText(/^실시간 장면 .*8\.6 EV/).waitFor({ timeout: 2500 })
+  assert.deepEqual(await page.locator('canvas').evaluate(el => [el.width, el.height]), [240, 320])
+  await click('측광 및 기록')
+  await page.getByText('기록에 저장됨.').waitFor()
+  await page.evaluate(() => { window.sensorISO = 400 })
+  assert.equal(await ev(), 8.6)
+  await click('실시간으로 돌아가기')
+  await page.getByText(/^실시간 장면 .*6\.6 EV/).waitFor()
+  await click(/^스팟$/)
+  await click('중앙 측광')
+  await page.getByText(/^고정 장면 .*6\.6 EV/).waitFor()
+  await page.getByRole('group', { name: '목표 존' }).getByText('III', { exact: true }).click()
+  assert.equal(await ev(), 8.6)
+  await click(/^수동 EV$/)
+  await page.waitForFunction(() => window.actions.at(-1)?.[1] === 'stop')
+  assert.deepEqual(await page.evaluate(() => window.actions.filter(([, action]) => action !== 'read')),
+    [['MeterCamera', 'start'], ['MeterCamera', 'stop']])
+  assert.equal(await page.evaluate(() => window.cameraRequests ?? 0), 0)
+})
+
+test('native permission denial can be retried and an interrupted feed clears the previous EV', async t => {
+  const { page, click, result } = await meter(t)
+  await page.addInitScript(() => {
+    window.CapacitorCustomPlatform = { name: 'ios' }
+    window.Capacitor = {
+      PluginHeaders: [{ name: 'MeterCamera', methods: ['start', 'read', 'stop'].map(name => ({ name, rtype: 'promise' })) }],
+      async nativePromise(plugin, method) {
+        if (method === 'start' && !window.allowed) throw Object.assign(new Error('Denied'), { code: 'DENIED' })
+        if (method !== 'read') return {}
+        if (window.interrupted) throw new Error('Stopped')
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#777'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        return { jpeg: canvas.toDataURL('image/jpeg').split(',')[1], iso: window.noISO ? 0 : 100, seconds: 0.01, fNumber: 2 }
+      },
+    }
+  })
+  await page.reload()
+  await click(/^Camera$/)
+  await page.getByText(/Allow camera access.*device settings/).waitFor({ timeout: 2500 })
+  await page.evaluate(() => { window.allowed = true })
+  await click('Retry camera')
+  await page.getByText(/^Live Scene .*8\.6 EV/).waitFor()
+  await page.evaluate(() => { window.noISO = true })
+  await page.getByText(/^Live .*stops/).waitFor()
+  assert.equal(await result.count(), 0)
+  await page.evaluate(() => { window.noISO = false })
+  await result.waitFor()
+  await page.evaluate(() => { window.interrupted = true })
+  await page.getByRole('button', { name: 'Retry camera' }).waitFor()
+  assert.equal(await result.count(), 0)
+})

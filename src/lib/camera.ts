@@ -1,8 +1,24 @@
+import { nativeExposure, startNativeCamera } from './native-camera'
 import { cameraSettings, estimateEV100, type TrackExposure } from './camera-exposure'
 import { averageLuminance } from './exposure-engine'
 import { sampleRect, type Point } from './geometry'
 
-export async function startCamera(video: HTMLVideoElement, signal: AbortSignal, ended: () => void) {
+export type Preview = HTMLVideoElement | HTMLCanvasElement
+
+export function dimensions(video: Preview) {
+  if (video instanceof HTMLCanvasElement) return [video.width, video.height]
+  return [video.videoWidth, video.videoHeight]
+}
+
+function checkFrame(video: Preview) {
+  if (!video.clientWidth || !video.clientHeight ||
+    (video instanceof HTMLVideoElement && (video.readyState < 2 || video.paused))) {
+    throw new Error('Camera interrupted.')
+  }
+}
+
+export async function startCamera(video: Preview, signal: AbortSignal, ended: () => void, resize: () => void) {
+  if (video instanceof HTMLCanvasElement) return startNativeCamera(video, signal, ended, resize)
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error('Use HTTPS or localhost to access the camera.')
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -26,10 +42,10 @@ export async function startCamera(video: HTMLVideoElement, signal: AbortSignal, 
 }
 
 // Keep the visible image for same-frame spot comparisons. Never persist pixels.
-export function freezePreview(video: HTMLVideoElement) {
-  if (video.readyState < 2 || video.paused || !video.clientWidth || !video.clientHeight)
-    throw new Error('Camera interrupted.')
-  const rect = sampleRect(video.videoWidth, video.videoHeight, 1)
+export function freezePreview(video: Preview) {
+  checkFrame(video)
+  const [width, height] = dimensions(video)
+  const rect = sampleRect(width, height, 1)
   const frame = document.createElement('canvas')
   const scale = Math.min(1, 1280 / Math.max(rect.width, rect.height))
   frame.width = Math.max(1, Math.round(rect.width * scale))
@@ -48,9 +64,9 @@ export function spotLight(frame: HTMLCanvasElement, spot: Point) {
 }
 
 // Live reads are synchronous. Keep one cleared scratch surface per video.
-const thumbnails = new WeakMap<HTMLVideoElement, HTMLCanvasElement>()
+const thumbnails = new WeakMap<Preview, HTMLCanvasElement>()
 
-function surface(video: HTMLVideoElement, width: number, height: number, live: boolean) {
+function surface(video: Preview, width: number, height: number, live: boolean) {
   const cached = live && thumbnails.get(video)
   if (cached) return cached
   const canvas = document.createElement('canvas')
@@ -60,16 +76,10 @@ function surface(video: HTMLVideoElement, width: number, height: number, live: b
   return canvas
 }
 
-export async function capture(video: HTMLVideoElement, zoom: number, spot?: Point, live = false, aspect?: number) {
-  if (video.readyState < 2 || video.paused || !video.clientWidth || !video.clientHeight)
-    throw new Error('Camera interrupted. Try again.')
-  const rect = sampleRect(
-    video.videoWidth,
-    video.videoHeight,
-    zoom,
-    spot,
-    aspect,
-  )
+export async function capture(video: Preview, zoom: number, spot?: Point, live = false, aspect?: number) {
+  checkFrame(video)
+  const [sourceWidth, sourceHeight] = dimensions(video)
+  const rect = sampleRect(sourceWidth, sourceHeight, zoom, spot, aspect)
   const ratio = Math.min(1, (live ? 64 : 640) / Math.max(rect.width, rect.height))
   const width = Math.max(1, Math.round(rect.width * ratio))
   const height = Math.max(1, Math.round(rect.height * ratio))
@@ -112,7 +122,8 @@ export async function capture(video: HTMLVideoElement, zoom: number, spot?: Poin
 export type ReadingSource = 'camera' | 'reference' | 'relative'
 export type CameraReading = { heldId?: number; stops: number; ev: number | null; source: ReadingSource; live: boolean; needsAperture: boolean }
 
-export function exposureSettings(video: HTMLVideoElement) {
+export function exposureSettings(video: Preview) {
+  if (video instanceof HTMLCanvasElement) return nativeExposure(video)
   const stream = video.srcObject as MediaStream | null
   const track = stream?.getVideoTracks()[0]
   try {
@@ -124,7 +135,7 @@ export function exposureSettings(video: HTMLVideoElement) {
 }
 
 // Start both canvas reads in the same task before waiting for the worker.
-export async function sampleFrame(video: HTMLVideoElement, zoom: number, spot: Point | undefined,
+export async function sampleFrame(video: Preview, zoom: number, spot: Point | undefined,
   live: boolean, settings: ReturnType<typeof cameraSettings>, aspect: number) {
   const image = !live && spot ? freezePreview(video) : undefined
   const sample = image && spot ? spotLight(image, spot) : capture(video, zoom, spot, live, aspect)

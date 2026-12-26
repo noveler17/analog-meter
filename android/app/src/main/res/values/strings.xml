@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AnalogMeter</string>
+    <string name="title_activity_main">AnalogMeter</string>
+    <string name="package_name">com.noveler17.analogmeter</string>
+    <string name="custom_url_scheme">com.noveler17.analogmeter</string>
+</resources>

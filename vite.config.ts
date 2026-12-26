@@ -4,11 +4,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // AnalogMeter — Vite + React + PWA
 // base는 GitHub Pages 배포 경로(noveler17/analog-meter)를 따른다.
-export default defineConfig({
-  base: '/analog-meter/',
+export default defineConfig(({ mode }) => ({
+  base: mode === 'native' ? '/' : '/analog-meter/',
+  optimizeDeps: { include: ['@capacitor/core'] },
+  build: { outDir: mode === 'native' ? 'dist-native' : 'dist' },
   plugins: [
     react(),
-    VitePWA({
+    mode !== 'native' && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
       manifest: {
@@ -36,4 +38,4 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
-})
+}))

@@ -1,6 +1,28 @@
 # AnalogMeter
 
-필름 카메라의 조리개와 셔터 속도를 고르는 PWA입니다. 장면의 EV100을 직접 입력하거나 휴대폰 카메라로 빛을 읽을 수 있습니다.
+필름 카메라의 조리개와 셔터 속도를 고르는 앱입니다. 웹, Android와 iOS가 같은 화면과 측광 계산을 사용합니다. 장면의 EV100을 직접 입력하거나 휴대폰 카메라로 빛을 읽을 수 있습니다.
+
+## 카메라 선택과 설치
+
+[웹 앱](https://noveler17.github.io/analog-meter/)은 브라우저의 카메라 정보를 사용합니다. 홈 화면에 웹 앱을 설치해도 브라우저의 카메라 제한은 유지됩니다. [네이티브 미리보기](https://github.com/noveler17/analog-meter/releases)는 앱에 포함된 화면을 사용하며 카메라를 선택한 뒤에만 후면 카메라 권한을 요청합니다.
+
+- Android 미리보기 APK는 테스트용 서명과 별도 앱 ID를 사용합니다. 빌드마다 서명이 달라질 수 있습니다. 이전 미리보기를 삭제하면 해당 앱의 기록도 지워집니다.
+- iOS 시뮬레이터용 ZIP은 Mac의 Simulator에서 화면과 카메라 미연결 동작을 확인하기 위한 파일입니다. iPhone에는 설치할 수 없습니다. 실기기는 Xcode의 App 타깃에서 개발 팀과 서명을 지정해 실행합니다.
+- 웹, Android, iOS의 설정과 기록은 각각 해당 앱에 저장됩니다. 웹과 네이티브 앱 간에 동기화되지 않습니다.
+
+### 네이티브 빌드
+
+Node 22 이상과 pnpm으로 `pnpm install --frozen-lockfile` 후 `pnpm sync:native`를 실행합니다. 이 명령은 별도의 `dist-native`를 만들고 두 프로젝트로 복사합니다. 웹 화면을 변경하면 동기화를 다시 실행하세요. GitHub Pages에는 `pnpm build`가 만드는 `dist`만 배포합니다.
+
+- Android는 JDK 21과 Android SDK 36을 설치하고 `cd android && ./gradlew :app:assembleDebug`를 실행합니다. Android Studio에서 열려면 `pnpm exec cap open android`를 사용합니다.
+- iOS는 Xcode와 Swift Package Manager를 사용합니다. `pnpm exec cap open ios`로 열고 App 스킴을 선택합니다.
+- `Native builds` 워크플로는 Android 디버그와 릴리스, iOS 기기용 무서명 빌드와 시뮬레이터 빌드를 확인합니다. 업로드하는 파일은 테스트용 APK와 시뮬레이터 앱입니다. 스토어 배포에는 별도의 개발자 계정과 서명이 필요합니다.
+
+### 측광 검증 범위
+
+Android는 CameraX 분석 영상과 타임스탬프가 같은 Camera2 결과에서 ISO, 노출 시간과 F값을 읽습니다. iOS는 후면 광각 카메라의 AVFoundation 영상에 첨부된 EXIF를 우선하고 누락된 항목은 해당 장치의 현재 값으로 보완합니다. 이 경우 영상과 수치가 약간 어긋날 수 있습니다. 앱은 미리보기 프레임을 메모리에서 처리하고 이미지 파일을 저장하거나 서버로 보내지 않습니다. 센서 정보가 부족하면 상대 밝기를 표시합니다.
+
+실기기 검증 시 같은 회색 카드를 실내, 역광, 야외에서 각각 10회씩 측정하고 기준 노출계와 비교하세요. 평균과 스팟, 존 III와 VII, 가로세로 회전, 권한 재시도와 백그라운드 복귀도 확인합니다. 모의 영상 검사와 앱 빌드 성공만으로 실제 측광 정확도를 보장하지 않습니다.
 
 ## 표시 언어
 

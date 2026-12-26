@@ -146,6 +146,7 @@ export const ko: Messages = {
   paused: '영상이 멈춰 기준값을 지웠습니다.',
   unsupported: '이 브라우저에서는 카메라를 사용할 수 없습니다. 수동 EV를 사용하세요.',
   insecure: '카메라를 사용하려면 HTTPS로 접속하거나 localhost에서 실행하세요. 수동 EV도 사용할 수 있습니다.',
+  nativeDenied: '기기 설정에서 AnalogMeter의 카메라 접근을 허용하고 다시 시도하세요.',
   denied: '사이트 설정에서 카메라 접근을 허용하고 다시 시도하세요.',
   missing: '카메라를 찾을 수 없습니다. 카메라를 연결하거나 수동 EV를 사용하세요.',
   unavailable: '카메라를 사용할 수 없습니다. 다른 카메라 앱을 닫고 다시 시도하세요.',

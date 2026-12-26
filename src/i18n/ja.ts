@@ -146,6 +146,7 @@ export const ja: Messages = {
   paused: '映像が停止したため、基準値を消去しました。',
   unsupported: 'このブラウザではカメラを使えません。「EV入力」をお使いください。',
   insecure: 'カメラを使うにはHTTPSまたはlocalhostで開いてください。「EV入力」も利用できます。',
+  nativeDenied: '端末の設定でAnalogMeterのカメラ使用を許可してから再試行してください。',
   denied: 'サイトの設定でカメラを許可してから再試行してください。',
   missing: 'カメラが見つかりません。カメラを接続するか「EV入力」をお使いください。',
   unavailable: 'カメラを使えません。他のカメラアプリを閉じて再試行してください。',

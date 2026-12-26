@@ -146,6 +146,7 @@ export const en = {
   paused: 'Video paused. Reference cleared.',
   unsupported: 'Camera access is unavailable in this browser. Use Manual EV.',
   insecure: 'Camera requires HTTPS or localhost. Use Manual EV.',
+  nativeDenied: 'Allow camera access for AnalogMeter in device settings, then retry.',
   denied: 'Allow camera access in site settings, then retry.',
   missing: 'No camera found. Connect one or use Manual EV.',
   unavailable: 'Camera unavailable. Close other camera apps and retry.',
