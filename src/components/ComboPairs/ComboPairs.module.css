@@ -325,7 +325,7 @@
     gap: 2px;
   }
 }
-@container (max-width: 310px) {
+@container (max-width: 380px) {
   .header strong { display: none; }
   .header button { flex: 1; }
 }

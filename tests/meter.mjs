@@ -270,7 +270,7 @@ test('preset restore, modal focus and rotation across portrait and landscape siz
     }), `selected pair clipped at ${width}×${height}`)
     const bottom = await page.locator('footer').evaluate(el => el.getBoundingClientRect().bottom)
     assert(bottom <= height + 1, `dial overflow at ${width}×${height}`)
-    assert(await page.locator('main header').evaluate(el => el.scrollWidth <= el.clientWidth))
+    assert(await page.locator('main header').evaluate(el => el.scrollWidth <= el.clientWidth), `toolbar overflow at ${width}×${height}`)
     await click(/^Settings$/)
     await page.getByRole('dialog').waitFor()
     assert(await page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
