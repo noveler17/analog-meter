@@ -36,7 +36,10 @@ export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Cap
 }
 
 export function displayEntry(t: Messages, text: string) {
-  const normalized = text.replace(/ \u00b7 /g, ', ').replace(spotPrefix, t.spot + ' → ' + t.zone)
+  const normalized = text
+    .replace(/ \u00b7 /g, ', ')
+    .replace(/\bND (\d+)(?=,|$)/, 'ND $1 EV')
+    .replace(spotPrefix, t.spot + ' → ' + t.zone)
   return (Object.keys(tokens) as (keyof typeof tokens)[]).reduce(
     (result, key) => result.replace(tokens[key], t[key]), normalized)
 }

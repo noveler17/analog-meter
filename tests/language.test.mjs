@@ -42,6 +42,8 @@ test('readings retain their storage format while legacy and current labels follo
   })
   assert.equal(row.value, '-0.5 stops vs 18%, ISO 400')
   assert.equal(row.detail, 'Spot → Zone III, Relative only')
+  assert.equal(displayEntry(languages.en.messages, 'ND 12, f/8'), 'ND 12 EV, f/8')
+  assert.equal(displayEntry(languages.en.messages, 'ND 12 EV, f/8'), 'ND 12 EV, f/8')
   assert.equal(displayEntry(languages.ko.messages, row.detail), '스팟 → 존 III, 상대 밝기만 기록')
   assert.equal(displayEntry(languages.ja.messages, row.value), '-0.5 段（18%基準）, ISO 400')
   assert.equal(displayEntry(languages.ko.messages, 'Camera estimate \u00b7 Out of range'), '카메라 추정값, 범위 밖')

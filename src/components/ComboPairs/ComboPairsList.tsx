@@ -76,10 +76,9 @@ export function ComboPairsList({
     state.setPriority(priorityF, prioritySS, { ...gear, hold: next })
   }
 
-  let caption = t.pairCount(pairs.length)
+  let caption = gear.nd ? '' : t.pairCount(pairs.length)
   if ((priorityF || prioritySS) && !hasMatch) caption = t.noPriority
   if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' ' + t.rangeError
-  if (gear.nd) caption += ', ND ' + gear.nd
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
     <section className={starting ? styles.launchTools : styles.comboSection} aria-label={t.combinations}>
@@ -154,9 +153,15 @@ export function ComboPairsList({
       {ev !== null && active && (
         <>
           <div className={styles.caption}>
-            <span>{caption}</span>
+            <span>
+              {caption}
+              {gear.nd > 0 && <span className={styles.filter}>{caption && ', '}ND {gear.nd} EV</span>}
+            </span>
             {active.shutterSpeed >= 1 && (
-              <button className={styles.timer} onClick={() => setTimer(active.shutterSpeed)}>{t.shutterTimer} ↗</button>
+              <button className={styles.timer} aria-label={t.shutterTimer} onClick={() => setTimer(active.shutterSpeed)}>
+                <ControlIcon name="timer" size={17} />
+                <span>{t.shutterTimer}</span>
+              </button>
             )}
             <span>EV {ev.toFixed(1)}</span>
           </div>

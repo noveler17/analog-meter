@@ -82,6 +82,11 @@
   background: var(--gray-900);
   color: var(--green);
 }
+.adjust button:disabled {
+  color: var(--gray-500);
+  background: transparent;
+  cursor: default;
+}
 .app small {
   font-size: 13px;
   text-align: center;
@@ -222,6 +227,7 @@
 .manual svg { min-height: 0; }
 .manual small {
   max-width: 34ch;
+  text-wrap: balance;
   line-height: 1.5;
   font-size: 15px;
 }

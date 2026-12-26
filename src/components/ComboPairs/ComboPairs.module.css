@@ -100,7 +100,7 @@
   padding: 0 4px;
   min-height: 32px;
 }
-.caption span:last-child {
+.caption > span:last-child {
   white-space: nowrap;
   font-family: var(--font-mono);
 }
@@ -244,7 +244,21 @@
   gap: 4px;
 }
 .axis:focus-visible { outline-color: currentColor; }
-.timer { flex-shrink: 0; color: var(--green); font-weight: 650; padding: 0; }
+.filter { white-space: nowrap; font-weight: 650; }
+.timer {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  color: var(--green);
+  font-weight: 650;
+  padding: 0;
+}
+@container (max-width: 284px) {
+  .timer span { display: none; }
+  .timer svg { width: 21px; height: 21px; }
+}
 .caption:has(.timer) { min-height: 44px; }
 @container (max-height: 194px) {
   .feature { padding: 2px 0; flex-basis: 48px; }

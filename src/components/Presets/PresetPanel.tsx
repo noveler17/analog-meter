@@ -40,7 +40,7 @@ function Summary({ settings }: { settings: Settings }) {
       {gear && <span>
         <span>{formatAperture(gear.wide)}{t.to}{formatAperture(gear.narrow)}</span>
         <span>{formatShutter(gear.fastest)}{t.to}{formatShutter(gear.slowest)}</span>
-        {t.holdMode(gear.hold)}, {gear.divisions === 1 ? '1' : '1/' + gear.divisions} {t.stop}{gear.nd ? ', ND ' + gear.nd : ''}
+        {t.holdMode(gear.hold)}, {gear.divisions === 1 ? '1' : '1/' + gear.divisions} {t.stop}{gear.nd ? ', ND ' + gear.nd + ' EV' : ''}
         {gear.bulb && gear.hold === 'aperture' ? ', ' + t.bulb : ''}{gear.latitude ? ', ' + t.film + ' ' + gear.latitude + ' EV' : ''}
       </span>}
       {priorities.length > 0 && <span>{t.priority} {priorities.join(', ')}</span>}

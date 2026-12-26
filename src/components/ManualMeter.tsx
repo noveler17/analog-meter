@@ -38,11 +38,11 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
           x="170"
           y="91"
           textAnchor="middle"
-          fontSize="12"
-          letterSpacing="2"
+          fontSize="15"
+          letterSpacing="1"
           fill="currentColor"
         >
-          EV 100
+          EV₁₀₀
         </text>
         <text
           x="170"

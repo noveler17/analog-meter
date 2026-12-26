@@ -274,6 +274,11 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
   const comparison = delta !== undefined
     ? t.zone + ' ' + ZONE_ROMAN[zoneAt(delta)] + ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV)'
     : t.tapCompare
+  const recovery = notice === 'under'
+    ? (compare ? t.pickBrighter : zone ? t.retryDarkSpot : t.retryDarkFrame)
+    : notice === 'clipped'
+      ? (compare ? t.pickDarker : zone ? t.retryBrightSpot : t.retryBrightFrame)
+      : null
   const status = notice ? t[notice] : compare ? comparison : busy ? t.reading :
     current ? (current.live ? t.live : t.held) + ' ' + describe(t, current) : t.liveWaiting
   return (
@@ -322,13 +327,17 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
                 <SpotMeter {...spot} zone={state.selectedZone} />
               </div>
             )}
-            {reading && zone && !compare && (
-              <button className={styles.compare} onClick={() => setCompare(true)}>{t.compare}</button>
+            {reading && zone && (
+              <button className={styles.compare} aria-pressed={compare} onClick={() => {
+                setNotice('')
+                setCompare(!compare)
+              }}>{t.compare}</button>
             )}
             {reading && (
               <button className={styles.resume} onClick={clearMeasurement}>{t.resume}</button>
             )}
-            <output className={styles.status} aria-live="off">{status}</output>
+            <output className={styles.status} data-held={!!reading && !compare && !notice}
+              aria-live={reading || notice ? 'polite' : 'off'}>{status}</output>
           </>
         ) : (
           <div className={styles.errorOverlay} role="status">
@@ -359,17 +368,17 @@ export function CameraPreview({ current, onRead, record, phoneAperture, onSessio
             <button disabled={!reading} onClick={() => setReferenceOpen(true)}>
               {offset === null
                 ? t.reference
-                : t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1)}
+                : t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' EV'}
             </button>
           </div>
-          <small>
-            {compare ? describeSpan(t, probes, state.gear.latitude) :
+          <small aria-live={recovery ? 'polite' : 'off'}>
+            {recovery ?? (compare ? describeSpan(t, probes, state.gear.latitude) :
               current?.source === 'reference' ? t.referenceEstimate :
               current?.source === 'camera' ? t.cameraEstimate :
               expired ? t.expired :
               current?.needsAperture ? t.confirmPhone :
               reading ? (zone ? t.chooseZone : t.again) :
-              zone ? t.tapSpot : t.tapFrame(zoom.toFixed(1))}
+              zone ? t.tapSpot : t.tapFrame(zoom.toFixed(1)))}
           </small>
           {referenceOpen && reading && (
             <ReferenceModal

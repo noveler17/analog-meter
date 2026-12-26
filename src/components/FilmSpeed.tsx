@@ -99,7 +99,9 @@ function FilmEditor({ launch, close }: { launch: boolean; close: () => void }) {
   const { t } = useLocale()
   const { iso, expiry, setISO } = useAppState()
   const [draft, setDraft] = useState(iso)
-  const [enabled, enable] = useState(launch || !!expiry)
+  // Returning to the same roll restores its correction unless explicitly unchecked.
+  const [correctedISO, setCorrectedISO] = useState(expiry ? iso : null)
+  const enabled = launch || correctedISO === draft
   const [year, setYear] = useState(expiry?.slice(0, 4) ?? '')
   const [month, setMonth] = useState(expiry?.slice(5) ?? '12')
   const date = enabled && year ? year + '-' + month : undefined
@@ -115,12 +117,9 @@ function FilmEditor({ launch, close }: { launch: boolean; close: () => void }) {
         {!launch && (
           <>
             <p className={modal.hint}>{t.filmHelp}</p>
-            <Picker value={draft} change={value => {
-              if (value !== draft) enable(false)
-              setDraft(value)
-            }} />
+            <Picker value={draft} change={setDraft} />
             <label className={styles.check}>
-              <input type="checkbox" checked={enabled} onChange={e => enable(e.target.checked)} />
+              <input type="checkbox" checked={enabled} onChange={e => setCorrectedISO(e.target.checked ? draft : null)} />
               {t.adjustSpeed}
             </label>
           </>

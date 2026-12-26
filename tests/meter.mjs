@@ -104,6 +104,18 @@ async function meter(t, locale = 'en-US', size = [640, 480]) {
   return { page, button, click, retry, preset, calibrate, ev, values, result, activePair, iso }
 }
 
+// Wait for the requested scene itself, even when WebKit skips frame callbacks.
+async function setScene(page, { light = '#777', right, brightEdges = false }) {
+  await page.evaluate(scene => { Object.assign(window, scene) }, { light, right: right ?? null, brightEdges })
+  await page.waitForFunction(([center, edge]) => {
+    const video = document.querySelector('video')
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(video, 0, 0, 10, 1)
+    const pixels = ctx.getImageData(0, 0, 10, 1).data
+    return Math.abs(pixels[5 * 4] - center) < 5 && Math.abs(pixels[9 * 4] - edge) < 5
+  }, [light, brightEdges ? '#fff' : right ?? light].map(gray => parseInt(gray[1], 16) * 17))
+}
+
 test('manual EV limits, fallback selection and keyboard navigation', async t => {
   const { page, button, activePair, result } = await meter(t)
   await page.getByRole('button', { name: 'Manual EV' }).click()
@@ -221,12 +233,7 @@ test('zone placement, failed spot recovery and disconnect', async t => {
   assert.equal(await ev(), normal + 2)
   await click('Select Zone VII')
   assert.equal(await ev(), normal - 2)
-  const scene = async (light, right) => {
-    await page.locator('video').evaluate(async (video, colors) => {
-      Object.assign(window, colors)
-      for (let i = 0; i < 3; i++) await new Promise(resolve => video.requestVideoFrameCallback(resolve))
-    }, { light, right })
-  }
+  const scene = (light, right) => setScene(page, { light, right })
   await scene('#eee')
   assert.equal(await ev(), normal - 2)
   await click('Remeasure spot')
@@ -242,6 +249,7 @@ test('zone placement, failed spot recovery and disconnect', async t => {
   await page.getByText('Too dark to read').waitFor()
   assert.equal(await result.count(), 0)
   assert(await button('Remeasure spot').isVisible())
+  assert.equal(await page.locator('section > small').innerText(), 'Tap a different spot or try again in more light')
   await scene('#777', '#eee')
   await click('Remeasure spot')
   assert.equal(await ev(), bright)
@@ -601,10 +609,7 @@ test('35mm average excludes bright sides in portrait and includes them after rot
   const live = page.getByText(/^Live .*stops/)
   await live.waitFor()
   const baseline = await live.innerText()
-  await page.locator('video').evaluate(async video => {
-    window.brightEdges = true
-    for (let i = 0; i < 3; i++) await new Promise(resolve => video.requestVideoFrameCallback(resolve))
-  })
+  await setScene(page, { brightEdges: true })
   await click(/^Measure$/)
   assert.equal(await page.getByText(/^Held /).innerText(), baseline.replace('Live', 'Held'))
   await click('Resume live')
@@ -699,10 +704,7 @@ test('compare a frozen highlight with Zone III without changing exposure', async
   await click('Meter center')
   const locked = await ev()
   await click(/^Compare$/)
-  await page.evaluate(() => { window.right = '#000' })
-  await page.locator('video').evaluate(async video => {
-    for (let i = 0; i < 3; i++) await new Promise(resolve => video.requestVideoFrameCallback(resolve))
-  })
+  await setScene(page, { right: '#000' })
   const preview = page.locator('video').locator('..')
   const box = await preview.boundingBox()
   await preview.click({ position: { x: box.width * 0.85, y: box.height * 0.55 } })
@@ -712,6 +714,14 @@ test('compare a frozen highlight with Zone III without changing exposure', async
   await page.getByText(/^Zone VI \(\+2/).waitFor()
   assert.equal(await ev(), locked - 1)
   assert((await button('Resume live').boundingBox()).height >= 44)
+  const compare = button(/^Compare$/)
+  assert.equal(await compare.getAttribute('aria-pressed'), 'true')
+  await compare.press('Enter')
+  await page.getByText(/^Held .*EV/).waitFor()
+  assert.equal(await page.locator('canvas').count(), 0)
+  assert.equal(await ev(), locked - 1)
+  await compare.press('Enter')
+  await page.getByText(/^Zone VI \(\+2/).waitFor()
   await click('Resume live')
   await page.getByText(/^Live .*EV/).waitFor()
   assert.equal(await ev(), locked - 1)
@@ -791,10 +801,7 @@ test('dark and clipped measurements resume live sampling without logging a readi
   const { page, click, retry, result } = await meter(t)
   await retry(true)
   for (const [light, message] of [['#000', 'Too dark to read'], ['#fff', 'Highlights clipped']]) {
-    await page.locator('video').evaluate(async (video, color) => {
-      window.light = color
-      for (let i = 0; i < 3; i++) await new Promise(resolve => video.requestVideoFrameCallback(resolve))
-    }, light)
+    await setScene(page, { light })
     await click(/^Measure$/)
     await page.getByText(message).waitFor()
     assert.equal(await result.count(), 0)
@@ -894,7 +901,12 @@ test('Bulb shutter opens a manual timer with optional film correction', async t 
   await page.getByRole('combobox', {name:'ND FILTER'}).selectOption('12')
   await click('APPLY')
   assert.match(await result.innerText(), /B 64"/)
-  await click(/Exposure timer/)
+  await page.setViewportSize({ width: 480, height: 320 })
+  const timerButton = page.getByRole('button', { name: 'Exposure timer' })
+  const caption = timerButton.locator('..')
+  assert.match(await caption.innerText(), /ND 12 EV/)
+  assert((await caption.boundingBox()).height <= 44)
+  await timerButton.click()
   const power = page.getByRole('spinbutton', {name:'Reciprocity failure exponent'})
   await power.fill('1.5')
   const timer = page.getByRole('timer')
@@ -1476,7 +1488,15 @@ test('expired film keeps box ISO, meters once at EI, and restores or clears the 
   const dial = await slider.boundingBox()
   const active = await slider.locator('[aria-pressed=true]').boundingBox()
   assert(Math.abs(active.x + active.width / 2 - dial.x - dial.width / 2) < 1)
+  await slider.press('ArrowRight')
+  assert.equal(await page.getByRole('checkbox').isChecked(), false)
+  await slider.press('ArrowLeft')
+  assert.equal(await page.getByRole('checkbox').isChecked(), true)
+  await button('Apply EI 200').waitFor()
   await page.getByRole('checkbox').uncheck()
+  await slider.press('ArrowRight')
+  await slider.press('ArrowLeft')
+  assert.equal(await page.getByRole('checkbox').isChecked(), false)
   await click('Cancel')
   assert.equal(await ev(), 13)
   await click(/ISO 400 EI 200/)
