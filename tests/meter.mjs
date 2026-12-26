@@ -496,7 +496,7 @@ test('mode switches keep shared controls in place', async t => {
       const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
       return [x, y, width, height]
     }))
-  for (const [width, height] of [[375, 667], [320, 500], [320, 568], [390, 741], [390, 844], [480, 320], [844, 390]]) {
+  for (const [width, height] of [[375, 667], [320, 500], [320, 568], [390, 741], [390, 844], [480, 320], [568, 320], [844, 390]]) {
     await page.setViewportSize({ width, height })
     assert(await page.locator('nav button, main header button').evaluateAll(buttons =>
       buttons.every(button => {
