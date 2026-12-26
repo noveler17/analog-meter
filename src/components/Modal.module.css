@@ -6,6 +6,7 @@
   border-radius: 8px;
   background: var(--gray-900);
   color: var(--white);
+  font: 14px/1.4 var(--font-sans);
   overflow: auto;
 }
 
@@ -20,11 +21,47 @@
   border-radius: 8px;
   padding: 16px;
   width: 100%;
-  max-width: 360px;
+  max-height: inherit;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  overflow-wrap: anywhere;
+  --section-gap: 12px;
+  gap: var(--section-gap);
   box-shadow: 0 0 24px var(--green-glow);
+}
+
+.form,
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+  min-height: 0;
+}
+
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.body > * {
+  flex-shrink: 0;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  color: var(--gray-300);
+  font-size: 13px;
+}
+
+.modalHeader,
+.actions {
+  flex-shrink: 0;
 }
 
 .modalHeader {
@@ -53,4 +90,46 @@
 
 @media (max-width: 360px) {
   .modalCard { padding: 10px; }
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.action,
+.primary {
+  min-width: 76px;
+  white-space: nowrap;
+  padding: 0 14px;
+  color: var(--gray-300);
+  border: 1px solid var(--gray-700);
+  border-radius: 6px;
+  font: 600 var(--size-sm) var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.primary {
+  color: var(--bg);
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.input {
+  min-width: 0;
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 10px;
+  background: var(--gray-800);
+  color: var(--white);
+  border: 1px solid var(--gray-700);
+  border-radius: 6px;
+  font: 16px var(--font-mono);
+}
+
+@media (max-height: 600px) {
+  .modalCard { --section-gap: 6px; padding-block: 8px; }
 }

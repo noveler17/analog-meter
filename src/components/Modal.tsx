@@ -12,7 +12,9 @@ export function Modal({ title, onClose, children }: ModalProps) {
   useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    dialog.querySelector<HTMLInputElement>('input[type=text]')?.select()
+    const input = dialog.querySelector<HTMLInputElement>('input[type=text], input[type=number]')
+    input?.focus()
+    input?.select()
     return () => dialog.close()
   }, [])
 

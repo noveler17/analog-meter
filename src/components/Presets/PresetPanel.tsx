@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Preset } from '../../types'
 import { Modal } from '../Modal'
+import modal from '../Modal.module.css'
 import styles from './PresetPanel.module.css'
 
 interface PresetPanelProps {
@@ -16,23 +17,29 @@ export function PresetPanel({ mode, presets, onSave, onLoad, onDelete, onClose }
   const [name, setName] = useState(`Preset ${presets.length + 1}`)
   return (
     <Modal title={mode === 'save' ? 'SAVE PRESET' : 'LOAD PRESET'} onClose={onClose}>
-      {mode === 'save' && presets.length >= 10 && <p>Saving will replace your oldest preset.</p>}
       {mode === 'save' ? (
-        <form className={styles.namingRow} onSubmit={(event) => {
+        <form className={modal.form} onSubmit={(event) => {
           event.preventDefault()
           onSave(name.trim())
           onClose()
         }}>
-          <input
-            className={styles.nameInput}
-            type="text"
-            aria-label="Preset name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Preset name"
-            maxLength={32}
-          />
-          <button className={styles.actionBtn} type="submit">SAVE</button>
+          <div className={modal.body}>
+            <label className={modal.field}>
+              Preset name
+              <input
+                className={modal.input}
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Preset name"
+                maxLength={32}
+              />
+            </label>
+            {presets.length >= 10 && <strong>Saving will replace your oldest preset.</strong>}
+          </div>
+          <footer className={modal.actions}>
+            <button className={modal.primary} type="submit">{presets.length >= 10 ? 'Replace' : 'Save'}</button>
+          </footer>
         </form>
       ) : (
         <ul className={styles.slotList}>
@@ -66,7 +73,10 @@ export function PresetPanel({ mode, presets, onSave, onLoad, onDelete, onClose }
                     }}
                     aria-label={`Delete preset ${p.name}`}
                   >
-                    ✕
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                    </svg>
                   </button>
                 </li>
               ))

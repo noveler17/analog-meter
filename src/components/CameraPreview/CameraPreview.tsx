@@ -8,6 +8,7 @@ import { ZoneBar } from '../ZoneSystem/ZoneBar'
 import { FocalDial } from '../Dials/FocalDial'
 import { useAppState } from '../../state/context'
 import { getMainFocalMm } from '../../lib/devices'
+import { ReferenceModal } from './ReferenceModal'
 import styles from './CameraPreview.module.css'
 
 type Reading = { raw: number; spot?: Point; time: string }
@@ -25,7 +26,7 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
   const [notice, setNotice] = useState('')
   const [reading, setReading] = useState<Reading | null>(null)
   const [offset, setOffset] = useState<number | null>(null)
-  const reference = useRef<HTMLDialogElement>(null)
+  const [referenceOpen, setReferenceOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -39,7 +40,7 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
       setError(message)
       setReading(null)
       setOffset(null)
-      reference.current?.close()
+      setReferenceOpen(false)
       onRead(null)
     }
     setError('')
@@ -173,13 +174,7 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
             >
               {busy ? 'Reading…' : zone ? (reading ? 'Remeasure spot' : 'Meter center') : 'Measure'}
             </button>
-            <button
-              disabled={!reading}
-              onClick={() => {
-                reference.current?.querySelector('form')?.reset()
-                reference.current?.showModal()
-              }}
-            >
+            <button disabled={!reading} onClick={() => setReferenceOpen(true)}>
               {offset === null
                 ? 'Set reference'
                 : 'Offset ' + (offset >= 0 ? '+' : '') + offset.toFixed(1)}
@@ -189,48 +184,17 @@ export function CameraPreview({ onRead }: { onRead: (ev: number | null) => void 
             {offset === null ? 'Uncalibrated' : 'Estimate only'} · Auto exposure can distort
             readings.
           </small>
-          <dialog ref={reference} aria-label="Reference EV">
-            <form
-              method="dialog"
-              onSubmit={(e) => {
-                if (!reading) return
-                const value = Number(new FormData(e.currentTarget).get('ev'))
-                setOffset(value - reading.raw)
-                onRead(value)
+          {referenceOpen && reading && (
+            <ReferenceModal
+              calibrated={offset !== null}
+              onClose={() => setReferenceOpen(false)}
+              onApply={(value) => {
+                setOffset(value === null ? null : value - reading.raw)
+                onRead(value ?? reading.raw)
+                setReferenceOpen(false)
               }}
-            >
-              <label>
-                Reference EV at ISO 100
-                <input
-                  required
-                  type="number"
-                  step="0.1"
-                  name="ev"
-                  min="-10"
-                  max="25"
-                  placeholder="e.g. 12.3"
-                />
-              </label>
-              <p>
-                Enter a trusted reading for the same area and light. This offset lasts until the
-                camera closes. Check it again when lighting changes.
-              </p>
-              <button type="button" onClick={() => reference.current?.close()}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOffset(null)
-                  onRead(reading?.raw ?? null)
-                  reference.current?.close()
-                }}
-              >
-                Reset
-              </button>
-              <button>Apply</button>
-            </form>
-          </dialog>
+            />
+          )}
         </>
       )}
     </>

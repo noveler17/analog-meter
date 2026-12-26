@@ -1,52 +1,6 @@
-/* AnalogMeter — Preset panel styles. */
-
-.actionBtn {
-  min-height: var(--touch-target);
-  padding: 0 12px;
-  background: transparent;
-  color: var(--green-dim);
-  border: 1px solid var(--gray-700);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: var(--size-sm);
-  letter-spacing: 0.1em;
-  font-weight: 600;
-  transition:
-    color 0.12s,
-    border-color 0.12s,
-    background 0.12s;
-}
-
-.actionBtn:active {
-  color: var(--green);
-  border-color: var(--green);
-  background: var(--green-glow);
-}
-
-.namingRow {
-  display: flex;
-  gap: 6px;
-}
-
-.nameInput {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--touch-target);
-  padding: 0 8px;
-  background: var(--gray-900);
-  border: 1px solid var(--gray-700);
-  border-radius: 4px;
-  color: var(--green);
-  font-family: var(--font-mono);
-  font-size: 16px;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
 .slotList {
   list-style: none;
   margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -96,22 +50,25 @@
 }
 
 .slotMeta {
-  font-size: var(--size-xs);
+  font: 12px/1.5 var(--font-mono);
   color: var(--gray-300);
   margin-top: 2px;
 }
 
 .slotDelete {
+  display: grid;
+  place-items: center;
   min-width: var(--touch-target);
   min-height: var(--touch-target);
   background: transparent;
-  color: var(--gray-500);
+  color: var(--gray-300);
   border: 1px solid var(--gray-700);
   border-radius: 4px;
   font-family: var(--font-mono);
   font-size: var(--size-md);
 }
 
+.slotDelete:hover,
 .slotDelete:active {
   color: var(--red-warn);
   border-color: var(--red-warn);
@@ -119,15 +76,12 @@
 
 .slotEmpty {
   padding: 12px;
-  color: var(--gray-500);
+  color: var(--gray-300);
   font-family: var(--font-mono);
   font-size: var(--size-sm);
   text-align: center;
 }
-.nameInput,
-.slotLoad {
-  min-width: 0;
-}
-.slotName {
-  overflow-wrap: anywhere;
+
+.slotMeta span {
+  display: block;
 }

@@ -10,6 +10,7 @@ import {
 } from '../../lib/exposure-engine'
 import type { Theme } from '../../state/appState'
 import { Modal } from '../Modal'
+import modal from '../Modal.module.css'
 import styles from './ComboPairs.module.css'
 
 const GITHUB_ISSUES_URL = 'https://github.com/noveler17/analog-meter/issues'
@@ -37,15 +38,15 @@ export function SettingsModal({
   const [fHigh, setFHigh] = useState<FStop>(priorityF?.[1] ?? F_STOP_VALUES[10])
   const [ssEnabled, setSSEnabled] = useState<boolean>(prioritySS !== null)
   const [ssLow, setSSLow] = useState<ShutterSpeed>(
-    prioritySS?.[0] ?? SHUTTER_VALUES[SHUTTER_VALUES.length - 20],
+    prioritySS?.[0] ?? 1 / 2000,
   )
   const [ssHigh, setSSHigh] = useState<ShutterSpeed>(
-    prioritySS?.[1] ?? SHUTTER_VALUES[SHUTTER_VALUES.length - 5],
+    prioritySS?.[1] ?? 1 / 100,
   )
 
   const fOptions = useMemo(() => F_STOP_VALUES.map((v) => ({ v, label: formatAperture(v) })), [])
   const ssOptions = useMemo(
-    () => SHUTTER_VALUES.map((v) => ({ v, label: formatShutter(v) })),
+    () => [...SHUTTER_VALUES].reverse().map((v) => ({ v, label: formatShutter(v) })),
     [],
   )
 
@@ -62,107 +63,108 @@ export function SettingsModal({
 
   return (
     <Modal title="SETTINGS" onClose={onClose}>
-      {/* Theme */}
-      <fieldset className={styles.modalGroup}>
-        <legend className={styles.modalLegend}>
-          <span className={styles.modalGroupTitle}>THEME</span>
-        </legend>
-        <div className={styles.themeRow}>
-          {(['system', 'dark', 'light'] as const).map((t) => (
-            <label key={t} className={styles.themeOption}>
+      <div className={modal.body}>
+        {/* Theme */}
+        <fieldset className={styles.modalGroup}>
+          <legend className={styles.modalLegend}>
+            <span className={styles.modalGroupTitle}>THEME</span>
+          </legend>
+          <div className={styles.themeRow}>
+            {(['system', 'dark', 'light'] as const).map((t) => (
+              <label key={t} className={styles.themeOption}>
+                <input
+                  type="radio"
+                  name="theme"
+                  value={t}
+                  checked={draftTheme === t}
+                  onChange={() => setDraftTheme(t)}
+                />
+                <span className={styles.themeLabel}>
+                  {t === 'system' ? 'SYSTEM' : t === 'dark' ? 'DARK' : 'LIGHT'}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {/* F range */}
+        <fieldset className={styles.modalGroup}>
+          <legend className={styles.modalLegend}>
+            <label className={styles.toggleLabel}>
               <input
-                type="radio"
-                name="theme"
-                value={t}
-                checked={draftTheme === t}
-                onChange={() => setDraftTheme(t)}
+                type="checkbox"
+                checked={fEnabled}
+                onChange={(e) => setFEnabled(e.target.checked)}
               />
-              <span className={styles.themeLabel}>
-                {t === 'system' ? 'SYSTEM' : t === 'dark' ? 'DARK' : 'LIGHT'}
-              </span>
+              APERTURE PRIORITY
             </label>
-          ))}
-        </div>
-      </fieldset>
-
-      {/* F range */}
-      <fieldset className={styles.modalGroup}>
-        <legend className={styles.modalLegend}>
-          <label className={styles.toggleLabel}>
-            <input
-              type="checkbox"
-              checked={fEnabled}
-              onChange={(e) => setFEnabled(e.target.checked)}
+          </legend>
+          <div className={styles.rangeRow}>
+            <SelectStop
+              label="MIN"
+              value={fLow}
+              options={fOptions}
+              onChange={setFLow}
+              disabled={!fEnabled}
             />
-            APERTURE F
-          </label>
-        </legend>
-        <div className={styles.rangeRow}>
-          <SelectStop
-            label="MIN"
-            value={fLow}
-            options={fOptions}
-            onChange={setFLow}
-            disabled={!fEnabled}
-          />
-          <SelectStop
-            label="MAX"
-            value={fHigh}
-            options={fOptions}
-            onChange={setFHigh}
-            disabled={!fEnabled}
-          />
-        </div>
-      </fieldset>
-
-      {/* SS range */}
-      <fieldset className={styles.modalGroup}>
-        <legend className={styles.modalLegend}>
-          <label className={styles.toggleLabel}>
-            <input
-              type="checkbox"
-              checked={ssEnabled}
-              onChange={(e) => setSSEnabled(e.target.checked)}
+            <SelectStop
+              label="MAX"
+              value={fHigh}
+              options={fOptions}
+              onChange={setFHigh}
+              disabled={!fEnabled}
             />
-            SHUTTER SPEED
-          </label>
-        </legend>
-        <div className={styles.rangeRow}>
-          <SelectStop
-            label="MIN"
-            value={ssLow}
-            options={ssOptions}
-            onChange={setSSLow}
-            disabled={!ssEnabled}
-          />
-          <SelectStop
-            label="MAX"
-            value={ssHigh}
-            options={ssOptions}
-            onChange={setSSHigh}
-            disabled={!ssEnabled}
-          />
-        </div>
-      </fieldset>
+          </div>
+        </fieldset>
 
-      {/* GitHub 링크 */}
-      <a
-        href={GITHUB_ISSUES_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={styles.githubLink}
-      >
-        <GithubIcon />
-        Report issue on GitHub
-      </a>
+        {/* SS range */}
+        <fieldset className={styles.modalGroup}>
+          <legend className={styles.modalLegend}>
+            <label className={styles.toggleLabel}>
+              <input
+                type="checkbox"
+                checked={ssEnabled}
+                onChange={(e) => setSSEnabled(e.target.checked)}
+              />
+              SHUTTER PRIORITY
+            </label>
+          </legend>
+          <div className={styles.rangeRow}>
+            <SelectStop
+              label="FASTEST"
+              value={ssLow}
+              options={ssOptions}
+              onChange={setSSLow}
+              disabled={!ssEnabled}
+            />
+            <SelectStop
+              label="SLOWEST"
+              value={ssHigh}
+              options={ssOptions}
+              onChange={setSSHigh}
+              disabled={!ssEnabled}
+            />
+          </div>
+        </fieldset>
 
-      <footer className={styles.modalFooter}>
-        <button type="button" className={styles.modalBtn} onClick={onClose}>
+        {/* GitHub 링크 */}
+        <a
+          href={GITHUB_ISSUES_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={styles.githubLink}
+        >
+          <GithubIcon />
+          Report issue on GitHub
+        </a>
+      </div>
+      <footer className={modal.actions}>
+        <button type="button" className={modal.action} onClick={onClose}>
           CANCEL
         </button>
         <button
           type="button"
-          className={`${styles.modalBtn} ${styles.modalBtnPrimary}`}
+          className={modal.primary}
           onClick={apply}
         >
           APPLY

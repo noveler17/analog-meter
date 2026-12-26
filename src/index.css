@@ -112,29 +112,6 @@ input {
   user-select: text;
   -webkit-user-select: text;
 }
-dialog {
-  width: min(420px, 94vw);
-  max-height: 90dvh;
-  background: var(--gray-900);
-  color: var(--white);
-  font: 15px/1.45 var(--font-sans);
-  border: 1px solid var(--gray-700);
-  border-radius: 16px;
-}
-dialog::backdrop {
-  background: rgb(0 0 0 / 65%);
-}
-dialog input[type='number'] {
-  display: block;
-  padding: 10px;
-  font-size: 16px;
-  margin-top: 8px;
-  width: 100%;
-}
-dialog button {
-  color: var(--green);
-  font-weight: 600;
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::after,

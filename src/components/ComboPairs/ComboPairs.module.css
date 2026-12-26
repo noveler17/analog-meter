@@ -109,7 +109,7 @@
 .modalGroup {
   border: 1px solid var(--gray-700);
   border-radius: 6px;
-  padding: 8px 12px 12px;
+  padding: 0 12px 8px;
   margin: 0;
 }
 
@@ -140,7 +140,7 @@
 .rangeRow {
   display: flex;
   gap: 12px;
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 .selectLabel {
@@ -159,13 +159,19 @@
 
 .selectInput {
   min-height: var(--touch-target);
-  padding: 0 8px;
+  appearance: none;
+  padding: 0 22px 0 8px;
   background: var(--gray-800);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-size: 5px 5px;
+  background-position: right 13px center, right 8px center;
+  background-repeat: no-repeat;
   color: var(--green);
   border: 1px solid var(--gray-700);
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: var(--size-md);
+  font-size: 16px;
 }
 
 .selectInput:disabled {
@@ -184,7 +190,7 @@
 .themeRow {
   display: flex;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 .themeOption {
@@ -215,7 +221,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 4px;
+  padding: 4px;
+  min-height: var(--touch-target);
   color: var(--gray-300);
   font-family: var(--font-mono);
   font-size: var(--size-xs);
@@ -229,31 +236,6 @@
   color: var(--green);
 }
 
-.modalFooter {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 4px;
-}
-
-.modalBtn {
-  min-height: var(--touch-target);
-  min-width: 88px;
-  padding: 0 16px;
-  background: transparent;
-  color: var(--gray-300);
-  border: 1px solid var(--gray-700);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: var(--size-sm);
-  letter-spacing: 0.08em;
-}
-
-.modalBtnPrimary {
-  color: var(--green);
-  border-color: var(--green);
-  background: var(--green-glow);
-}
 .themeRow {
   flex-wrap: wrap;
 }
