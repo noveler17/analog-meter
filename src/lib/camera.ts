@@ -1,3 +1,4 @@
+import { cameraSettings, estimateEV100, type TrackExposure } from './camera-exposure'
 import { averageLuminance } from './exposure-engine'
 import { sampleRect, type Point } from './geometry'
 
@@ -92,20 +93,26 @@ export async function capture(video: HTMLVideoElement, zoom: number, spot?: Poin
   }
 }
 
-// Some cameras expose changes to automatic exposure. Settings may lag video,
-// so use them only to reject a stale reference, never to infer absolute EV.
-export function exposureSettings(video: HTMLVideoElement) {
+export type ReadingSource = 'camera' | 'reference' | 'relative'
+export type CameraReading = { stops: number; ev: number | null; source: ReadingSource; live: boolean }
+
+export function exposureSettings(video: HTMLVideoElement, phoneAperture?: number | null) {
   const stream = video.srcObject as MediaStream | null
-  const settings = stream?.getVideoTracks()[0]?.getSettings?.() as
-    (MediaTrackSettings & { iso?: number; exposureTime?: number }) | undefined
-  return [settings?.iso, settings?.exposureTime].map(v =>
-    v && v > 0 && Number.isFinite(v) ? v : null)
+  const track = stream?.getVideoTracks()[0]
+  try {
+    return cameraSettings(track?.getSettings?.() as TrackExposure | undefined, phoneAperture)
+  } catch {
+    // A missing metadata API must not prevent relative or reference metering.
+    return cameraSettings(undefined, phoneAperture)
+  }
 }
 
-export function changedExposure(before: (number | null)[], now: (number | null)[]) {
-  return before.some((value, i) => {
-    const current = now[i]
-    if (value === null || current === null) return value !== current
-    return Math.abs(Math.log2(current / value)) > 1 / 3
-  })
+// Start both canvas reads in the same task before waiting for the worker.
+export async function sampleFrame(video: HTMLVideoElement, zoom: number, spot: Point | undefined,
+  live: boolean, settings: ReturnType<typeof cameraSettings>) {
+  const image = !live && spot ? freezePreview(video) : undefined
+  const sample = image && spot ? spotLight(image, spot) : capture(video, zoom, spot, live)
+  const needAverage = (spot || zoom > 1) && settings.aperture && settings.seconds && settings.iso
+  const [light, average] = await Promise.all([sample, needAverage ? capture(video, 1, undefined, true) : sample])
+  return { image, light, estimate: estimateEV100(settings, light, average) }
 }

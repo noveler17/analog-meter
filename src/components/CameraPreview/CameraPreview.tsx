@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { startCamera, capture, freezePreview, spotLight, exposureSettings, changedExposure } from '../../lib/camera'
+import { startCamera, sampleFrame, spotLight, exposureSettings, type CameraReading, type ReadingSource } from '../../lib/camera'
+import { changedExposure } from '../../lib/camera-exposure'
 import { ZONE_ROMAN } from '../../types'
 import { clipping, formatRelativeLight, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
 import type { Point } from '../../lib/geometry'
@@ -15,16 +16,25 @@ type Reading = {
   raw: number
   settings: ReturnType<typeof exposureSettings>
   image?: HTMLCanvasElement
-  revise: (value: number | null) => void
+  estimate: number | null
+  revise: (value: number | null, source: ReadingSource) => void
 }
 type Probe = { point: Point; delta: number }
 type Props = {
-  onRead: (reading: { stops: number; ev: number | null } | null) => void
-  record: (id: number, stops: number, absolute: number | null) => Reading['revise']
+  phoneAperture?: number | null
+  onSessionEnd?: () => void
+  onReady?: () => void
+  onRead: (reading: CameraReading | null) => void
+  record: (id: number, stops: number, absolute: number | null, source: ReadingSource) => Reading['revise']
 }
 
-function describe(raw: number, offset: number | null) {
-  return offset === null ? formatRelativeLight(raw) : '≈ ' + (raw + offset).toFixed(1) + ' EV₁₀₀'
+function readingFor(stops: number, estimate: number | null, offset: number | null, live: boolean): CameraReading {
+  if (offset !== null) return { stops, ev: stops + offset, source: 'reference', live }
+  return { stops, ev: estimate, source: estimate === null ? 'relative' : 'camera', live }
+}
+
+function describe({ stops, ev }: CameraReading) {
+  return ev === null ? formatRelativeLight(stops) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
 }
 
 function describeSpan(probes: Probe[], latitude: number) {
@@ -36,7 +46,7 @@ function describeSpan(probes: Probe[], latitude: number) {
   return summary + (span > latitude ? ', over by ' + (span - latitude).toFixed(1) + ' EV' : ', within film range')
 }
 
-export function CameraPreview({ onRead, record }: Props) {
+export function CameraPreview({ onRead, record, phoneAperture, onSessionEnd, onReady }: Props) {
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: mm, device } = state
   const zoom = Math.max(1, mm / getMainFocalMm(device))
@@ -54,14 +64,16 @@ export function CameraPreview({ onRead, record }: Props) {
   const [expired, setExpired] = useState(false)
   const [referenceOpen, setReferenceOpen] = useState(false)
 
-  const [live, setLive] = useState('')
+  const [live, setLive] = useState<CameraReading | null>(null)
+  const [needsAperture, setNeedsAperture] = useState(false)
   const [compare, setCompare] = useState(false)
   const [probes, setProbes] = useState<Probe[]>([])
   const frozen = useRef<HTMLCanvasElement>(null)
 
   const clearMeasurement = useCallback(() => {
     pending.current = undefined
-    setLive('')
+    setLive(null)
+    setNeedsAperture(false)
     setCompare(false)
     setProbes([])
     setBusy(false)
@@ -75,10 +87,11 @@ export function CameraPreview({ onRead, record }: Props) {
   const endSession = useCallback((message: string) => {
     clearMeasurement()
     setReady(false)
+    onSessionEnd?.()
     setError(message)
     setReference(null)
     setExpired(false)
-  }, [clearMeasurement])
+  }, [clearMeasurement, onSessionEnd])
 
   useEffect(() => {
     if (error) return
@@ -103,6 +116,7 @@ export function CameraPreview({ onRead, record }: Props) {
         if (signal.aborted) return
         player.addEventListener('pause', () => fail('Video paused. Reference cleared.'), { signal })
         setReady(true)
+        onReady?.()
       } catch (err) {
         if (!supported) {
           fail(window.isSecureContext
@@ -123,31 +137,39 @@ export function CameraPreview({ onRead, record }: Props) {
       controller.abort()
       pending.current = undefined
     }
-  }, [error, endSession, supported])
+  }, [error, endSession, supported, onReady])
 
   // Frame size only affects the average, never the spot sample.
   const frame = zone ? null : mm
-  useLayoutEffect(clearMeasurement, [frame, clearMeasurement])
+  useLayoutEffect(clearMeasurement, [frame, phoneAperture, clearMeasurement])
 
   useEffect(() => {
     if (!ready || reading || busy) return
     let stopped = false
     async function sample() {
       try {
-        if (reference && changedExposure(reference.settings, exposureSettings(video.current!))) {
+        const settings = exposureSettings(video.current!, phoneAperture)
+        if (reference && changedExposure(reference.settings, settings)) {
           setReference(null)
           setExpired(true)
-          setLive('')
+          setLive(null)
+          onRead(null)
           return
         }
         const target = zone ? (spot ?? { x: 0.5, y: 0.5 }) : undefined
-        const light = await capture(video.current!, zoom, target, true)
-        if (stopped) return
+        const { light, estimate } = await sampleFrame(video.current!, zoom, target, true, settings)
+        if (stopped || pending.current) return
         const warning = clipping(light)
-        if (notice) setNotice(warning)
-        setLive(warning || describe(previewStops(light), offset))
+        setNotice(warning)
+        const next = warning ? null : readingFor(previewStops(light), estimate, offset, true)
+        setLive(next)
+        setNeedsAperture(!!settings.seconds && !!settings.iso && settings.aperture === null)
+        onRead(next)
       } catch {
-        if (!stopped) setLive('Waiting for frame…')
+        if (stopped || pending.current) return
+        setNotice('Waiting for frame…')
+        setLive(null)
+        onRead(null)
       }
     }
     if (!notice) void sample()
@@ -156,7 +178,7 @@ export function CameraPreview({ onRead, record }: Props) {
       stopped = true
       clearInterval(timer)
     }
-  }, [ready, reading, busy, notice, zoom, zone, spot, offset, reference])
+  }, [ready, reading, busy, notice, zoom, zone, spot, offset, reference, phoneAperture, onRead])
 
   useLayoutEffect(() => {
     if (!compare || !reading?.image || !frozen.current) return
@@ -173,20 +195,19 @@ export function CameraPreview({ onRead, record }: Props) {
     setCompare(false)
     setProbes([])
     setSpot(target)
-    setLive('')
+    setLive(null)
     setBusy(true)
     setNotice('')
     setReading(null)
     onRead(null)
     try {
-      const settings = exposureSettings(video.current)
+      const settings = exposureSettings(video.current, phoneAperture)
       const stale = reference && changedExposure(reference.settings, settings)
       if (stale) {
         setReference(null)
         setExpired(true)
       }
-      const image = target ? freezePreview(video.current) : undefined
-      const light = image && target ? spotLight(image, target) : await capture(video.current, zoom)
+      const { image, light, estimate } = await sampleFrame(video.current, zoom, target, false, settings)
       if (pending.current !== id) return
       if (clipping(light)) {
         setNotice(clipping(light))
@@ -194,16 +215,20 @@ export function CameraPreview({ onRead, record }: Props) {
       }
       const raw = previewStops(light)
       const timestamp = Date.now()
-      const absolute = stale || offset === null ? null : raw + offset
-      const revise = record(timestamp, raw, absolute)
-      setReading({ raw, image, settings, revise })
-      onRead({ stops: raw, ev: absolute })
+      const next = readingFor(raw, estimate, stale ? null : offset, false)
+      const revise = record(timestamp, raw, next.ev, next.source)
+      setNeedsAperture(!!settings.seconds && !!settings.iso && settings.aperture === null)
+      setReading({ raw, image, settings, estimate, revise })
+      onRead(next)
     } catch {
       if (pending.current === id) {
         endSession('Frame unavailable. Retry and check your reference.')
       }
     } finally {
-      if (pending.current === id) setBusy(false)
+      if (pending.current === id) {
+        pending.current = undefined
+        setBusy(false)
+      }
     }
   }
 
@@ -230,9 +255,9 @@ export function CameraPreview({ onRead, record }: Props) {
   const comparison = delta !== undefined
     ? 'Zone ' + ZONE_ROMAN[zoneAt(delta)] + ' (' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + ' EV)'
     : 'Tap to compare'
-  const status = notice || (compare ? comparison : busy ? 'Reading…' : reading
-    ? 'Held ' + describe(reading.raw, offset)
-    : 'Live ' + (live || 'Waiting…'))
+  const current = reading ? readingFor(reading.raw, reading.estimate, offset, false) : live
+  const status = notice || (compare ? comparison : busy ? 'Reading…' :
+    current ? (current.live ? 'Live ' : 'Held ') + describe(current) : 'Live Waiting…')
   return (
     <>
       <div
@@ -279,11 +304,11 @@ export function CameraPreview({ onRead, record }: Props) {
                 </div>
               </div>
             ) : spot && <SpotMeter {...spot} zone={state.selectedZone} />}
+            {reading && zone && !compare && (
+              <button className={styles.compare} onClick={() => setCompare(true)}>Compare</button>
+            )}
             {reading && (
-              <button className={styles.resume} onClick={() => {
-                if (zone && !compare) setCompare(true)
-                else clearMeasurement()
-              }}>{zone && !compare ? 'Compare' : 'Resume live'}</button>
+              <button className={styles.resume} onClick={clearMeasurement}>Resume live</button>
             )}
             <output className={styles.status} aria-live="off">{status}</output>
           </>
@@ -321,8 +346,10 @@ export function CameraPreview({ onRead, record }: Props) {
           </div>
           <small>
             {compare ? describeSpan(probes, state.gear.latitude) :
-              offset !== null ? 'Auto exposure can affect the EV estimate' :
+              current?.source === 'reference' ? 'Reference estimate (auto exposure may vary)' :
+              current?.source === 'camera' ? 'Camera estimate (unverified)' :
               expired ? 'Camera exposure changed. Set a new reference' :
+              current && needsAperture ? 'Confirm phone aperture in Settings' :
               reading ? (zone ? 'Choose a target zone or compare spots' : 'Tap to measure again or resume live') :
               zone ? 'Tap a spot or meter the center' : 'Tap to meter the ' + zoom.toFixed(1) + '× frame'}
           </small>
@@ -332,9 +359,11 @@ export function CameraPreview({ onRead, record }: Props) {
               onClose={() => setReferenceOpen(false)}
               onApply={(value) => {
                 setExpired(false)
-                setReference(value === null ? null : { offset: value - reading.raw, settings: reading.settings })
-                onRead({ stops: reading.raw, ev: value })
-                reading.revise(value)
+                const calibration = value === null ? null : { offset: value - reading.raw, settings: reading.settings }
+                setReference(calibration)
+                const next = readingFor(reading.raw, reading.estimate, calibration?.offset ?? null, false)
+                onRead(next)
+                reading.revise(next.ev, next.source)
                 setReferenceOpen(false)
               }}
             />

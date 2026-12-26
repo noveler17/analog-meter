@@ -5,18 +5,21 @@ interface ModalProps {
   title: string
   onClose: () => void
   children: ReactNode
+  initialFocus?: 'close' | 'field'
 }
 
-export function Modal({ title, onClose, children }: ModalProps) {
+export function Modal({ title, onClose, children, initialFocus = 'field' }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    const input = dialog.querySelector<HTMLInputElement>('input[type=text], input[type=number]')
-    input?.focus()
-    input?.select()
+    if (initialFocus === 'field') {
+      const input = dialog.querySelector<HTMLInputElement>('input[type=text], input[type=number]')
+      input?.focus()
+      input?.select()
+    }
     return () => dialog.close()
-  }, [])
+  }, [initialFocus])
 
   return (
     <dialog

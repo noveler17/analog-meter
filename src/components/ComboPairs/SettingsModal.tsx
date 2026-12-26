@@ -1,19 +1,15 @@
+import { useState } from 'react'
 import { restoreGear, scales, type Gear } from '../../lib/gear'
+import { sameGear, sameRange } from '../../state/presets'
 import { useAppState } from '../../state/context'
-// AnalogMeter — Settings Modal (Priority 범위 + Theme + GitHub 링크).
-// 기존 PrioritySettingsModal에서 확장: 테마 선택과 GitHub 이슈 링크 추가.
-
-import { useMemo, useState } from 'react'
-import { F_STOP_VALUES, SHUTTER_VALUES } from '../../tokens'
-import type { FRange, FStop, SSRange, ShutterSpeed } from '../../types'
-import {
-  formatAperture,
-  formatShutter,
-} from '../../lib/exposure-engine'
+import type { FRange, SSRange } from '../../types'
+import { formatAperture, formatShutter } from '../../lib/exposure-engine'
 import type { Theme } from '../../state/appState'
 import { Modal } from '../Modal'
+import { PresetPanel } from '../Presets/PresetPanel'
 import modal from '../Modal.module.css'
 import styles from './ComboPairs.module.css'
+import settings from './SettingsModal.module.css'
 
 const GITHUB_ISSUES_URL = 'https://github.com/noveler17/analog-meter/issues'
 
@@ -24,6 +20,17 @@ interface SettingsModalProps {
   onApply: (f: FRange | null, ss: SSRange | null, gear: Gear) => void
   onThemeChange: (t: Theme) => void
   onClose: () => void
+  onLoad: (id: string) => void
+  activePresetName?: string
+  phoneAperture?: number
+  onPhoneApertureChange?: (value: number | undefined) => void
+}
+
+// Distances between stops are ratios. Both scales always contain their endpoints.
+function fitRange([a, b]: FRange, stops: number[]): FRange {
+  const nearest = (target: number) => stops.reduce((best, v) =>
+    Math.abs(Math.log2(v / target)) < Math.abs(Math.log2(best / target)) ? v : best)
+  return [nearest(a), nearest(b)]
 }
 
 export function SettingsModal({
@@ -33,128 +40,63 @@ export function SettingsModal({
   onApply,
   onThemeChange,
   onClose,
+  onLoad,
+  activePresetName,
+  phoneAperture,
+  onPhoneApertureChange,
 }: SettingsModalProps) {
   const state = useAppState()
+  const [panel, setPanel] = useState<'save' | 'load' | null>(null)
   const [gear, setGear] = useState(state.gear)
+  const [draftTheme, setDraftTheme] = useState(theme)
+  const [phone, setPhone] = useState(phoneAperture)
+  const [validPhone, setValidPhone] = useState(true)
+  const [fEnabled, setFEnabled] = useState(priorityF !== null)
+  const [fDraft, setFDraft] = useState<FRange>(priorityF ?? [1.8, 4])
+  const [ssEnabled, setSSEnabled] = useState(prioritySS !== null)
+  const [ssDraft, setSSDraft] = useState<SSRange>(prioritySS ?? [1 / 2000, 1 / 100])
+
   const { apertures, times } = scales(gear.divisions)
   const lens = apertures.map(v => ({ v, label: formatAperture(v) }))
   const shutter = [...times].reverse().map(v => ({ v, label: formatShutter(v) }))
   const stops = Array.from({ length: 21 }, (_, v) => ({ v, label: v ? v + ' EV' : 'Off' }))
-  const [draftTheme, setDraftTheme] = useState(theme)
-  const [fEnabled, setFEnabled] = useState<boolean>(priorityF !== null)
-  const [fLow, setFLow] = useState<FStop>(priorityF?.[0] ?? F_STOP_VALUES[3])
-  const [fHigh, setFHigh] = useState<FStop>(priorityF?.[1] ?? F_STOP_VALUES[10])
-  const [ssEnabled, setSSEnabled] = useState<boolean>(prioritySS !== null)
-  const [ssLow, setSSLow] = useState<ShutterSpeed>(
-    prioritySS?.[0] ?? 1 / 2000,
-  )
-  const [ssHigh, setSSHigh] = useState<ShutterSpeed>(
-    prioritySS?.[1] ?? 1 / 100,
-  )
-
-  const fOptions = useMemo(() => F_STOP_VALUES.map((v) => ({ v, label: formatAperture(v) })), [])
-  const ssOptions = useMemo(
-    () => [...SHUTTER_VALUES].reverse().map((v) => ({ v, label: formatShutter(v) })),
-    [],
-  )
+  const fOptions = lens.filter(({ v }) => v >= gear.wide && v <= gear.narrow)
+  const ssOptions = shutter.filter(({ v }) => v >= gear.fastest && v <= gear.slowest)
+  const fFit = fitRange(fDraft, fOptions.map(o => o.v))
+  const ssFit = fitRange(ssDraft, ssOptions.map(o => o.v))
+  // Preserve legacy preferences on unrelated edits, even when they miss a physical stop.
+  const stepsChanged = gear.divisions !== state.gear.divisions
+  const fChanged = stepsChanged || gear.wide !== state.gear.wide || gear.narrow !== state.gear.narrow
+  const ssChanged = stepsChanged || gear.fastest !== state.gear.fastest || gear.slowest !== state.gear.slowest
+  const fRange = fChanged || !sameRange(priorityF, fDraft) ? fFit : fDraft
+  const ssRange = ssChanged || !sameRange(prioritySS, ssDraft) ? ssFit : ssDraft
+  const f = fEnabled ? fRange : null
+  const ss = ssEnabled ? ssRange : null
+  const phoneChanged = onPhoneApertureChange && (!validPhone || phone !== phoneAperture)
+  const dirty = draftTheme !== theme || phoneChanged ||
+    !sameRange(f, priorityF) || !sameRange(ss, prioritySS) ||
+    !sameGear(gear, state.gear)
 
   const apply = () => {
-    const fRange: FRange | null = fEnabled
-      ? ([Math.min(fLow, fHigh), Math.max(fLow, fHigh)] as FRange)
-      : null
-    const ssRange: SSRange | null = ssEnabled
-      ? ([Math.min(ssLow, ssHigh), Math.max(ssLow, ssHigh)] as SSRange)
-      : null
     onThemeChange(draftTheme)
-    onApply(fRange, ssRange, restoreGear(gear))
+    onPhoneApertureChange?.(phone)
+    onApply(f, ss, restoreGear(gear))
   }
 
+  if (panel) return <PresetPanel mode={panel} onLoad={onLoad} onClose={onClose} />
+
   return (
-    <Modal title="SETTINGS" onClose={onClose}>
+    <Modal title="SETTINGS" onClose={onClose} initialFocus="close">
+      <section className={settings.presets} aria-label="Presets">
+        <div>
+          <strong>Presets</strong>
+          {activePresetName && <span title={activePresetName}>{activePresetName}</span>}
+        </div>
+        <button type="button" disabled={dirty} onClick={() => setPanel('save')}>Save</button>
+        <button type="button" disabled={dirty || !state.presets.length} onClick={() => setPanel('load')}>Load</button>
+      </section>
+      {dirty && <p className={modal.hint}>Apply or cancel changes before using presets.</p>}
       <div className={modal.body}>
-        {/* Theme */}
-        <fieldset className={styles.modalGroup}>
-          <legend className={styles.modalLegend}>
-            <span className={styles.modalGroupTitle}>THEME</span>
-          </legend>
-          <div className={styles.themeRow}>
-            {(['system', 'dark', 'light'] as const).map((t) => (
-              <label key={t} className={styles.themeOption}>
-                <input
-                  type="radio"
-                  name="theme"
-                  value={t}
-                  checked={draftTheme === t}
-                  onChange={() => setDraftTheme(t)}
-                />
-                <span className={styles.themeLabel}>
-                  {t === 'system' ? 'SYSTEM' : t === 'dark' ? 'DARK' : 'LIGHT'}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        {/* F range */}
-        <fieldset className={styles.modalGroup}>
-          <legend className={styles.modalLegend}>
-            <label className={styles.toggleLabel}>
-              <input
-                type="checkbox"
-                checked={fEnabled}
-                onChange={(e) => setFEnabled(e.target.checked)}
-              />
-              APERTURE PRIORITY
-            </label>
-          </legend>
-          <div className={styles.rangeRow}>
-            <SelectStop
-              label="MIN"
-              value={fLow}
-              options={fOptions}
-              onChange={setFLow}
-              disabled={!fEnabled}
-            />
-            <SelectStop
-              label="MAX"
-              value={fHigh}
-              options={fOptions}
-              onChange={setFHigh}
-              disabled={!fEnabled}
-            />
-          </div>
-        </fieldset>
-
-        {/* SS range */}
-        <fieldset className={styles.modalGroup}>
-          <legend className={styles.modalLegend}>
-            <label className={styles.toggleLabel}>
-              <input
-                type="checkbox"
-                checked={ssEnabled}
-                onChange={(e) => setSSEnabled(e.target.checked)}
-              />
-              SHUTTER PRIORITY
-            </label>
-          </legend>
-          <div className={styles.rangeRow}>
-            <SelectStop
-              label="FASTEST"
-              value={ssLow}
-              options={ssOptions}
-              onChange={setSSLow}
-              disabled={!ssEnabled}
-            />
-            <SelectStop
-              label="SLOWEST"
-              value={ssHigh}
-              options={ssOptions}
-              onChange={setSSHigh}
-              disabled={!ssEnabled}
-            />
-          </div>
-        </fieldset>
-
         <fieldset className={styles.modalGroup}>
           <legend className={styles.modalGroupTitle}>CAMERA &amp; LENS</legend>
           <div className={styles.rangeRow}>
@@ -182,12 +124,15 @@ export function SettingsModal({
             <SelectStop label="LONGEST" options={shutter} value={gear.slowest}
               onChange={slowest => setGear({ ...gear, slowest, fastest: Math.min(slowest, gear.fastest) })} />
           </div>
-          <p className={modal.hint}>These limits exclude pairs. Recheck them after changing steps. Priority only highlights matches.</p>
+          <p className={modal.hint}>Hold keeps your chosen aperture or shutter speed as light changes. Limits exclude unavailable pairs.</p>
           <label className={styles.toggleLabel}>
             <input type="checkbox" checked={gear.bulb && gear.hold === 'aperture'}
               disabled={gear.hold === 'shutter'} onChange={e => setGear({ ...gear, bulb: e.target.checked })} />
             Bulb beyond dial (aperture only)
           </label>
+        </fieldset>
+        <fieldset className={styles.modalGroup}>
+          <legend className={styles.modalGroupTitle}>FILTER &amp; FILM</legend>
           <div className={styles.rangeRow}>
             <SelectStop label="ND FILTER" options={stops} value={gear.nd}
               onChange={nd => setGear({ ...gear, nd })} />
@@ -195,6 +140,116 @@ export function SettingsModal({
               onChange={latitude => setGear({ ...gear, latitude })} />
           </div>
           <p className={modal.hint}>Meter without the filter. Film latitude checks the span in Compare.</p>
+        </fieldset>
+
+        {onPhoneApertureChange && (
+          <fieldset className={styles.modalGroup}>
+            <legend className={styles.modalGroupTitle}>PHONE METER</legend>
+            <label className={modal.field}>
+              Phone lens aperture
+              <input
+                type="number" inputMode="decimal" min="0.7" max="32" step="any"
+                defaultValue={phoneAperture} placeholder="Optional, e.g. 1.8" className={modal.input}
+                aria-invalid={!validPhone}
+                onChange={({ currentTarget }) => {
+                  setValidPhone(currentTarget.validity.valid)
+                  setPhone(currentTarget.value ? currentTarget.valueAsNumber : undefined)
+                }}
+              />
+            </label>
+            {!validPhone && <p role="alert">Enter an f-number from 0.7 to 32 or leave blank.</p>}
+            <p className={modal.hint}>Use the active phone lens only. Estimates require browser ISO and exposure time. Cleared when you exit Camera.</p>
+          </fieldset>
+        )}
+        <div>
+          <strong>Preferred ranges</strong>
+          <p className={modal.hint}>Priority ranks and highlights matches. Other pairs stay available. Recheck ranges after changing gear.</p>
+        </div>
+        {/* F range */}
+        <fieldset className={styles.modalGroup}>
+          <legend className={styles.modalLegend}>
+            <label className={styles.toggleLabel}>
+              <input
+                type="checkbox"
+                checked={fEnabled}
+                onChange={(e) => setFEnabled(e.target.checked)}
+              />
+              APERTURE PRIORITY
+            </label>
+          </legend>
+          <div className={styles.rangeRow}>
+            <SelectStop
+              label="MIN"
+              value={fRange[0]}
+              options={fOptions}
+              formatLegacy={formatAperture}
+              onChange={v => setFDraft([v, Math.max(v, fFit[1])])}
+              disabled={!fEnabled}
+            />
+            <SelectStop
+              label="MAX"
+              value={fRange[1]}
+              options={fOptions}
+              formatLegacy={formatAperture}
+              onChange={v => setFDraft([Math.min(v, fFit[0]), v])}
+              disabled={!fEnabled}
+            />
+          </div>
+        </fieldset>
+
+        {/* SS range */}
+        <fieldset className={styles.modalGroup}>
+          <legend className={styles.modalLegend}>
+            <label className={styles.toggleLabel}>
+              <input
+                type="checkbox"
+                checked={ssEnabled}
+                onChange={(e) => setSSEnabled(e.target.checked)}
+              />
+              SHUTTER PRIORITY
+            </label>
+          </legend>
+          <div className={styles.rangeRow}>
+            <SelectStop
+              label="FASTEST"
+              value={ssRange[0]}
+              options={ssOptions}
+              formatLegacy={formatShutter}
+              onChange={v => setSSDraft([v, Math.max(v, ssFit[1])])}
+              disabled={!ssEnabled}
+            />
+            <SelectStop
+              label="SLOWEST"
+              value={ssRange[1]}
+              options={ssOptions}
+              formatLegacy={formatShutter}
+              onChange={v => setSSDraft([Math.min(v, ssFit[0]), v])}
+              disabled={!ssEnabled}
+            />
+          </div>
+        </fieldset>
+
+        {/* Theme */}
+        <fieldset className={styles.modalGroup}>
+          <legend className={styles.modalLegend}>
+            <span className={styles.modalGroupTitle}>THEME</span>
+          </legend>
+          <div className={styles.themeRow}>
+            {(['system', 'dark', 'light'] as const).map((t) => (
+              <label key={t} className={styles.themeOption}>
+                <input
+                  type="radio"
+                  name="theme"
+                  value={t}
+                  checked={draftTheme === t}
+                  onChange={() => setDraftTheme(t)}
+                />
+                <span className={styles.themeLabel}>
+                  {t === 'system' ? 'SYSTEM' : t === 'dark' ? 'DARK' : 'LIGHT'}
+                </span>
+              </label>
+            ))}
+          </div>
         </fieldset>
 
         {/* GitHub 링크 */}
@@ -215,6 +270,7 @@ export function SettingsModal({
         <button
           type="button"
           className={modal.primary}
+          disabled={!!onPhoneApertureChange && !validPhone}
           onClick={apply}
         >
           APPLY
@@ -230,9 +286,10 @@ interface SelectStopProps {
   options: { v: number; label: string }[]
   onChange: (v: number) => void
   disabled?: boolean
+  formatLegacy?: (v: number) => string
 }
 
-function SelectStop({ label, value, options, onChange, disabled }: SelectStopProps) {
+function SelectStop({ label, value, options, onChange, disabled, formatLegacy }: SelectStopProps) {
   return (
     <label className={styles.selectLabel}>
       <span className={styles.selectCaption}>{label}</span>
@@ -242,6 +299,9 @@ function SelectStop({ label, value, options, onChange, disabled }: SelectStopPro
         onChange={(e) => onChange(Number(e.target.value))}
         disabled={disabled}
       >
+        {formatLegacy && !options.some(o => o.v === value) && (
+          <option disabled value={value}>{formatLegacy(value)} (saved)</option>
+        )}
         {options.map((o) => (
           <option key={o.v} value={o.v}>
             {o.label}

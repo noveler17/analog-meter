@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CameraPreview } from './components/CameraPreview/CameraPreview'
 import { ManualMeter } from './components/ManualMeter'
 import { ComboPairsList } from './components/ComboPairs/ComboPairsList'
 import { ISODial } from './components/Dials/ISODial'
 import { ECDial } from './components/Dials/ECDial'
-import { PresetPanel } from './components/Presets/PresetPanel'
+import type { CameraReading, ReadingSource } from './lib/camera'
 import { AppStateProvider } from './state/appState'
 import { useAppState } from './state/context'
 import { useMeterLog } from './state/useMeterLog'
@@ -18,8 +18,15 @@ function AppShell() {
   const [camera, setCamera] = useState(false)
   const [selection, setSelection] = useState<number | null>(null)
   const [manual, setManual] = useState(12)
-  const [reading, setReading] = useState<{ stops: number; ev: number | null } | null>(null)
-  const [panel, setPanel] = useState<'save' | 'load' | null>(null)
+  const [reading, setReading] = useState<CameraReading | null>(null)
+  const [phoneAperture, setPhoneAperture] = useState<number>()
+  const [connected, setConnected] = useState(false)
+  const cameraReady = useCallback(() => setConnected(true), [])
+  const endSession = useCallback(() => {
+    setConnected(false)
+    setPhoneAperture(undefined)
+    setReading(null)
+  }, [])
   const zone = camera && state.zoneSysEnabled ? state.selectedZone : undefined
   const raw = camera ? reading?.ev ?? null : manual
   const ev = raw === null ? null : exposureEV(raw, state.iso, state.ec, zone) - state.gear.nd
@@ -31,20 +38,21 @@ function AppShell() {
   const pairs = ev === null ? [] : combinations(ev)
 
   // Reference edits belong to the exposure as captured, even after a dial change.
-  function record(id: number, stops: number, absolute: number | null) {
+  function record(id: number, stops: number, absolute: number | null, source: ReadingSource) {
     const mode = zone === undefined
       ? state.focalLength35mm + ' mm, EC ' + state.ec
       : 'Spot → Zone ' + ZONE_ROMAN[zone]
-    function write(value: number | null, replaceOnly: boolean) {
+    function write(value: number | null, replaceOnly: boolean, origin: ReadingSource) {
       const pair = value === null ? null : activePair(
         combinations(exposureEV(value, state.iso, state.ec, zone) - state.gear.nd), selection, state.gear.hold)
       const label = value === null ? formatRelativeLight(stops) : '≈ ' + value.toFixed(1) + ' EV₁₀₀'
       const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : value === null ? 'Relative only' : 'Out of range'
       const nd = state.gear.nd ? ', ND ' + state.gear.nd : ''
-      log.update({ id, value: label + ', ISO ' + state.iso, detail: mode + nd + ', ' + settings }, replaceOnly)
+      const method = origin === 'camera' ? 'Camera estimate' : origin === 'reference' ? 'Reference estimate' : ''
+      log.update({ id, value: label + ', ISO ' + state.iso, detail: [method, mode + nd, settings].filter(Boolean).join(', ') }, replaceOnly)
     }
-    write(absolute, false)
-    return (value: number | null) => write(value, true)
+    write(absolute, false, source)
+    return (value: number | null, next: ReadingSource) => write(value, true, next)
   }
 
   useEffect(() => {
@@ -79,26 +87,21 @@ function AppShell() {
         <nav className={styles.modes} aria-label="Meter mode">
           <button aria-pressed={!camera} onClick={() => {
             setCamera(false)
-            setReading(null)
+            endSession()
           }}>
-            Manual<span>EV</span>
+            Manual EV
           </button>
-          <button aria-pressed={camera && !state.zoneSysEnabled} onClick={() => {
-            state.setZoneSysEnabled(false)
-            setCamera(true)
-          }}>
-            Camera<span>Average</span>
-          </button>
-          <button aria-pressed={camera && state.zoneSysEnabled} onClick={() => {
-            state.setZoneSysEnabled(true)
-            setCamera(true)
-          }}>
-            Zone System<span>Spot</span>
-          </button>
+          <button aria-pressed={camera} onClick={() => setCamera(true)}>Camera</button>
         </nav>
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
         {camera ? (
-          <CameraPreview onRead={setReading} record={record} />
+          <CameraPreview
+            onRead={setReading}
+            record={record}
+            phoneAperture={phoneAperture}
+            onReady={cameraReady}
+            onSessionEnd={endSession}
+          />
         ) : (
           <ManualMeter value={manual} change={setManual} />
         )}
@@ -109,16 +112,11 @@ function AppShell() {
           setSelection={setSelection}
           pairs={pairs}
           ev={ev}
-          relative={camera ? reading?.stops : undefined}
+          reading={reading}
+          camera={camera}
+          phoneAperture={phoneAperture}
+          onPhoneApertureChange={connected ? setPhoneAperture : undefined}
           onLogClick={() => setShowLog(true)}
-          priorityF={state.priorityF}
-          prioritySS={state.prioritySS}
-          onChangePriority={state.setPriority}
-          presetCount={state.presets.length}
-          onSaveClick={() => setPanel('save')}
-          onLoadClick={() => setPanel('load')}
-          theme={state.theme}
-          onThemeChange={state.setTheme}
         />
         <footer className={styles.dialStack}>
           <ISODial value={state.iso} onChange={state.setISO} />
@@ -131,16 +129,6 @@ function AppShell() {
             </small>
           )}
         </footer>
-        {panel && (
-          <PresetPanel
-            onLoad={(id) => {
-              setSelection(null)
-              state.loadPreset(id)
-            }}
-            mode={panel}
-            onClose={() => setPanel(null)}
-          />
-        )}
       </main>
     </div>
   )
