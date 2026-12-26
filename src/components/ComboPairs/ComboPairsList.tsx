@@ -20,8 +20,6 @@ interface ComboPairsListProps {
   starting: boolean
   camera: boolean
   reading: CameraReading | null
-  phoneAperture?: number
-  onPhoneApertureChange?: (value: number | undefined) => void
   onLogClick: () => void
   ev: number | null
 }
@@ -34,16 +32,12 @@ export function ComboPairsList({
   starting,
   camera,
   reading,
-  phoneAperture,
-  onPhoneApertureChange,
   onLogClick,
 }: ComboPairsListProps) {
   const { t } = useLocale()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const state = useAppState()
-  const { gear, priorityF, prioritySS, zoneSysEnabled } = state
-  const referenceStep = reading?.needsAperture ? t.settings + ' → ' + t.phone :
-    reading?.live ? (zoneSysEnabled ? t.center : t.measure) + ' → ' + t.reference : t.reference
+  const { gear, priorityF, prioritySS } = state
   const preset = state.presets.find(p => p.id === state.activePresetId)
   const activePresetName = presetLabel(preset, state, t.edited)
   const [timer, setTimer] = useState<number | null>(null)
@@ -76,32 +70,18 @@ export function ComboPairsList({
     state.setPriority(priorityF, prioritySS, { ...gear, hold: next })
   }
 
-  let caption = gear.nd ? '' : t.pairCount(pairs.length)
+  let caption = gear.nd ? '' : camera ? (reading?.source === 'reference' ? t.logReference : t.logCamera) : t.pairCount(pairs.length)
   if ((priorityF || prioritySS) && !hasMatch) caption = t.noPriority
   if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' ' + t.rangeError
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
     <section className={starting ? styles.launchTools : styles.comboSection} aria-label={t.combinations}>
-      <header className={styles.header} aria-label={t.tools}>
-        {camera ? (
-          <div className={styles.pattern} role="group" aria-label={t.pattern}>
-            <button aria-pressed={!zoneSysEnabled} onClick={() => state.setZoneSysEnabled(false)}>{t.average}</button>
-            <button aria-pressed={zoneSysEnabled} onClick={() => state.setZoneSysEnabled(true)}>{t.zoneSpot}</button>
-          </div>
-        ) : (
-          <strong>{activePresetName ?? (starting ? '' : t.manualCalc)}</strong>
-        )}
+      {!camera && <header className={styles.header} aria-label={t.tools}>
+        <strong>{activePresetName ?? (starting ? '' : t.manualCalc)}</strong>
         <button onClick={onLogClick}><ControlIcon name="log" />{t.log}</button>
         <button onClick={() => setSettingsOpen(true)}><ControlIcon name="settings" />{t.settings}</button>
-      </header>
-      {!starting && (ev === null && reading ? (
-        <div className={styles.feature} data-empty role="status" aria-live={reading?.live ? 'off' : 'polite'}>
-          <span className={styles.relative}>
-            <small>{t.relative}</small>
-            {referenceStep}
-          </span>
-        </div>
-      ) : active ? (
+      </header>}
+      {!starting && (active ? (
         <output className={styles.feature} aria-live={reading?.live ? 'off' : 'polite'}>
           <div>
             <button className={styles.axis} aria-pressed={!byTime} aria-label={t.lockAperture + ' ' + active.apertureLabel}
@@ -135,14 +115,6 @@ export function ComboPairsList({
         </div>
       ))}
       {timer !== null && <ExposureTimer seconds={timer} onClose={() => setTimer(null)} />}
-      {!starting && ev === null && (
-        <div className={styles.emptyState}>
-          {!reading ? t.manualAlternative :
-            reading.needsAperture ? t.needAperture :
-            reading.live ? t.incomplete :
-            t.needReference}
-        </div>
-      )}
       {ev !== null && !active && (
         <div className={styles.emptyState}>
           {limited ? t.limits : ev > 0
@@ -194,9 +166,6 @@ export function ComboPairsList({
             setSelection(null)
             state.loadPreset(id)
           }}
-          needsAperture={reading?.needsAperture}
-          phoneAperture={phoneAperture}
-          onPhoneApertureChange={onPhoneApertureChange}
           theme={state.theme}
           onApply={(f, ss, next) => {
             if (!sameRange(f, priorityF) || !sameRange(ss, prioritySS)) {

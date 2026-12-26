@@ -12,7 +12,6 @@ import { AppStateProvider } from './state/appState'
 import { useAppState } from './state/context'
 import { useMeterLog } from './state/useMeterLog'
 import { MeterLog } from './components/MeterLog'
-import { ZONE_ROMAN } from './types'
 import { activePair, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
 import styles from './App.module.css'
 
@@ -25,22 +24,13 @@ function AppShell() {
   const [selection, setSelection] = useState<number | null>(null)
   const [manual, setManual] = useState(12)
   const [reading, setReading] = useState<CameraReading | null>(null)
-  const [phoneAperture, setPhoneAperture] = useState<number>()
-  // Missing metadata in a single frame does not end the active lens session.
-  const [phoneSupported, setPhoneSupported] = useState(false)
   const receiveReading = useCallback((next: CameraReading | null) => {
-    if (next?.needsAperture) setPhoneSupported(true)
     setReading(previous => {
       if (previous?.live && next?.live && previous.ev === next.ev &&
           previous.stops === next.stops && previous.source === next.source &&
           previous.needsAperture === next.needsAperture) return previous
       return next
     })
-  }, [])
-  const endSession = useCallback(() => {
-    setPhoneSupported(false)
-    setPhoneAperture(undefined)
-    setReading(null)
   }, [])
   const zone = camera && state.zoneSysEnabled ? state.selectedZone : undefined
   const raw = mode === 'manual' ? manual : reading?.ev ?? null
@@ -60,7 +50,7 @@ function AppShell() {
       log.update(logEntry({
         id, stops, ev: value, source: origin, pair,
         iso: state.iso, ei: state.expiry ? state.ei : undefined, nd: state.gear.nd,
-        area: zone === undefined ? { mm: state.focalLength35mm, ec: state.ec } : { zone },
+        area: zone === undefined ? { mm: state.focalLength35mm, ec: state.ec, portrait: state.portrait } : { zone },
       }), replaceOnly)
     }
     write(absolute, false, source)
@@ -77,6 +67,45 @@ function AppShell() {
     mq.addEventListener('change', apply)
     return () => mq.removeEventListener('change', apply)
   }, [state.theme])
+
+  const source = (
+    <div className={styles.source}>
+      {!starting && <FilmButton />}
+      <nav className={styles.modes} aria-label={t.mode}>
+        <button aria-pressed={mode === 'manual'} onClick={() => {
+          setMode('manual')
+          setReading(null)
+        }}>
+          {t.manual}
+        </button>
+        <button aria-pressed={camera} onClick={() => setMode('camera')}>
+          {starting && <ControlIcon name="camera" size={22} />}
+          {t.camera}
+        </button>
+      </nav>
+    </div>
+  )
+  const combinationsPanel = (
+    <ComboPairsList
+      selection={selection}
+      setSelection={setSelection}
+      pairs={pairs}
+      ev={ev}
+      reading={reading}
+      starting={starting}
+      camera={camera}
+      onLogClick={() => setShowLog(true)}
+    />
+  )
+
+  if (camera) return (
+    <div className={styles.app} data-camera>
+      <CameraPreview current={reading} onRead={receiveReading} record={record}
+        source={source} log={log} clearSelection={() => setSelection(null)}>
+        {combinationsPanel}
+      </CameraPreview>
+    </div>
+  )
 
   return (
     <div className={starting ? styles.launch : styles.app}>
@@ -97,56 +126,14 @@ function AppShell() {
           AnalogMeter
         </header>}
         {starting && <FilmStart />}
-        <div className={styles.source}>
-          {!starting && <FilmButton />}
-          <nav className={styles.modes} aria-label={t.mode}>
-            <button aria-pressed={mode === 'manual'} onClick={() => {
-              setMode('manual')
-              endSession()
-            }}>
-              {t.manual}
-            </button>
-            <button aria-pressed={camera} onClick={() => setMode('camera')}>
-              {starting && <ControlIcon name="camera" size={22} />}
-              {t.camera}
-            </button>
-          </nav>
-        </div>
+        {source}
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
-        {starting ? null : camera ? (
-          <CameraPreview
-            current={reading}
-            onRead={receiveReading}
-            record={record}
-            phoneAperture={phoneAperture}
-            onSessionEnd={endSession}
-          />
-        ) : (
-          <ManualMeter value={manual} change={setManual} />
-        )}
+        {!starting && <ManualMeter value={manual} change={setManual} />}
       </section>
       <main className={styles.rightPanel}>
-        <ComboPairsList
-          selection={selection}
-          setSelection={setSelection}
-          pairs={pairs}
-          ev={ev}
-          reading={reading}
-          starting={starting}
-          camera={camera}
-          phoneAperture={phoneAperture}
-          onPhoneApertureChange={phoneSupported ? setPhoneAperture : undefined}
-          onLogClick={() => setShowLog(true)}
-        />
+        {combinationsPanel}
         {!starting && <footer className={styles.dialStack}>
-          {zone === undefined ? (
-            <ECDial value={state.ec} onChange={state.setEC} />
-          ) : (
-            <small>
-              {t.zone} {ZONE_ROMAN[zone]} ({zone - 5 > 0 ? '+' : ''}
-              {zone - 5} EV), {t.pausedEC}
-            </small>
-          )}
+          <ECDial value={state.ec} onChange={state.setEC} />
         </footer>}
       </main>
     </div>

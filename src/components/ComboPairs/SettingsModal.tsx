@@ -23,9 +23,7 @@ interface SettingsModalProps {
   onClose: () => void
   onLoad: (id: string) => void
   activePresetName?: string
-  needsAperture?: boolean
-  phoneAperture?: number
-  onPhoneApertureChange?: (value: number | undefined) => void
+  inline?: boolean
 }
 
 // Distances between stops are ratios. Both scales always contain their endpoints.
@@ -65,16 +63,12 @@ interface FormProps extends SettingsModalProps {
 
 function SettingsForm({
   priorityF, prioritySS, onApply, onThemeChange, onClose, activePresetName,
-  needsAperture, phoneAperture, onPhoneApertureChange,
+  inline,
   language, setLanguage, draftTheme, setDraftTheme, openPanel, returnToApp,
 }: FormProps) {
-  const { t, changeLanguage } = useLocale()
+  const { t, changeLanguage, choice } = useLocale()
   const state = useAppState()
   const [gear, setGear] = useState(state.gear)
-  const [phoneText, setPhoneText] = useState(phoneAperture?.toString() ?? '')
-  const [phoneOpen, setPhoneOpen] = useState(false)
-  const phone = phoneText === '' ? undefined : Number(phoneText)
-  const [validPhone, setValidPhone] = useState(true)
   const [fEnabled, setFEnabled] = useState(priorityF !== null)
   const [fDraft, setFDraft] = useState<FRange>(priorityF ?? [1.8, 4])
   const [ssEnabled, setSSEnabled] = useState(prioritySS !== null)
@@ -96,10 +90,9 @@ function SettingsForm({
   const ssRange = ssChanged || !sameRange(prioritySS, ssDraft) ? ssFit : ssDraft
   const f = fEnabled ? fRange : null
   const ss = ssEnabled ? ssRange : null
-  const phoneChanged = onPhoneApertureChange && (!validPhone || phone !== phoneAperture)
-  const dirty = phoneChanged ||
+  const dirty =
     !sameRange(f, priorityF) || !sameRange(ss, prioritySS) ||
-    !sameGear(gear, state.gear)
+    !sameGear({ ...gear, hold: state.gear.hold }, state.gear)
 
   const limits = [
     [gear.wide, gear.narrow].map(formatAperture).join(t.to),
@@ -113,12 +106,11 @@ function SettingsForm({
   const apply = () => {
     changeLanguage(language)
     onThemeChange(draftTheme)
-    onPhoneApertureChange?.(phone)
-    onApply(f, ss, restoreGear(gear))
+    onApply(f, ss, restoreGear({ ...gear, hold: state.gear.hold }))
   }
 
-  return (
-    <Modal title={t.settingsTitle} onClose={onClose} initialFocus="close">
+  const content = (
+    <>
       <section className={styles.presets} aria-label={t.presets}>
         <div>
           <strong>{t.presets}</strong>
@@ -128,7 +120,7 @@ function SettingsForm({
         <button type="button" disabled={dirty} onClick={() => openPanel('save')}>{t.save}</button>
         <button type="button" disabled={dirty || !state.presets.length} onClick={() => openPanel('load')}>{t.load}</button>
       </section>
-      <div className={modal.body}>
+      <div className={inline ? styles.groups : modal.body}>
         <Group title={t.gear} detail={limits}>
           <div className={styles.rangeRow}>
             <SelectStop label={t.widest} options={lens} value={gear.wide}
@@ -146,8 +138,8 @@ function SettingsForm({
             options={[{v:3, label:'1/3'}, {v:2, label:'1/2'}, {v:1, label:t.full}]}
             onChange={divisions => setGear(restoreGear({ ...gear, divisions }))} />
           <label className={styles.toggleLabel}>
-            <input type="checkbox" checked={gear.bulb && gear.hold === 'aperture'}
-              disabled={gear.hold === 'shutter'} onChange={e => setGear({ ...gear, bulb: e.target.checked })} />
+            <input type="checkbox" checked={gear.bulb && state.gear.hold === 'aperture'}
+              disabled={state.gear.hold === 'shutter'} onChange={e => setGear({ ...gear, bulb: e.target.checked })} />
             {t.bulbHint}
           </label>
         </Group>
@@ -178,26 +170,6 @@ function SettingsForm({
           </div>
           <p className={modal.hint}>{t.filmHint}</p>
         </Group>
-
-        {onPhoneApertureChange && (needsAperture || phoneAperture !== undefined || phoneOpen || phoneChanged) && (
-          <Group title={t.phone} onOpenChange={setPhoneOpen}
-            detail={!validPhone ? t.invalidPhone : phone ? 'f/' + phoneText : t.phoneAperture}>
-            <label className={modal.field}>
-              {t.phoneAperture}
-              <input
-                type="number" inputMode="decimal" min="0.7" max="32" step="any"
-                value={phoneText} placeholder={t.optional} className={modal.input}
-                aria-invalid={!validPhone}
-                onChange={({ currentTarget }) => {
-                  setValidPhone(currentTarget.validity.valid)
-                  setPhoneText(currentTarget.value)
-                }}
-              />
-            </label>
-            {!validPhone && <p role="alert">{t.invalidPhone}</p>}
-            <p className={modal.hint}>{t.phoneHint}</p>
-          </Group>
-        )}
 
         <Group title={t.appSettings} detail={t.language + ', ' + t.theme} initiallyOpen={returnToApp}>
           <label className={modal.field}>
@@ -245,21 +217,21 @@ function SettingsForm({
           </a>
         </Group>
       </div>
-      <footer className={modal.actions}>
+      {(!inline || dirty || draftTheme !== state.theme || language !== choice) && <footer className={modal.actions}>
         <button type="button" className={modal.action} onClick={onClose}>
           {t.cancelUpper}
         </button>
         <button
           type="button"
           className={modal.primary}
-          disabled={!!onPhoneApertureChange && !validPhone}
           onClick={apply}
         >
           {t.applyUpper}
         </button>
-      </footer>
-    </Modal>
+      </footer>}
+    </>
   )
+  return inline ? content : <Modal title={t.settingsTitle} onClose={onClose} initialFocus="close">{content}</Modal>
 }
 
 interface GroupProps {

@@ -18,7 +18,7 @@ interface Capture {
   iso: number
   ei?: number
   nd: number
-  area: { zone: ZoneIndex } | { mm: number; ec: number }
+  area: { zone: ZoneIndex } | { mm: number; ec: number; portrait?: boolean }
   stops: number
   ev: number | null
   source: ReadingSource
@@ -32,7 +32,8 @@ export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Cap
   const label = ev === null ? formatRelativeLight(stops, tokens.relativeUnit) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
   const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : ev === null ? tokens.logRelative : tokens.logRange
   const method = source === 'camera' ? tokens.logCamera : source === 'reference' ? tokens.logReference : ''
-  return { id, value: label + ', ISO ' + iso + (ei ? ', EI ' + ei : ''), detail: [method, mode, nd ? `ND ${nd}` : null, settings].filter(Boolean).join(', ') }
+  const format = 'mm' in area && area.portrait !== undefined ? (area.portrait ? '2:3' : '3:2') : null
+  return { id, value: label + ', ISO ' + iso + (ei ? ', EI ' + ei : ''), detail: [method, mode, nd ? `ND ${nd}` : null, settings, format].filter(Boolean).join(', ') }
 }
 
 export function displayEntry(t: Messages, text: string) {

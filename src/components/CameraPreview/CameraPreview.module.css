@@ -2,7 +2,8 @@
   position: relative;
   flex: 1;
   container-type: size;
-  min-height: 104px;
+  min-height: 88px;
+  border-radius: 14px;
   overflow: hidden;
   background: black;
 }
@@ -51,37 +52,59 @@
   background: var(--signal);
   font-weight: 700;
 }
-.controls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--dial-height);
 }
-.controls button,
-.errorOverlay button {
-  font-weight: 600;
-  border-radius: 8px;
-  padding: 0 6px;
+.tools > :last-child { flex: 1; min-width: 0; }
+.pattern {
+  display: flex;
+  width: min(34%, 154px);
+  min-width: 94px;
+  padding: 3px;
+  background: var(--gray-900);
+  border-radius: 12px;
+}
+.pattern button { flex: 1; color: var(--gray-300); font-size: 13px; padding-inline: 3px; font-weight: 600; }
+.pattern [aria-pressed=true] {
   background: var(--gray-800);
-  color: var(--white);
+  color: var(--green);
+  box-shadow: 0 1px 3px #0818101a;
+  border-radius: 9px;
 }
-.controls[data-reference=false] button:first-child,
-.controls[data-reference=true] button:last-child {
-  background: var(--green);
-  color: var(--bg);
+.direction {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  padding: 0 4px;
+  color: white;
 }
-.errorOverlay button {
-  color: #101a15;
-  background: var(--signal);
-  padding: 0 18px;
+.direction span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #0c1c18db;
+  font: 600 13px var(--font-sans);
+  padding: 7px 9px;
+  border-radius: 7px;
 }
-.controls button:disabled {
-  background: transparent;
-  color: var(--gray-300);
-  border: 1px solid var(--gray-700);
-  opacity: .7;
-  cursor: default;
+.direction i { width: 18px; height: 12px; border: 2px solid; border-radius: 2px; }
+.direction [data-portrait=true] { width: 12px; height: 18px; }
+@media (max-height:700px) {
+  .pattern { padding-block: 0; }
 }
-
+@media (max-width:390px), (orientation:landscape) and (max-width:740px) {
+  .tools { gap: 4px; }
+  .pattern { width: 34%; }
+  .pattern button { font-size: 12px; }
+}
+@container (max-width:300px) {
+  .direction span { font-size: 11px; padding: 6px 4px; gap: 3px; }
+  .direction i { display: none; }
+  .preview .resume { font-size: 11px; padding-inline: 4px; }
+}
 @media (max-height: 740px) {
   .status { bottom: 4px; padding: 5px; font-size: 12px; }
   .errorOverlay { padding: 4px; gap: 4px; }
@@ -122,10 +145,26 @@
 
 @media (orientation: landscape) and (min-width: 480px) and (max-width: 540px) {
   .preview button { padding-inline: 5px; }
-  .controls button { font-size: 12px; padding-inline: 2px; }
+
 }
 
 @media (max-width: 479px) and (max-height: 500px) {
   .preview { min-height: 88px; }
   .compare, .resume { top: 4px; }
+}
+@container (max-width: 354px) {
+  .tools { flex-direction: column; gap: 4px; flex-shrink: 0; }
+  .tools > :last-child { width: 100%; flex: none; }
+  .pattern { width: 100%; padding-block: 0; }
+}
+
+@media (max-width: 479px) and (max-height: 500px) {
+  .tools { flex-direction: row; }
+  .tools > :last-child { flex: 1; }
+  .pattern { width: 34%; }
+  .tools > [role=group]:last-child { overflow-x: auto; }
+}
+@media (max-width: 354px) and (max-height: 500px) {
+  .pattern { min-width: 88px; width: 88px; padding: 0; }
+  .pattern button { font-size: 10px; padding-inline: 0; }
 }

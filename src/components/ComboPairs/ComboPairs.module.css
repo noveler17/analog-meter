@@ -41,29 +41,6 @@
 .header > button:last-child {
   color: var(--green);
 }
-.pattern {
-  display: flex;
-  flex: 1;
-  align-self: stretch;
-}
-.pattern button {
-  flex: 1;
-  max-width: 120px;
-  white-space: nowrap;
-  position: relative;
-}
-.pattern [aria-pressed='true'] {
-  color: var(--green);
-  background: var(--gray-900);
-  border-radius: 8px 8px 0 0;
-}
-.pattern [aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto 20% 3px;
-  height: 2px;
-  background: currentColor;
-}
 .feature,
 .pairList label {
   display: grid;
@@ -213,7 +190,7 @@
 @container (max-width: 310px) {
   .header { gap: 0; }
   .header button { padding: 0 2px; font-size: 12px; }
-  .pattern button { flex: 1 0 auto; }
+
 }
 @container (max-width: 245px) {
   .header button { padding: 0; font-size: 11px; }
@@ -282,3 +259,8 @@
   .axis small span:first-of-type { display: none; }
   .axis small span:last-child { display: inline; }
 }
+
+[role=tabpanel] .comboSection { min-height: 136px; }
+[role=tabpanel] .feature { background: var(--green-glow); color: var(--green); }
+[role=tabpanel] .axis small { color: inherit; }
+[role=tabpanel] .caption { font-size: 12px; }

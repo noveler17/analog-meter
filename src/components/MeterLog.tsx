@@ -4,10 +4,10 @@ import type { useMeterLog } from '../state/useMeterLog'
 import { Modal } from './Modal'
 import styles from './Modal.module.css'
 
-export function MeterLog({ log, close }: { log: ReturnType<typeof useMeterLog>; close: () => void }) {
+export function MeterLog({ log, close }: { log: ReturnType<typeof useMeterLog>; close?: () => void }) {
   const { t, language } = useLocale()
-  return (
-    <Modal title={t.meterLog} onClose={close}>
+  const content = (
+    <>
       <p className={styles.hint}>
         {log.temporary ? t.temporaryLog : t.logHint}
       </p>
@@ -29,6 +29,8 @@ export function MeterLog({ log, close }: { log: ReturnType<typeof useMeterLog>; 
           </footer>
         </>
       ) : <p>{t.emptyLog}</p>}
-    </Modal>
+    </>
   )
+  return close ? <Modal title={t.meterLog} onClose={close}>{content}</Modal> :
+    <><h2>{t.meterLog}</h2>{content}</>
 }

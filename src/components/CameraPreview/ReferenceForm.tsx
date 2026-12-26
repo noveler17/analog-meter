@@ -2,22 +2,22 @@ import { useLocale } from '../../i18n/context'
 import { useState } from 'react'
 import { F_STOP_VALUES, ISO_VALUES, SHUTTER_VALUES } from '../../tokens'
 import { formatAperture, formatShutter } from '../../lib/exposure-engine'
-import { Modal } from '../Modal'
 import modal from '../Modal.module.css'
 
-interface ReferenceModalProps {
+interface ReferenceFormProps {
   calibrated: boolean
   onApply: (reference: number | null) => void
   onClose: () => void
 }
 
-export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalProps) {
+export function ReferenceForm({ calibrated, onApply, onClose }: ReferenceFormProps) {
   const { t } = useLocale()
   const [source, setSource] = useState('ev')
   return (
-    <Modal title={t.referenceTitle} onClose={onClose}>
+    <>
+      <h2>{t.referenceTitle}</h2>
       <form
-        className={modal.form}
+        className={modal.form} aria-label={t.referenceTitle}
         onSubmit={(event) => {
           event.preventDefault()
           const data = new FormData(event.currentTarget)
@@ -28,7 +28,7 @@ export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalP
           onApply(Math.log2(aperture ** 2 / seconds * 100 / iso))
         }}
       >
-        <div className={modal.body}>
+        <div className={modal.form}>
           <label className={modal.field}>
             {t.source}
             <select className={modal.selectInput} value={source} onChange={e => setSource(e.target.value)}>
@@ -41,6 +41,7 @@ export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalP
               {t.referenceEV}
               <input
                 className={modal.input}
+                autoFocus
                 required
                 type="number"
                 step="0.1"
@@ -75,9 +76,7 @@ export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalP
               </label>
             </>
           )}
-          <p className={modal.hint}>
-            {t.referenceHint}
-          </p>
+
         </div>
         <footer className={modal.actions}>
           {calibrated && (
@@ -89,6 +88,7 @@ export function ReferenceModal({ calibrated, onApply, onClose }: ReferenceModalP
           <button className={modal.primary} type="submit">{t.apply}</button>
         </footer>
       </form>
-    </Modal>
+      <p className={modal.hint}>{t.referenceHint}</p>
+    </>
   )
 }

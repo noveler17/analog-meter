@@ -225,3 +225,10 @@
     gap: 2px;
   }
 }
+
+.groups { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.groups .group { border-color: var(--gray-700); }
+.groups .rangeRow { flex-wrap: wrap; }
+.groups .selectLabel { min-width: 78px; }
+.groups .modalGroup { min-inline-size: 0; }
+[role=tabpanel] .presets button { padding-inline: 8px; }

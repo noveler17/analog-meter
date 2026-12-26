@@ -1,0 +1,87 @@
+import { useState, type ReactNode } from 'react'
+import { useLocale } from '../../i18n/context'
+import type { CameraReading } from '../../lib/camera'
+import modal from '../Modal.module.css'
+import styles from './CameraTabs.module.css'
+
+interface Props {
+  current: CameraReading | null
+  aperture?: number
+  applyLens: (value?: number) => void
+  freeze: () => void
+  relative: () => void
+  reset: () => void
+  offset: number | null
+  reference: ReactNode
+  busy: boolean
+  expired: boolean
+  recovery: string | null
+  zone: boolean
+}
+
+export function CameraSetup({ current, aperture, applyLens, freeze, relative, reset, offset,
+  reference, busy, expired, recovery, zone }: Props) {
+  const { t } = useLocale()
+  const [draft, setDraft] = useState(aperture?.toString() ?? '')
+  const [external, setExternal] = useState(false)
+  const [invalid, setInvalid] = useState(false)
+  const needsLens = current?.needsAperture && offset === null
+  const lens = !external && (needsLens || aperture !== undefined || draft !== '' || invalid)
+  const ready = current?.ev != null
+  const applied = aperture !== undefined
+  const change = (value?: number) => {
+    setInvalid(false)
+    setDraft(value?.toString() ?? '')
+    applyLens(value)
+  }
+
+  if (reference) return <div className={styles.setup}>{reference}</div>
+  return (
+    <div className={styles.setup}>
+      {expired && <strong role="status">{t.expired}</strong>}
+      {recovery && <p>{recovery}</p>}
+      {!current && !lens ? (
+        <p>{busy ? t.reading : recovery ? null : t.liveWaiting}</p>
+      ) : lens ? (
+        <>
+          <h2>{t.phoneAperture}</h2>
+          <p>{t.lensHint}</p>
+          <form className={styles.entry} onSubmit={e => {
+            e.preventDefault()
+            if (!invalid && draft && (needsLens || applied)) change(Number(draft))
+          }}>
+            <input type="number" inputMode="decimal" step="any" min="0.7" max="32"
+              className={modal.input} aria-label={t.phoneAperture} placeholder="f/ 1.8"
+              value={draft} aria-invalid={invalid} onChange={e => {
+                setInvalid(!e.currentTarget.validity.valid)
+                setDraft(e.currentTarget.value)
+              }} />
+            <button className={modal.primary} disabled={!draft || invalid || (!needsLens && !applied)}>{t.useLens}</button>
+          </form>
+          {invalid && <p role="alert">{t.invalidPhone}</p>}
+          {applied && <button className={styles.link} onClick={() => change()}>{t.release} f/{aperture}</button>}
+          {!applied && <button className={styles.link} onClick={() => setExternal(true)}>{t.useReference}</button>}
+        </>
+      ) : ready && !external ? (
+        <>
+          <h2>{t.prepare}</h2>
+          <div className={styles.row}>
+            <strong>{offset === null ? t.logCamera : t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' EV'}</strong>
+            {offset !== null && <button className={styles.link} onClick={reset}>{t.release}</button>}
+          </div>
+          <button className={modal.action} onClick={() => setExternal(true)}>{offset === null ? t.reference : t.adjustReference}</button>
+        </>
+      ) : (
+        <>
+          <h2>{t.prepare}</h2>
+          <p>{t.freezeHint}</p>
+          <button className={modal.primary} disabled={busy} onClick={freeze}>
+            {busy ? t.reading : !current?.live ? t.reference : zone ? t.center : t.freeze}
+          </button>
+          {external ? <button className={styles.link} onClick={() => setExternal(false)}>{t.cancel}</button> :
+            <button className={styles.link} onClick={relative}>{t.relativeOnly}</button>}
+        </>
+      )}
+    </div>
+  )
+}

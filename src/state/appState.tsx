@@ -19,6 +19,7 @@ const PRESET_KEY = 'analog-meter:presets'
 const PRIORITY_KEY = 'analog-meter:priority'
 const LAST_ZONE_KEY = 'analog-meter:last-zone'
 const FILM_ISO_KEY = 'analog-meter:film-iso'
+const PHOTO_KEY = 'analog-meter:photo-portrait'
 const THEME_KEY = 'analog-meter:theme'
 
 function readJSON(key: string): unknown {
@@ -87,6 +88,7 @@ export interface AppStateValue {
   device: Device | null
   priorityF: FRange | null
   prioritySS: SSRange | null
+  portrait: boolean
   zoneSysEnabled: boolean
   /** Target retained when Zone System is switched off. */
   selectedZone: ZoneIndex
@@ -97,6 +99,7 @@ export interface AppStateValue {
 
 type Action =
   | { type: 'set-iso'; iso: ISO; expiry?: string }
+  | { type: 'toggle-photo' }
   | { type: 'set-ec'; ec: EC }
   | { type: 'set-focal-length'; focalLength35mm: FocalLength35mm }
   | { type: 'set-priority'; gear: Gear; priorityF: FRange | null; prioritySS: SSRange | null }
@@ -110,6 +113,8 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
   switch (action.type) {
     case 'set-iso':
       return { ...state, iso: action.iso, expiry: action.expiry }
+    case 'toggle-photo':
+      return { ...state, portrait: !state.portrait }
     case 'set-ec':
       return { ...state, ec: action.ec }
     case 'set-focal-length':
@@ -158,6 +163,7 @@ const initialState: AppStateValue = {
   device: null,
   priorityF: null,
   prioritySS: null,
+  portrait: false,
   zoneSysEnabled: false,
   selectedZone: 5,
   presets: [],
@@ -171,6 +177,7 @@ const initialState: AppStateValue = {
 export interface AppStateAPI extends AppStateValue {
   ei: number
   setISO: (v: ISO, expiry?: string) => void
+  togglePhoto: () => void
   setEC: (v: EC) => void
   setFocalLength35mm: (v: FocalLength35mm) => void
   setPriority: (f: FRange | null, ss: SSRange | null, gear: Gear) => void
@@ -198,6 +205,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       ...initial,
       iso: iso ?? initial.iso,
       expiry,
+      portrait: readJSON(PHOTO_KEY) === true,
       device,
       focalLength35mm: mainMm,
       presets: restorePresets(readJSON(PRESET_KEY), mainMm),
@@ -212,6 +220,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useSaveOnChange(FILM_ISO_KEY, JSON.stringify({ iso: state.iso, expiry: state.expiry }))
   useSaveOnChange(PRIORITY_KEY, JSON.stringify({ f: state.priorityF, ss: state.prioritySS, gear: state.gear }))
   useSaveOnChange(LAST_ZONE_KEY, String(state.selectedZone))
+  useSaveOnChange(PHOTO_KEY, JSON.stringify(state.portrait))
   useSaveOnChange(THEME_KEY, state.theme)
 
   // 3) 액션 디스패처 — 안정 참조.
@@ -284,6 +293,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       ei: filmRating(state.iso, state.expiry).ei,
+      togglePhoto: () => dispatch({ type: 'toggle-photo' }),
       setISO,
       setEC,
       setFocalLength35mm,
