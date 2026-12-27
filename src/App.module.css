@@ -88,20 +88,6 @@
   text-align: center;
   color: var(--gray-300);
 }
-.dialStack {
-  background: var(--gray-900);
-  border: 1px solid var(--gray-700);
-  border-radius: 12px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: 1px;
-}
-.dialStack small {
-  display: grid;
-  place-items: center;
-  height: var(--dial-height);
-}
-
 @media (max-height: 830px) {
   .app {
     --panel-gap: 6px;
@@ -258,26 +244,37 @@
   .manual small { font-size: 13px; }
 }
 
-.app[data-camera] {
+.app[data-meter] {
   grid-template-rows: minmax(198px, 1fr) clamp(302px, 38dvh, 348px);
   --dial-height: 46px;
   --panel-gap: 8px;
   padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
-.app[data-camera] .leftPanel { container-type: inline-size; }
+.app[data-meter] .leftPanel { container-type: size; }
 @media (min-width: 720px), (min-width: 600px) and (min-aspect-ratio: 3/4),
   (orientation: landscape) and (min-width: 480px) {
-  .app[data-camera] { grid-template-rows: minmax(0, 1fr); }
+  .app[data-meter] { grid-template-rows: minmax(0, 1fr); }
 }
 @media (max-height:700px) {
-  .app[data-camera] { --panel-gap: 4px; --dial-height: 44px; padding: max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+  .app[data-meter] { --panel-gap: 4px; --dial-height: 44px; padding: max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
 }
 @media (max-height:500px) and (max-width:479px) {
-  .app[data-camera] { grid-template-rows: 184px 302px; }
+  .app[data-meter] { grid-template-rows: 184px 302px; }
 }
 @media (max-width: 335px) {
-  .app[data-camera] {
+  .app[data-meter] {
     padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
   }
+}
+
+/* Keep the arc usable when the controls share a short display. */
+@container (height < 360px) {
+  .manual { gap: 4px; }
+  .manual small { font-size: 12px; line-height: 1.25; }
+  .manual small:last-child { display: none; }
+}
+@container (height < 275px) {
+  .manual svg { max-height: calc(100% - 48px); }
+  .manual small { display: none; }
 }

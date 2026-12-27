@@ -4,6 +4,8 @@ import { logEntry } from './i18n/log'
 import { useLocale } from './i18n/context'
 import { useCallback, useEffect, useState } from 'react'
 import { CameraPreview } from './components/CameraPreview/CameraPreview'
+import { MeterTabs, MeterSettings, type MeterTab } from './components/CameraPreview/MeterTabs'
+import panel from './components/CameraPreview/CameraTabs.module.css'
 import { ManualMeter } from './components/ManualMeter'
 import { ComboPairsList } from './components/ComboPairs/ComboPairsList'
 import { FilmStart, FilmButton } from './components/FilmSpeed'
@@ -82,7 +84,6 @@ function AppShell() {
 
   const source = (
     <div className={styles.source}>
-      {!starting && !camera && <FilmButton />}
       <nav className={styles.modes} aria-label={t.mode}>
         <button aria-pressed={mode === 'manual'} onClick={() => {
           setMode('manual')
@@ -122,7 +123,7 @@ function AppShell() {
   )
 
   if (camera) return (
-    <div className={styles.app} data-camera>
+    <div className={styles.app} data-meter>
       <CameraPreview current={reading} onRead={receiveReading} record={record}
         source={source} log={log} clearSelection={() => setSelection(null)}>
         {combinationsPanel}
@@ -130,10 +131,20 @@ function AppShell() {
     </div>
   )
 
-  return (
-    <div className={starting ? styles.launch : styles.app}>
+  if (!starting) return (
+    <div className={styles.app} data-meter>
       <section className={styles.leftPanel}>
-        {starting && <header className={styles.brand}>
+        {source}
+        <ManualMeter value={manual} change={setManual} />
+      </section>
+      <ManualPanel log={log} clearSelection={() => setSelection(null)}>{combinationsPanel}</ManualPanel>
+    </div>
+  )
+
+  return (
+    <div className={styles.launch}>
+      <section className={styles.leftPanel}>
+        <header className={styles.brand}>
           <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true">
             {Array.from({ length: 6 }, (_, i) => (
               <path
@@ -147,19 +158,55 @@ function AppShell() {
             ))}
           </svg>
           AnalogMeter
-        </header>}
-        {starting && <FilmStart />}
+        </header>
+        <FilmStart />
         {source}
         {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
-        {!starting && <ManualMeter value={manual} change={setManual} />}
       </section>
       <main className={styles.rightPanel}>
         {combinationsPanel}
-        {!starting && <footer className={styles.dialStack}>
-          <ECDial value={state.ec} onChange={state.setEC} />
-        </footer>}
       </main>
     </div>
+  )
+}
+
+function ManualPanel({ log, clearSelection, children }: {
+  log: ReturnType<typeof useMeterLog>
+  clearSelection: () => void
+  children: React.ReactNode
+}) {
+  const { t } = useLocale()
+  const state = useAppState()
+  const [tab, setTab] = useState<MeterTab>('meterTab')
+  const [dirty, setDirty] = useState(false)
+  const [version, setVersion] = useState(0)
+  function select(next: MeterTab) {
+    setTab(next)
+    document.getElementById('tab-' + next)?.focus({ preventScroll: true })
+  }
+  function finish() {
+    setDirty(false)
+    setVersion(v => v + 1)
+    select('meterTab')
+  }
+  return (
+    <MeterTabs tab={tab} select={select} latest={log.rows[0]?.capture}
+      setupRequest={version} cancelSettings={finish}
+      settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
+        inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
+      log={<MeterLog log={log} />}
+      meterTab={dirty ? (
+        <div className={panel.setup}>
+          <p>{t.pendingSetup}</p>
+          <button className={panel.primary} onClick={() => select('settings')}>{t.settings}</button>
+        </div>
+      ) : <>
+        {children}
+        <footer className={panel.actions}>
+          <ECDial value={state.ec} onChange={state.setEC} />
+          <FilmButton />
+        </footer>
+      </>} />
   )
 }
 

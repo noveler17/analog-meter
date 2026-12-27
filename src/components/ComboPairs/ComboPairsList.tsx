@@ -83,8 +83,8 @@ export function ComboPairsList({
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
     <section className={starting ? styles.launchTools : styles.comboSection} aria-label={t.combinations}>
-      {!camera && <header className={styles.header} aria-label={t.tools}>
-        <strong>{activePresetName ?? (starting ? '' : t.manualCalc)}</strong>
+      {starting && <header className={styles.header} aria-label={t.tools}>
+        <strong>{activePresetName}</strong>
         <button onClick={onLogClick}><ControlIcon name="log" />{t.log}</button>
         <button onClick={() => setSettingsOpen(true)}><ControlIcon name="settings" />{t.settings}</button>
       </header>}

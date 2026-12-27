@@ -16,7 +16,7 @@ import { FocalDial } from '../Dials/FocalDial'
 import { useAppState } from '../../state/context'
 import { getMainFocalMm } from '../../lib/devices'
 import { ReferenceForm } from './ReferenceForm'
-import { CameraTabs, CameraSettings, type CameraTab } from './CameraTabs'
+import { MeterTabs, MeterSettings, type MeterTab } from './MeterTabs'
 import { CameraSetup } from './CameraSetup'
 import { ECDial } from '../Dials/ECDial'
 import { FilmButton } from '../FilmSpeed'
@@ -94,7 +94,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const supported = nativeCamera || typeof navigator.mediaDevices?.getUserMedia === 'function'
   const aspect = state.portrait ? 2 / 3 : 3 / 2
   const [phoneAperture, setPhoneAperture] = useState<number>()
-  const [tab, setTab] = useState<CameraTab>()
+  const [tab, setTab] = useState<MeterTab>()
   const [setupRequest, setSetupRequest] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [settingsVersion, setSettingsVersion] = useState(0)
@@ -329,7 +329,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       : null
   const status = notice ? t[notice] : compare ? comparison : busy ? t.reading :
     current ? (current.live ? t.live : t.held) + ' ' + describe(t, current) : t.liveWaiting
-  function selectTab(next: CameraTab) {
+  function selectTab(next: MeterTab) {
     setTab(next)
     if (next !== activeTab) document.getElementById('tab-' + next)?.focus({ preventScroll: true })
   }
@@ -524,8 +524,8 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           {zone ? <ZoneBar selectedZone={state.selectedZone} onSelectZone={state.setSelectedZone} /> : <FocalDial />}
         </div>}
       </section>
-      <CameraTabs latest={latest}
-        keepMeter={editor === 'meterTab' || !!snapshot} pending={pendingFrame} setupRequest={setupRequest} error={error} tab={activeTab} select={selectTab}
+      <MeterTabs latest={latest}
+        cancelSettings={editor ? undefined : finishSetup} keepMeter={editor === 'meterTab' || !!snapshot} pending={pendingFrame} setupRequest={setupRequest} error={error} tab={activeTab} select={selectTab}
         log={<MeterLog log={log} open={id => {
           setSavedId(id)
           selectTab('meterTab')
@@ -540,13 +540,13 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
               setError('')
             }}>{t.retry}</button>}
           </div> : null}
-          <CameraSettings key={settingsVersion} clearSelection={clearSelection} close={finishSetup} inline={{
+          <MeterSettings key={settingsVersion} clearSelection={clearSelection} close={finishSetup} inline={{
             onDirty: setDirty,
             editing: editor === 'settings',
             ready: current?.ev != null,
             finish: finishSetup,
             render: (apply, changed) => ready && (
-              <CameraSetup changed={changed} finish={returnToMeter} key={offset === null ? 'base' : 'calibrated'} current={current} aperture={phoneAperture} zone={zone} busy={busy}
+              <CameraSetup key={offset === null ? 'base' : 'calibrated'} current={current} aperture={phoneAperture} zone={zone} busy={busy}
                 recovery={recovery} expired={expired} offset={offset}
                 applyLens={value => applyLens(value, value !== undefined && changed ? apply() : undefined)}
                 freeze={editReference} relative={() => { apply(); returnToMeter() }} reset={() => applyReference(null)}
@@ -560,7 +560,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
         ) : dirty ? (
           <div className={panel.setup}>
             <p>{t.pendingSetup}</p>
-            <button className={panel.primary} onClick={openSetup}>{t.setupTab}</button>
+            <button className={panel.primary} onClick={openSetup}>{t.settings}</button>
           </div>
         ) : editor === 'meterTab' ? (
           <div className={panel.setup}>{referenceForm()}</div>
@@ -581,8 +581,6 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
               expired ? t.expired : current?.source === 'reference' && offset !== null && reading ?
                 <button className={panel.link} onClick={editReference}>{t.adjustReference}</button> :
               current?.source === 'reference' ? t.referenceEstimate :
-              current?.source === 'photo' ? t.photoEstimate :
-              current?.source === 'camera' ? t.cameraEstimate :
               reading ? (zone ? t.chooseZone : t.again) : zone ? t.tapSpot : t.tapFrame(zoom.toFixed(1)))}
           </small>
           <footer className={panel.actions}>
@@ -592,7 +590,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           </footer>
         </> : <div className={panel.setup}>
           <p>{t.manualAlternative}</p>
-          {error && <button className={panel.link} onClick={openSetup}>{t.setupTab}</button>}
+          {error && <button className={panel.link} onClick={openSetup}>{t.settings}</button>}
         </div>}
       />
     </>

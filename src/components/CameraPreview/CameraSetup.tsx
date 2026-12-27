@@ -5,8 +5,6 @@ import modal from '../Modal.module.css'
 import styles from './CameraTabs.module.css'
 
 interface Props {
-  changed: boolean
-  finish: () => void
   current: CameraReading | null
   aperture?: number
   applyLens: (value?: number) => void
@@ -21,7 +19,7 @@ interface Props {
   zone: boolean
 }
 
-export function CameraSetup({ changed, finish, current, aperture, applyLens, freeze, relative, reset, offset,
+export function CameraSetup({ current, aperture, applyLens, freeze, relative, reset, offset,
   reference, busy, expired, recovery, zone }: Props) {
   const { t } = useLocale()
   const [draft, setDraft] = useState(aperture?.toString() ?? '')
@@ -66,11 +64,10 @@ export function CameraSetup({ changed, finish, current, aperture, applyLens, fre
         </>
       ) : ready && !external ? (
         <>
-          {!changed && <button className={modal.primary} onClick={finish}>{t.viewPairs}</button>}
-          <div className={styles.row}>
-            <strong>{offset === null ? t.logCamera : t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' EV'}</strong>
-            {offset !== null && <button className={styles.link} onClick={reset}>{t.release}</button>}
-          </div>
+          {offset !== null && <div className={styles.row}>
+            <strong>{t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' EV'}</strong>
+            <button className={styles.link} onClick={reset}>{t.release}</button>
+          </div>}
           <button className={modal.action} onClick={current.live ? () => setExternal(true) : freeze}>{offset === null ? t.reference : t.adjustReference}</button>
         </>
       ) : (

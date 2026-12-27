@@ -200,7 +200,6 @@
 .launchTools .header strong { font-size: 12px; }
 .feature > div + div { border-left: 1px solid currentColor; }
 .feature .axis small {
-  display: block;
   font: 600 13px var(--font-sans);
   letter-spacing: normal;
   color: inherit;
@@ -255,7 +254,7 @@
 /* The lock icon and pressed state already convey the fixed axis in a half pane. */
 .axis small span:last-child { display: none; }
 @container (max-width: 284px) {
-  .axis small { font-size: 12px; }
+  .feature .axis small { font-size: 12px; }
   .axis small span:first-of-type { display: none; }
   .axis small span:last-child { display: inline; }
 }
