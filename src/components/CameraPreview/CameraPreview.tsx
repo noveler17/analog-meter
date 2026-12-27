@@ -1,5 +1,5 @@
 import type { Conditions } from '../../state/appState'
-import { displayEntry } from '../../i18n/log'
+import { readingSummary } from '../../i18n/log'
 import type { Messages } from '../../i18n/en'
 import { useLocale } from '../../i18n/context'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -108,9 +108,11 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<CameraError | ''>('')
   const activeTab = tab ?? 'settings'
+  const logReturn = useRef<number | undefined>(undefined)
   const [savedId, setSavedId] = useState<number>()
   const saved = log.rows.find(row => row.id === savedId)
   const snapshot = saved && savedCapture(saved, state.gear)
+  const summary = saved && readingSummary(t, saved)
   const reviewing = activeTab === 'meterTab' && !!snapshot
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<ReturnType<typeof clipping> | 'waiting'>('')
@@ -456,10 +458,10 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           {reviewing ? (
             <div className={styles.archive}>
               <strong>{t.savedReading}</strong>
-              {saved && <>
+              {saved && summary && <>
                 <time>{new Date(saved.id).toLocaleString(language)}</time>
-                <b>{displayEntry(t, saved.value)}</b>
-                <span>{displayEntry(t, saved.detail, saved.capture?.pair)}</span>
+                <b>{summary.value}</b>
+                <span>{summary.detail}</span>
               </>}
             </div>
           ) : ready ? (
@@ -526,7 +528,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       </section>
       <MeterTabs latest={latest}
         cancelSettings={editor ? undefined : finishSetup} keepMeter={editor === 'meterTab' || !!snapshot} pending={pendingFrame} setupRequest={setupRequest} error={error} tab={activeTab} select={selectTab}
-        log={<MeterLog log={log} open={id => {
+        log={<MeterLog log={log} restore={logReturn} open={id => {
           setSavedId(id)
           selectTab('meterTab')
         }} />}
@@ -556,7 +558,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
         </>}
         meterTab={saved && snapshot ? (
           <SavedExposure key={saved.id} entry={saved} capture={snapshot} choose={log.choose}
-            back={() => { setSavedId(undefined); selectTab('log') }} resume={returnToMeter} held={!!reading} />
+            back={() => { logReturn.current = saved.id; setSavedId(undefined); selectTab('log') }} resume={returnToMeter} held={!!reading} />
         ) : dirty ? (
           <div className={panel.setup}>
             <p>{t.pendingSetup}</p>

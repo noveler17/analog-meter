@@ -20,7 +20,7 @@ export function ReferenceForm({ initialEV, setup, calibrated, onApply, onClose }
     ? initialEV.toFixed(1) : '')
   return (
     <>
-      <h2>{!calibrated && <span className={styles.step}>2/2</span>}{t.referenceTitle}</h2>
+      <h2>{t.referenceTitle}</h2>
       <form
         className={modal.form} aria-label={t.referenceTitle}
         onSubmit={(event) => {
@@ -37,7 +37,7 @@ export function ReferenceForm({ initialEV, setup, calibrated, onApply, onClose }
           <label className={modal.field}>
             {t.source}
             <select className={modal.selectInput} value={source} onChange={e => setSource(e.target.value)}>
-              <option value="ev">{initialEV === null ? t.known : calibrated ? t.logReference : t.logCamera}</option>
+              <option value="ev">{t.known}</option>
               <option value="camera">{t.metered}</option>
             </select>
           </label>

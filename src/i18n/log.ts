@@ -1,3 +1,4 @@
+import type { Entry } from '../state/useMeterLog'
 import type { Messages } from './en'
 import { formatRelativeLight } from '../lib/exposure-engine.ts'
 import type { ReadingSource } from '../lib/camera'
@@ -37,15 +38,28 @@ export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Cap
   return { id, value: label + ', ISO ' + iso + (ei ? ', EI ' + ei : ''), detail: [method, mode, nd ? `ND ${nd}` : null, settings, format].filter(Boolean).join(', ') }
 }
 
-export function displayEntry(t: Messages, text: string, initial?: ComboPair | null) {
-  if (initial) {
-    const pair = initial.apertureLabel + ', ' + initial.shutterLabel
-    text = text.replace(pair, t.initialPair + ' ' + pair)
-  }
+export function displayEntry(t: Messages, text: string) {
   const normalized = text
     .replace(/ \u00b7 /g, ', ')
     .replace(/\bND (\d+)(?=,|$)/, 'ND $1 EV')
     .replace(spotPrefix, t.spot + ' → ' + t.zone)
   return (Object.keys(tokens) as (keyof typeof tokens)[]).reduce(
     (result, key) => result.replace(tokens[key], t[key]), normalized)
+}
+
+// The log is a shooting aid. Keep storage tokens and measurement provenance
+// independent of the labels and order used to find a shot.
+export function readingSummary(t: Messages, row: Entry) {
+  const c = row.capture
+  if (!c || (c.ev === null && !Number.isFinite(c.stops))) return { value: displayEntry(t, row.value), detail: displayEntry(t, row.detail) }
+  const ev = c.ev ?? row.choice?.referenceEV
+  const brightness = ev == null ? formatRelativeLight(c.stops, t.relativeUnit) : t.scene + ' ' + ev.toFixed(1) + ' EV₁₀₀'
+  const { area } = c
+  const mode = 'zone' in area ? t.spot + ' → ' + t.zone + ' ' + ZONE_ROMAN[area.zone] :
+    [t.average, area.mm + ' mm', area.portrait === undefined ? '' : area.portrait ? '2:3' : '3:2',
+      area.ec ? 'EC ' + (area.ec > 0 ? '+' : '') + area.ec : ''].filter(Boolean).join(' ')
+  return {
+    value: brightness + ', ISO ' + c.iso + (c.ei ? ', EI ' + c.ei : ''),
+    detail: mode + (c.nd ? ', ND ' + c.nd + ' EV' : ''),
+  }
 }

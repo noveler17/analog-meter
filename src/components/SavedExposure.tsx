@@ -23,7 +23,7 @@ export function SavedExposure({ entry, capture, choose, back, resume, held }: Pr
   return (
     <div className={styles.detail}>
       <div className={styles.top}>
-        <button type="button" onClick={back}>‹ {t.backLog}</button>
+        <button type="button" autoFocus={!resume} onClick={back}>‹ {t.backLog}</button>
         <strong>{new Date(entry.id).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}&emsp;ISO {capture.iso}
           {capture.ei && ' / EI ' + capture.ei}</strong>
       </div>

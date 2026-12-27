@@ -73,7 +73,6 @@ export function CameraSetup({ current, aperture, applyLens, freeze, relative, re
       ) : (
         <>
           <p>
-            {current?.live && <span className={styles.step}>1/2</span>}
             {current?.live ? t.freezeHint : t.needReference}
           </p>
           <div className={styles.entry}>

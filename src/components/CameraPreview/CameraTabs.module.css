@@ -112,11 +112,6 @@
   padding: 20px;
   text-align: center;
 }
-.setup .step {
-  color: var(--green);
-  font: 600 13px var(--font-mono);
-  margin-inline-end: 10px;
-}
 .panel .setup p { word-break: keep-all; }
 
 .referenceFields {

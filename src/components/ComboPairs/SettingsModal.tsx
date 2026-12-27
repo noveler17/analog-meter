@@ -110,6 +110,10 @@ function SettingsForm({
     [gear.wide, gear.narrow].map(formatAperture).join(t.to),
     [gear.fastest, gear.slowest].map(formatShutter).join(t.to),
   ].join(', ')
+  const preferred = [
+    f?.map(formatAperture).join(t.to),
+    ss?.map(formatShutter).join(t.to),
+  ].filter(Boolean).join(', ') || t.off
   const filterFilm = [
     gear.nd ? 'ND ' + gear.nd + ' EV' : '',
     gear.latitude ? t.latitude + ' ' + gear.latitude + ' EV' : '',
@@ -179,7 +183,7 @@ function SettingsForm({
       </> : presets}
       <div className={inline ? styles.groups : modal.body}>
         {(!inline || inline.editing) && equipment}
-        <Group title={inline ? t.priority : t.combinations} detail={inline ? t.combinations : t.priority}>
+        <Group title={inline ? t.priority : t.combinations} detail={preferred}>
 
           <PriorityRange
             title={t.aperturePriority} labels={[t.min, t.max]}

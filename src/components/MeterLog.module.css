@@ -1,31 +1,51 @@
-.row {
-  border-top: 1px solid var(--gray-700);
-  padding: 10px 0;
-  line-height: 1.45;
+.row { border-bottom: 1px solid var(--gray-700); }
+.row > button, .row > div {
   display: grid;
-  gap: 4px;
+  gap: 3px;
+  width: 100%;
+  padding: 11px 4px;
+  line-height: 1.4;
+  text-align: start;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
-.row button, .top button, .bottom button:not(:last-child) {
+.row > button {
+  position: relative;
+  padding-right: 22px;
+  border-radius: 8px;
+}
+.row > button::after {
+  content: '';
+  position: absolute;
+  right: 7px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--gray-300);
+  border-right: 2px solid var(--gray-300);
+  transform: rotate(45deg);
+}
+.row > button:is(:hover, :focus-visible, :active) {
+  background: var(--green-glow);
+  outline-offset: -3px;
+}
+.head, .manage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.head strong { color: var(--green); font-size: 17px; white-space: pre-wrap; }
+.head time, .row small, .manage small { color: var(--gray-300); font-size: 12px; }
+.row > button small, .row > div small, .manage > small { text-align: start; }
+.manage small { flex: 1 1 120px; }
+.manage { flex-shrink: 0; }
+.manage button { padding-inline: 6px; }
+.top button, .bottom button:not(:last-child) {
   color: var(--green);
   font-weight: 650;
   padding: 0 6px;
-}
-.row button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  background: var(--green-glow);
-  border-radius: 9px;
-  padding-inline: 10px;
-  text-align: left;
-}
-.row button[data-optional=true] {
-  background: transparent;
-  color: var(--gray-300);
-  font-size: 13px;
-  padding-inline: 0;
 }
 .detail {
   display: flex;
