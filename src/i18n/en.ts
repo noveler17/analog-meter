@@ -137,7 +137,6 @@ export const en = {
   applyUpper: 'APPLY',
 
   anotherSpot: 'Tap another spot on the still image',
-  privacy: 'Camera paused for privacy. Reference cleared.',
   disconnected: 'Camera disconnected. Reference cleared.',
   paused: 'Video paused. Reference cleared.',
   unsupported: 'Camera access is unavailable in this browser. Use Manual EV.',

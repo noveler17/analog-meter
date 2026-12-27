@@ -137,7 +137,6 @@ export const ko: Messages = {
   applyUpper: '적용',
 
   anotherSpot: '사진에서 비교할 곳을 탭하세요',
-  privacy: '개인정보 보호를 위해 카메라를 멈추고 기준값을 지웠습니다.',
   disconnected: '카메라 연결이 끊겨 기준값을 지웠습니다.',
   paused: '영상이 멈춰 기준값을 지웠습니다.',
   unsupported: '이 브라우저에서는 카메라를 사용할 수 없습니다. 수동 EV를 사용하세요.',

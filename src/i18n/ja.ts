@@ -137,7 +137,6 @@ export const ja: Messages = {
   applyUpper: '適用',
 
   anotherSpot: '静止画で比較したい場所をタップしてください',
-  privacy: 'プライバシー保護のためカメラを一時停止し、基準値を消去しました。',
   disconnected: 'カメラの接続が切れたため、基準値を消去しました。',
   paused: '映像が停止したため、基準値を消去しました。',
   unsupported: 'このブラウザではカメラを使えません。「EV入力」をお使いください。',

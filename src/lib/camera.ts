@@ -41,6 +41,108 @@ export async function startCamera(video: Preview, signal: AbortSignal, ended: ()
   }
 }
 
+// The preview can be suspended independently of the held reading and its editor.
+export function watchCamera(player: Preview, resize: () => void, events: {
+  suspend: () => void
+  ready: () => void
+  interrupted: (reason: 'paused' | 'disconnected') => void
+  failed: (error: unknown) => void
+}) {
+  let session: AbortController | undefined
+  let hidden = document.hidden
+  let disposed = false
+  let generation = 0
+  let timeout: number | undefined
+  const track = () => player instanceof HTMLVideoElement
+    ? (player.srcObject as MediaStream | null)?.getVideoTracks()[0] : undefined
+
+  function stopWaiting() {
+    clearTimeout(timeout)
+    timeout = undefined
+  }
+
+  function close() {
+    stopWaiting()
+    session?.abort()
+    session = undefined
+  }
+
+  async function connect() {
+    if (disposed || hidden) return
+    close()
+    session = new AbortController()
+    const { signal } = session
+    let connected = false
+    const interrupt = (reason: 'paused' | 'disconnected') => {
+      if (signal.aborted || hidden || document.hidden) return
+      if (reason === 'paused' && player instanceof HTMLVideoElement && !player.paused) return
+      // Some browsers report track loss only after the page becomes visible.
+      if (timeout !== undefined) return void connect()
+      close()
+      if (connected) events.interrupted(reason)
+      else events.failed(new Error('Camera interrupted during startup'))
+    }
+    try {
+      await startCamera(player, signal, () => interrupt('disconnected'), resize)
+      if (signal.aborted) return
+      connected = true
+      player.addEventListener('pause', () => interrupt('paused'), { signal })
+      if (!hidden && timeout === undefined) events.ready()
+    } catch (error) {
+      if (signal.aborted) return
+      close()
+      if (!hidden) events.failed(error)
+    }
+  }
+
+  function visibility() {
+    if (document.hidden === hidden) return
+    hidden = document.hidden
+    const token = ++generation
+    const live = track()
+    if (hidden) {
+      events.suspend()
+      stopWaiting()
+      // Retain the browser grant. Native plugins release the device on background.
+      if (live?.readyState === 'live') live.enabled = false
+      else close()
+      return
+    }
+    if (!(player instanceof HTMLVideoElement) || live?.readyState !== 'live') {
+      void connect()
+      return
+    }
+    live.enabled = true
+    const current = () => !disposed && token === generation && live === track()
+    // A surviving track may still be muted or frozen by the OS. Do not
+    // measure its last frame while waiting for the first frame after resume.
+    const reopen = () => { if (current()) void connect() }
+    const resumed = () => {
+      if (!current() || live.muted) return
+      stopWaiting()
+      events.ready()
+    }
+    timeout = window.setTimeout(reopen, 1800)
+    void player.play().then(() => {
+      if (!current()) return
+      if (player.requestVideoFrameCallback) player.requestVideoFrameCallback(resumed)
+      else resumed()
+    }, reopen)
+  }
+
+  document.addEventListener('visibilitychange', visibility)
+  // Avoid opening the camera during React StrictMode's discarded mount.
+  queueMicrotask(() => void connect())
+  return {
+    retry: connect,
+    dispose() {
+      disposed = true
+      document.removeEventListener('visibilitychange', visibility)
+      close()
+    },
+  }
+}
+
 // Keep the visible image for same-frame spot comparisons. Never persist pixels.
 export function freezePreview(video: Preview) {
   checkFrame(video)

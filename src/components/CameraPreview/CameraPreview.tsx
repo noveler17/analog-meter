@@ -5,7 +5,7 @@ import { useLocale } from '../../i18n/context'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { meterPhoto, supportsPhoto } from '../../lib/photo-meter'
 import { nativeCamera } from '../../lib/native-camera'
-import { dimensions, type Preview, startCamera, sampleFrame, spotLight, exposureSettings, type CameraReading, type ReadingSource } from '../../lib/camera'
+import { dimensions, type Preview, watchCamera, sampleFrame, spotLight, exposureSettings, type CameraReading, type ReadingSource } from '../../lib/camera'
 import { changedExposure, estimateEV100, withLens } from '../../lib/camera-exposure'
 import { ZONE_ROMAN } from '../../types'
 import { clipping, formatRelativeLight, previewStops, classifyZoneByEV } from '../../lib/exposure-engine'
@@ -67,7 +67,7 @@ function readingFor(stops: number, estimate: number | null, offset: number | nul
   return { stops, ev: estimate, source: estimate === null ? 'relative' : photo ? 'photo' : 'camera', live, needsAperture }
 }
 
-type CameraError = 'privacy' | 'disconnected' | 'paused' | 'unsupported' | 'insecure' |
+type CameraError = 'disconnected' | 'paused' | 'unsupported' | 'insecure' |
   'denied' | 'nativeDenied' | 'missing' | 'unavailable' | 'frameError'
 
 function describe(t: Messages, { stops, ev }: CameraReading) {
@@ -106,6 +106,9 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
     if (width && height) setRatio(width / height)
   }
   const [ready, setReady] = useState(false)
+  const [suspended, setSuspended] = useState(false)
+  const [retryResume, setRetryResume] = useState(false)
+  const connection = useRef<ReturnType<typeof watchCamera>>()
   const [error, setError] = useState<CameraError | ''>('')
   const activeTab = tab ?? 'settings'
   const logReturn = useRef<number | undefined>(undefined)
@@ -142,6 +145,8 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const endSession = useCallback((message: CameraError) => {
     clearMeasurement()
     setReady(false)
+    setSuspended(false)
+    setRetryResume(false)
     setPhoneAperture(undefined)
     setExpired(false)
     setSavedId(undefined)
@@ -152,55 +157,50 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
 
   useEffect(() => {
     if (error) return
-    const controller = new AbortController()
-    const { signal } = controller
-    const fail = (message: CameraError) => {
-      if (signal.aborted) return
-      controller.abort()
-      endSession(message)
-    }
-    const pause = () => {
-      if (document.hidden) fail('privacy')
-    }
-    const player = video.current!
-    async function connect() {
-      // Skip a mount that was immediately cleaned up (including React StrictMode).
-      await Promise.resolve()
-      if (signal.aborted) return
-      if (document.hidden) return pause()
-      try {
-        await startCamera(player, signal, () => fail('disconnected'), resize)
-        if (signal.aborted) return
-        player.addEventListener('pause', () => fail('paused'), { signal })
+    let started = false
+    connection.current = watchCamera(video.current!, resize, {
+      suspend() {
+        pending.current = undefined
+        setBusy(false)
+        setSuspended(true)
+        setRetryResume(false)
+      },
+      ready() {
+        started = true
         setReady(true)
-      } catch (err) {
-        if (!supported) {
-          fail(window.isSecureContext
-            ? 'unsupported'
-            : 'insecure')
-        } else if (err instanceof DOMException && err.name === 'NotAllowedError') {
-          fail(nativeCamera ? 'nativeDenied' : 'denied')
-        } else if (err instanceof DOMException && err.name === 'NotFoundError') {
-          fail('missing')
-        } else {
-          fail('unavailable')
+        setSuspended(false)
+        setRetryResume(false)
+      },
+      interrupted: endSession,
+      failed(err) {
+        if (started) {
+          setRetryResume(true)
+          return
         }
-      }
-    }
-    document.addEventListener('visibilitychange', pause, { signal })
-    void connect()
+        if (!supported) endSession(window.isSecureContext ? 'unsupported' : 'insecure')
+        else if (err instanceof DOMException && err.name === 'NotAllowedError') {
+          endSession(nativeCamera ? 'nativeDenied' : 'denied')
+        } else if (err instanceof DOMException && err.name === 'NotFoundError') {
+          endSession('missing')
+        } else endSession('unavailable')
+      },
+    })
     return () => {
-      controller.abort()
+      connection.current?.dispose()
       pending.current = undefined
     }
   }, [error, endSession, supported])
+
+  useLayoutEffect(() => {
+    if (suspended && !reading) onRead(null)
+  }, [suspended, reading, onRead])
 
   // Frame size only affects the average, never the spot sample.
   const frame = zone ? null : mm
   useLayoutEffect(clearMeasurement, [frame, aspect, clearMeasurement])
 
   useEffect(() => {
-    if (!ready || reading || busy) return
+    if (!ready || suspended || reading || busy) return
     let stopped = false
     async function sample() {
       try {
@@ -232,7 +232,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       stopped = true
       clearInterval(timer)
     }
-  }, [ready, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, phoneAperture, onRead])
+  }, [ready, suspended, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, phoneAperture, onRead])
 
   useLayoutEffect(() => {
     if (!compare || !reading?.image || !frozen.current) return
@@ -240,10 +240,10 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
     canvas.width = reading.image.width
     canvas.height = reading.image.height
     canvas.getContext('2d')?.drawImage(reading.image, 0, 0)
-  }, [compare, reading, reviewing])
+  }, [compare, reading, reviewing, suspended])
 
   async function measure(target?: Point, forReference = false) {
-    if (!ready || !video.current) return
+    if (!ready || suspended || !video.current) return
     // A manual hold can be the first usable sample after clipping.
     setSavedId(undefined)
     if (!forReference) setTab('meterTab')
@@ -413,7 +413,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const offerPhoto = !nativeCamera && current?.live && supportsPhoto()
   const canSetReference = reading && !current?.needsAperture
   const pendingFrame = !tab && !notice
-  const showShutter = ready && !pendingFrame && !reviewing && !editor && !dirty &&
+  const showShutter = ready && !suspended && !pendingFrame && !reviewing && !editor && !dirty &&
     (activeTab === 'meterTab' || activeTab === 'log')
   const landscape = t.landscape + ' 3:2'
   const portrait = t.portrait + ' 2:3'
@@ -463,6 +463,13 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
                 <b>{summary.value}</b>
                 <span>{summary.detail}</span>
               </>}
+            </div>
+          ) : suspended ? (
+            <div className={styles.errorOverlay} role="status">
+              {retryResume ? <button className={panel.primary} onClick={() => {
+                setRetryResume(false)
+                void connection.current?.retry()
+              }}>{t.retry}</button> : t.waiting}
             </div>
           ) : ready ? (
             <>
@@ -548,7 +555,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
             ready: current?.ev != null,
             finish: finishSetup,
             render: (apply, changed) => ready && (
-              <CameraSetup key={offset === null ? 'base' : 'calibrated'} current={current} aperture={phoneAperture} zone={zone} busy={busy}
+              <CameraSetup key={offset === null ? 'base' : 'calibrated'} current={current} aperture={phoneAperture} zone={zone} busy={busy || suspended}
                 recovery={recovery} expired={expired} offset={offset}
                 applyLens={value => applyLens(value, value !== undefined && changed ? apply() : undefined)}
                 freeze={editReference} relative={() => { apply(); returnToMeter() }} reset={() => applyReference(null)}
