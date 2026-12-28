@@ -40,7 +40,7 @@ export function MeterLog({ log, close, open, restore }: {
       {log.temporary && <p role="status" className={styles.hint}>{t.temporaryLog}</p>}
       {log.rows.length ? (
         <>
-          <ol ref={rows} className={styles.body} style={{ padding: 0, listStyle: 'none', margin: 0, gap: 0 }}>
+          <ol ref={rows} className={close ? styles.body : undefined} style={{ padding: 0, listStyle: 'none', margin: 0, gap: 0 }}>
             {log.rows.map(row => {
               const capture = savedCapture(row, gear)
               const pair = capture && row.choice ? savedExposure(row, capture)?.active : capture?.pair

@@ -83,7 +83,8 @@ export function MeterTabs(props: Props) {
           onScroll={id === 'log' ? event => {
             if (!event.currentTarget.hidden) logPosition.current = event.currentTarget.scrollTop
           } : undefined}
-          hidden={props.pending || props.tab !== id} className={id === 'meterTab' ? styles.meter : styles.scroll}>
+          hidden={props.pending || props.tab !== id}
+          className={styles[id]}>
           {/* Keep drafts mounted. Recreate the results list when it has a measurable width. */}
           {(id === 'settings' || (!props.pending && id === props.tab) ||
             (id === 'meterTab' && props.keepMeter)) && props[id]}

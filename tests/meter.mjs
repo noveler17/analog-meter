@@ -1086,6 +1086,31 @@ test('mode picker separates average and zone spot from the shared tools', async 
   assert.equal(await patterns.getByRole('button', { pressed: true }).innerText(), 'Average')
 })
 
+test('log scrollbar aligns with the exposure pairs list across tab changes', async t => {
+  const { page, click, retry } = await meter(t)
+  await page.evaluate(() => {
+    localStorage['analog-meter:readings'] = JSON.stringify(Array.from({ length: 12 },
+      (_, id) => ({ id, value: '12 EV', detail: 'ISO 100' })))
+  })
+  await page.reload()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await retry(true)
+  const right = el => el.getBoundingClientRect().right
+  const edge = await page.locator('#panel-meterTab [role=radiogroup]').evaluate(right)
+  await click(/^Log$/)
+  const log = page.locator('#panel-log')
+  assert.equal(await log.evaluate(right), edge)
+  // A nested scroll container can trap swipes even when its own content fits.
+  assert.equal(await log.locator('ol').evaluate(el => getComputedStyle(el).overflowY), 'visible')
+  await log.locator('li').first().hover()
+  await page.mouse.wheel(0, 150)
+  await page.waitForFunction(() => document.querySelector('#panel-log').scrollTop > 0)
+  const position = await log.evaluate(el => el.scrollTop)
+  await click(/^Pairs$/)
+  await click(/^Log$/)
+  assert.equal(await log.evaluate(el => el.scrollTop), position)
+})
+
 test('older log entries use the current display format without rewriting storage', async t => {
   const { page, click } = await meter(t)
   const key = 'analog-meter:readings'
