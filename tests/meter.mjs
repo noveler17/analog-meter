@@ -1474,6 +1474,7 @@ test('app drafts survive preset save and load without overwriting restored gear'
   assert.equal(await ev(), 12)
   await page.reload()
   await page.getByRole('tab', { name: '設定' }).waitFor()
+  await page.locator('html[data-theme]').waitFor()
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
   await click('EV入力')
   assert.equal(await ev(), 12)
