@@ -1,6 +1,4 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { formatRelativeLight } from '../../lib/exposure-engine'
-import type { Capture } from '../../i18n/log'
 import { useLocale } from '../../i18n/context'
 import { useAppState } from '../../state/context'
 import { presetLabel, sameRange } from '../../state/presets'
@@ -12,7 +10,7 @@ export type MeterTab = typeof tabs[number]
 
 interface Props {
   tab: MeterTab
-  latest?: Capture
+  latestId?: number
   pending?: boolean
   keepMeter?: boolean
   setupRequest?: number
@@ -26,7 +24,6 @@ interface Props {
 
 export function MeterTabs(props: Props) {
   const { t } = useLocale()
-  const { latest } = props
   // A preset dialog keeps the rest of the app inert until it unmounts.
   const previous = useRef(props.tab)
   useLayoutEffect(() => {
@@ -39,7 +36,7 @@ export function MeterTabs(props: Props) {
   const logPosition = useRef(0)
   useLayoutEffect(() => {
     logPosition.current = 0
-  }, [latest?.id])
+  }, [props.latestId])
   useLayoutEffect(() => {
     if (props.tab === 'log') history.current?.scrollTo(0, logPosition.current)
   }, [props.tab])
@@ -58,7 +55,6 @@ export function MeterTabs(props: Props) {
         {tabs.map((id, i) => (
           <button key={id} id={'tab-' + id} role="tab" aria-selected={id === props.tab}
             aria-label={id === 'log' ? t.log : undefined}
-            aria-describedby={id === 'log' && latest ? 'latest-reading' : undefined}
             aria-controls={'panel-' + id} tabIndex={id === props.tab ? 0 : -1}
             onClick={() => {
               if (id === 'settings' && props.tab === id) settings.current?.scrollTo(0, 0)
@@ -71,9 +67,6 @@ export function MeterTabs(props: Props) {
               props.select(tabs[index % tabs.length])
             }}>
             {t[id]}
-            {id === 'log' && latest && <small id="latest-reading">
-              {latest.ev === null ? formatRelativeLight(latest.stops, t.shortRelativeUnit) : latest.ev.toFixed(1) + ' EV₁₀₀'}
-            </small>}
           </button>
         ))}
       </div>}

@@ -30,7 +30,7 @@ test('every language supplies the full catalog and usable dynamic labels', () =>
       assert.equal(typeof value, typeof english[key], key)
       if (typeof value === 'string') assert(value.trim().length > 0, key)
     }
-    assert(messages.pairCount(3).includes('3'))
+    assert(messages.applySpeed('ISO 400').includes('400'))
     assert(messages.selectZone('VII').includes('VII'))
     assert(messages.replaceConfirm('旅 2026').includes('旅 2026'))
   }

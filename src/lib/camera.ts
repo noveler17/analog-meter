@@ -225,14 +225,17 @@ export type ReadingSource = 'camera' | 'photo' | 'reference' | 'relative'
 export type CameraReading = { heldId?: number; stops: number; ev: number | null; source: ReadingSource; live: boolean; needsAperture: boolean }
 
 export function exposureSettings(video: Preview) {
-  if (video instanceof HTMLCanvasElement) return nativeExposure(video)
+  if (video instanceof HTMLCanvasElement) return { sensor: nativeExposure(video), key: undefined }
   const stream = video.srcObject as MediaStream | null
   const track = stream?.getVideoTracks()[0]
   try {
-    return cameraSettings(track?.getSettings?.() as TrackExposure | undefined)
+    const info = track?.getSettings?.() as (MediaTrackSettings & TrackExposure & { zoom?: number }) | undefined
+    // A logical camera may switch physical lenses as its hardware zoom changes.
+    const key = info?.deviceId ? 'analog-meter:lens:' + JSON.stringify([info.deviceId, info.zoom ?? null]) : undefined
+    return { sensor: cameraSettings(info), key }
   } catch {
     // A missing metadata API must not prevent relative or reference metering.
-    return cameraSettings(undefined)
+    return { sensor: cameraSettings(undefined), key: undefined }
   }
 }
 

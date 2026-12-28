@@ -68,6 +68,8 @@
   font-size: 16px;
   font-weight: 600;
 }
+/* Keep an approximate three-digit focal length centered in the 48px cell. */
+.dialItemActive[aria-label$="mm"] span { font-size: 14px; letter-spacing: -.05em; }
 .dialCarat {
   position: absolute;
   pointer-events: none;

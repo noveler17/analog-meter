@@ -22,3 +22,15 @@ export function sampleRect(
     height: Math.min(h, cy + height / 2) - y,
   }
 }
+
+// Approximate the visible diagonal from a full 4:3 phone frame. A wide video
+// stream may already be cropped before the user selects a 3:2 film frame.
+export function filmFrame(mainMm: number, ratio: number, aspect: number, requestedMm: number) {
+  const [width, height] = ratio >= 1 ? [4, 3] : [3, 4]
+  const source = sampleRect(width, height, 1, undefined, ratio)
+  const film = sampleRect(source.width, source.height, 1, undefined, aspect)
+  const base = mainMm * 5 / Math.hypot(film.width, film.height)
+  const minimum = Math.round(base)
+  const mm = Math.max(minimum, requestedMm)
+  return { minimum, mm, zoom: mm === minimum ? 1 : mm / base }
+}

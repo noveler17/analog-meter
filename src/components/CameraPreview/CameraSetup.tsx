@@ -1,3 +1,4 @@
+import { Group } from '../ComboPairs/SettingsModal'
 import { useState, type ReactNode } from 'react'
 import { useLocale } from '../../i18n/context'
 import type { CameraReading } from '../../lib/camera'
@@ -7,6 +8,8 @@ import styles from './CameraTabs.module.css'
 interface Props {
   current: CameraReading | null
   aperture?: number
+  automatic?: boolean
+  reported?: boolean
   applyLens: (value?: number) => void
   freeze: () => void
   relative: () => void
@@ -19,14 +22,14 @@ interface Props {
   zone: boolean
 }
 
-export function CameraSetup({ current, aperture, applyLens, freeze, relative, reset, offset,
+export function CameraSetup({ current, aperture, automatic, reported, applyLens, freeze, relative, reset, offset,
   reference, busy, expired, recovery, zone }: Props) {
   const { t } = useLocale()
   const [draft, setDraft] = useState(aperture?.toString() ?? '')
   const [external, setExternal] = useState(false)
   const [invalid, setInvalid] = useState(false)
   const needsLens = current?.needsAperture && offset === null
-  const lens = !external && (needsLens || aperture !== undefined || draft !== '' || invalid)
+  const lens = !external && !automatic && (needsLens || aperture !== undefined || draft !== '' || invalid)
   const ready = current?.ev != null
   const applied = aperture !== undefined
   const change = (value?: number) => {
@@ -38,6 +41,10 @@ export function CameraSetup({ current, aperture, applyLens, freeze, relative, re
   if (reference) return <div className={styles.setup}>{reference}</div>
   return (
     <div className={styles.setup}>
+      {automatic && aperture && <div className={styles.row}>
+        <strong>{reported ? t.detectedLens : t.savedLens} f/{aperture}</strong>
+        {!reported && <button className={styles.link} onClick={() => change()}>{t.release}</button>}
+      </div>}
       {expired && <strong role="status">{t.expired}</strong>}
       {recovery && <p>{recovery}</p>}
       {!current && !lens ? (
@@ -68,7 +75,12 @@ export function CameraSetup({ current, aperture, applyLens, freeze, relative, re
             <strong>{t.offset + ' ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' EV'}</strong>
             <button className={styles.link} onClick={reset}>{t.release}</button>
           </div>}
-          <button className={modal.action} onClick={current.live ? () => setExternal(true) : freeze}>{offset === null ? t.reference : t.adjustReference}</button>
+          {offset === null ? (
+            <Group title={t.calibrate} detail="">
+              <p>{t.referenceHint}</p>
+              <button className={styles.link} onClick={current.live ? () => setExternal(true) : freeze}>{t.reference}</button>
+            </Group>
+          ) : <button className={styles.link} onClick={current.live ? () => setExternal(true) : freeze}>{t.adjustReference}</button>}
         </>
       ) : (
         <>

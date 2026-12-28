@@ -40,3 +40,13 @@ test('manual reference expires on metadata loss, lens or accumulated exposure ch
   assert.equal(changedExposure(base, cameraSettings({ ...track, exposureTime: undefined })), true)
   assert.equal(changedExposure(cameraSettings(undefined), cameraSettings(undefined)), false)
 })
+
+test('film framing uses both diagonals and keeps a reachable lens consistent after rotation', async () => {
+  const { filmFrame, sampleRect } = await import('../src/lib/geometry.ts')
+  for (const [w, h, aspect, min] of [[3,4,1.5,33], [4,3,1.5,25], [3,4,2/3,25], [4,3,2/3,33], [9,16,1.5,44]]) {
+    assert.deepEqual(filmFrame(24, w / h, aspect, 24), {minimum:min, mm:min, zoom:1})
+    const { zoom } = filmFrame(24, w / h, aspect, 50)
+    const frame = sampleRect(w, h, zoom, undefined, aspect)
+    assert(Math.abs(Math.hypot(frame.width, frame.height) / Math.max(w,h) - 24 * 5 / (4 * 50)) < 1e-8)
+  }
+})

@@ -268,7 +268,7 @@ interface GroupProps {
   children: ReactNode
 }
 
-function Group({ title, detail, initiallyOpen, onOpenChange, children }: GroupProps) {
+export function Group({ title, detail, initiallyOpen, onOpenChange, children }: GroupProps) {
   const [open, setOpen] = useState(initiallyOpen ?? false)
   return (
     <details className={styles.group} open={open}

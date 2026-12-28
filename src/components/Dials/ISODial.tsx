@@ -21,7 +21,6 @@ export function ISODial({ value, onChange }: ISODialProps) {
       value={value}
       onChange={onChange}
       formatLabel={(v) => String(v)}
-      caption="ISO"
       ariaLabel={t.iso}
     />
   )

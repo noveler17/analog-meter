@@ -83,7 +83,7 @@ function AppShell() {
 
   // Finishing setup supplies its whole draft synchronously. Later reference-only
   // edits reuse those conditions even if the live dials have changed.
-  function record(id: number, stops: number, absolute: number | null, source: ReadingSource) {
+  function record(id: number, stops: number, absolute: number | null, source: ReadingSource, mm: number) {
     let conditions: Conditions = state
     function write(value: number | null, replaceOnly: boolean, origin: ReadingSource) {
       const { gear, iso, expiry, ei } = conditions
@@ -94,7 +94,7 @@ function AppShell() {
         gear,
         id, stops, ev: value, source: origin, pair,
         iso, ei: expiry ? ei : undefined, nd: gear.nd,
-        area: zone === undefined ? { mm: state.focalLength35mm, ec: state.ec, portrait: state.portrait } : { zone },
+        area: zone === undefined ? { mm, ec: state.ec, portrait: state.portrait } : { zone },
       }
       log.update({ ...logEntry(capture), capture }, replaceOnly)
     }
@@ -208,7 +208,7 @@ function ManualPanel({ log, source, capture, change, clearSelection, children }:
         <ManualMeter value={reviewing?.ev ?? capture.ev} change={change} setDragging={setDragging}
           summary={reviewing && saved ? readingSummary(t, saved).detail : undefined} />
       </section>
-      <MeterTabs tab={tab} select={select} latest={log.rows[0]?.capture}
+      <MeterTabs tab={tab} select={select} latestId={log.rows[0]?.id}
         setupRequest={version} cancelSettings={finish}
         settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
           inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
