@@ -9,7 +9,6 @@ import { useAppState } from '../../state/context'
 import type { FRange, SSRange } from '../../types'
 import { formatAperture, formatShutter } from '../../lib/exposure-engine'
 import type { Theme, Conditions } from '../../state/appState'
-import { Modal } from '../Modal'
 import { PresetPanel } from '../Presets/PresetPanel'
 import modal from '../Modal.module.css'
 import styles from './SettingsModal.module.css'
@@ -33,7 +32,7 @@ interface SettingsModalProps {
   onClose: () => void
   onLoad: (id: string) => void
   activePresetName?: string
-  inline?: InlineSetup
+  inline: InlineSetup
 }
 
 // Distances between stops are ratios. Both scales always contain their endpoints.
@@ -114,11 +113,6 @@ function SettingsForm({
     f?.map(formatAperture).join(t.to),
     ss?.map(formatShutter).join(t.to),
   ].filter(Boolean).join(', ') || t.off
-  const filterFilm = [
-    gear.nd ? 'ND ' + gear.nd + ' EV' : '',
-    gear.latitude ? t.latitude + ' ' + gear.latitude + ' EV' : '',
-  ].filter(Boolean).join(', ') || t.off
-
   const apply = () => {
     changeLanguage(language)
     onThemeChange(draftTheme)
@@ -132,8 +126,8 @@ function SettingsForm({
   }
 
   const changed = dirty || draftTheme !== state.theme || language !== choice
-  const onDirty = inline?.onDirty
-  useLayoutEffect(() => { onDirty?.(changed) }, [changed, onDirty])
+  const onDirty = inline.onDirty
+  useLayoutEffect(() => { onDirty(changed) }, [changed, onDirty])
   const ndControl = <SelectStop label={t.nd} options={stops} value={gear.nd}
     onChange={nd => setGear({ ...gear, nd })} />
   const presets = (
@@ -143,8 +137,8 @@ function SettingsForm({
         {dirty ? <span role="status">{t.dirty}</span> :
           activePresetName && <span title={activePresetName}>{activePresetName}</span>}
       </div>
-      <button type="button" disabled={dirty || inline?.editing} onClick={() => openPanel('save')}>{t.save}</button>
-      <button type="button" disabled={dirty || inline?.editing || !state.presets.length} onClick={() => openPanel('load')}>{t.load}</button>
+      <button type="button" disabled={dirty || inline.editing} onClick={() => openPanel('save')}>{t.save}</button>
+      <button type="button" disabled={dirty || inline.editing || !state.presets.length} onClick={() => openPanel('load')}>{t.load}</button>
     </section>
   )
   const equipment = (
@@ -171,19 +165,17 @@ function SettingsForm({
       </label>
     </Group>
   )
-  const content = (
+  return (
     <>
-      {inline ? <>
-        <div className={styles.quick}>
-          <FilmButton film={film} onSelect={setFilm} />
-          {ndControl}
-        </div>
-        {!inline.editing && <div className={styles.equipment}>{equipment}</div>}
-        {inline.render(apply, changed)}
-      </> : presets}
-      <div className={inline ? styles.groups : modal.body}>
-        {(!inline || inline.editing) && equipment}
-        <Group title={inline ? t.priority : t.combinations} detail={preferred}>
+      <div className={styles.quick}>
+        <FilmButton film={film} onSelect={setFilm} />
+        {ndControl}
+      </div>
+      {!inline.editing && <div className={styles.equipment}>{equipment}</div>}
+      {inline.render(apply, changed)}
+      <div className={styles.groups}>
+        {inline.editing && equipment}
+        <Group title={t.priority} detail={preferred}>
 
           <PriorityRange
             title={t.aperturePriority} labels={[t.min, t.max]}
@@ -200,16 +192,15 @@ function SettingsForm({
           <p className={modal.hint}>{t.rangeHint}</p>
         </Group>
 
-        <Group title={inline ? t.latitude : t.filterFilm} detail={inline ? (gear.latitude ? gear.latitude + ' EV' : t.off) : filterFilm}>
+        <Group title={t.latitude} detail={gear.latitude ? gear.latitude + ' EV' : t.off}>
           <div className={styles.rangeRow}>
-            {!inline && ndControl}
             <SelectStop label={t.latitude} options={stops} value={gear.latitude}
               onChange={latitude => setGear({ ...gear, latitude })} />
           </div>
           <p className={modal.hint}>{t.filmHint}</p>
         </Group>
 
-        {inline && <Group title={t.presets} detail={activePresetName ?? ''}>{presets}</Group>}
+        <Group title={t.presets} detail={activePresetName ?? ''}>{presets}</Group>
         <Group title={t.appSettings} detail={t.language + ', ' + t.theme} initiallyOpen={returnToApp}>
           <label className={modal.field}>
             {t.language}
@@ -256,18 +247,17 @@ function SettingsForm({
           </a>
         </Group>
       </div>
-      {(!inline || (changed && !inline.editing)) && <footer className={modal.actions} data-ready={inline?.ready}>
+      {changed && !inline.editing && <footer className={modal.actions} data-ready={inline.ready}>
         <button type="button" className={modal.action} onClick={onClose}>
           {t.cancelUpper}
         </button>
         <button type="button" className={modal.primary} onClick={() => {
           apply()
-          inline?.finish()
-        }}>{inline?.ready ? t.applyPairs : t.applyUpper}</button>
+          inline.finish()
+        }}>{inline.ready ? t.applyPairs : t.applyUpper}</button>
       </footer>}
     </>
   )
-  return inline ? content : <Modal title={t.settingsTitle} onClose={onClose} initialFocus="close">{content}</Modal>
 }
 
 interface GroupProps {

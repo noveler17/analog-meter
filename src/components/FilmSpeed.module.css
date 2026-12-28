@@ -1,28 +1,8 @@
-.start, .picker {
+.picker {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(14px, 3dvh, 32px);
   align-content: center;
   min-width: 0;
-}
-.strip {
-  width: 100%;
-  max-height: 25dvh;
-  filter: drop-shadow(0 6px 6px rgb(0 0 0 / 10%));
-  font-family: var(--font-mono);
-}
-.prompt h1 {
-  margin: 0 0 4px;
-  font-size: clamp(21px, 3.3dvh, 30px);
-  letter-spacing: -.035em;
-}
-.prompt p {
-  margin: 0;
-  color: var(--gray-300);
-  line-height: 1.45;
-  font-size: 16px;
-}
-.picker {
   --dial-height: 48px;
   gap: 10px;
 }
@@ -60,16 +40,7 @@
   font: 550 12px var(--font-sans);
   color: var(--gray-300);
 }
-@media (orientation: landscape) and (min-width: 480px) and (max-height: 560px) {
-  .start {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 12px;
-    align-items: center;
-  }
-  .start .picker { grid-area: 1 / 2 / 4; }
-  .prompt p { font-size: 12px; }
-}
-.expiry, .check {
+.check {
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -85,47 +56,3 @@
   gap: 10px;
 }
 .rating { color: var(--green); font-weight: 600; }
-@media (max-height: 740px) {
-  .start { gap: clamp(8px, 2dvh, 15px); }
-  .strip { max-height: 17dvh; }
-}
-@media (max-height: 620px) {
-  .start { gap: 7px; }
-  .prompt p { font-size: 14px; }
-}
-.expiry {
-  font-weight: 550;
-  justify-self: center;
-  padding: 0 12px;
-  border-radius: 12px;
-}
-.expiry[data-adjusted=true] {
-  background: var(--green-glow);
-  color: var(--green);
-}
-
-@media (min-width: 600px) and (min-aspect-ratio: 3/4) {
-  .start {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'film controls' 'prompt expiry';
-    gap: clamp(10px, 2dvh, 20px) var(--spread-gap);
-    align-items: center;
-  }
-  .strip { grid-area: film; max-height: 32dvh; }
-  .prompt { grid-area: prompt; }
-  .start .picker { grid-area: controls; }
-  .expiry { grid-area: expiry; }
-}
-
-/* A cover window may be shorter than a typical phone keyboard. */
-@media (max-width: 479px) and (max-height: 500px) {
-  .start, .start .picker { gap: 6px; }
-  .strip { display: none; }
-  .prompt h1 { font-size: 18px; }
-  .start .picker { --dial-height: 44px; }
-  .start .speeds { grid-template-columns: repeat(6, 1fr); gap: 4px; }
-  .start .speeds button {
-    font-size: 15px;
-    border-radius: 9px;
-  }
-}

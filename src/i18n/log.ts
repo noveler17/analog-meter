@@ -20,18 +20,19 @@ export interface Capture {
   iso: number
   ei?: number
   nd: number
-  area: { zone: ZoneIndex } | { mm: number; ec: number; portrait?: boolean }
+  area: { zone: ZoneIndex } | { mm?: number; ec: number; portrait?: boolean }
   stops: number
   ev: number | null
-  source: ReadingSource
+  source: ReadingSource | 'manual'
   pair: ComboPair | null
 }
 
 const spotPrefix = 'Spot → Zone'
 
 export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Capture) {
-  const mode = 'zone' in area ? spotPrefix + ' ' + ZONE_ROMAN[area.zone] : area.mm + ' mm, EC ' + area.ec
-  const label = ev === null ? formatRelativeLight(stops, tokens.relativeUnit) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
+  const mode = 'zone' in area ? spotPrefix + ' ' + ZONE_ROMAN[area.zone] :
+    (area.mm ? area.mm + ' mm, ' : '') + 'EC ' + area.ec
+  const label = ev === null ? formatRelativeLight(stops, tokens.relativeUnit) : (source === 'manual' ? '' : '≈ ') + ev.toFixed(1) + ' EV₁₀₀'
   const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : ev === null ? tokens.logRelative : tokens.logRange
   const method = source === 'photo' ? tokens.logPhoto : source === 'camera' ? tokens.logCamera : source === 'reference' ? tokens.logReference : ''
   const format = 'mm' in area && area.portrait !== undefined ? (area.portrait ? '2:3' : '3:2') : null
@@ -56,7 +57,7 @@ export function readingSummary(t: Messages, row: Entry) {
   const brightness = ev == null ? formatRelativeLight(c.stops, t.relativeUnit) : t.scene + ' ' + ev.toFixed(1) + ' EV₁₀₀'
   const { area } = c
   const mode = 'zone' in area ? t.spot + ' → ' + t.zone + ' ' + ZONE_ROMAN[area.zone] :
-    [t.average, area.mm + ' mm', area.portrait === undefined ? '' : area.portrait ? '2:3' : '3:2',
+    [area.mm ? t.average : t.manual, area.mm ? area.mm + ' mm' : '', area.portrait === undefined ? '' : area.portrait ? '2:3' : '3:2',
       area.ec ? 'EC ' + (area.ec > 0 ? '+' : '') + area.ec : ''].filter(Boolean).join(' ')
   return {
     value: brightness + ', ISO ' + c.iso + (c.ei ? ', EI ' + c.ei : ''),

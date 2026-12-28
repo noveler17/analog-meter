@@ -5,41 +5,10 @@
   display: flex;
   flex-direction: column;
 }
-.header,
 .caption {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-.header strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 17px;
-  letter-spacing: -0.4px;
-}
-.header button {
-  padding: 0 5px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--gray-300);
-}
-.header > button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-@container (max-width: 360px) {
-  .header button svg { display: none; }
-}
-@media (max-width: 380px) {
-  .launchTools .header button svg { display: none; }
-}
-.header > button:last-child {
-  color: var(--green);
 }
 .feature,
 .pairList label {
@@ -138,11 +107,6 @@
   text-align: center;
   color: var(--gray-300);
 }
-@media (max-height: 740px) {
-
-  .header { gap: 2px; }
-  .header strong { font-size: 15px; }
-}
 @container (max-height: 226px) {
   .feature {
     padding: 5px 0;
@@ -187,17 +151,6 @@
 @container (max-height: 262px) and (max-width: 284px) {
   .pairList li { flex-basis: calc(100% / 3); }
 }
-@container (max-width: 310px) {
-  .header { gap: 0; }
-  .header button { padding: 0 2px; font-size: 12px; }
-
-}
-@container (max-width: 245px) {
-  .header button { padding: 0; font-size: 11px; }
-}
-
-.launchTools { min-width: 0; }
-.launchTools .header strong { font-size: 12px; }
 .feature > div + div { border-left: 1px solid currentColor; }
 .feature .axis small {
   font: 600 13px var(--font-sans);

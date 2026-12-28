@@ -1,46 +1,36 @@
-import { useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useLayoutEffect, useRef, type MutableRefObject } from 'react'
 import { useAppState } from '../state/context'
 import { savedCapture, savedExposure } from '../lib/saved-exposure'
-import { SavedExposure } from './SavedExposure'
 import list from './MeterLog.module.css'
 import { readingSummary } from '../i18n/log'
 import { useLocale } from '../i18n/context'
 import type { useMeterLog } from '../state/useMeterLog'
-import { Modal } from './Modal'
 import styles from './Modal.module.css'
 
-export function MeterLog({ log, close, open, restore }: {
+export function MeterLog({ log, manual, open, restore }: {
   log: ReturnType<typeof useMeterLog>
   restore?: MutableRefObject<number | undefined>
-  close?: () => void
-  open?: (id: number) => void
+  manual?: boolean
+  open: (id: number) => void
 }) {
   const { t, language } = useLocale()
   const { gear } = useAppState()
-  const [selected, setSelected] = useState<number>()
-  const entry = log.rows.find(row => row.id === selected)
-  const snapshot = entry && savedCapture(entry, gear)
-  const localReturn = useRef<number | undefined>(undefined)
-  const returnId = restore ?? localReturn
+  const returnId = restore
   const rows = useRef<HTMLOListElement>(null)
   useLayoutEffect(() => {
-    if (returnId.current === undefined || !rows.current) return
+    if (returnId?.current === undefined || !rows.current) return
     const target = rows.current.querySelector<HTMLButtonElement>(`button[data-id="${returnId.current}"]`)
     returnId.current = undefined
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({ block: 'nearest' })
-  }, [returnId, selected])
+  }, [returnId])
   const year = new Date().getFullYear()
-  const content = entry && snapshot ? (
-    <div className={styles.body}>
-      <SavedExposure entry={entry} capture={snapshot} choose={log.choose} back={() => { localReturn.current = entry.id; setSelected(undefined) }} />
-    </div>
-  ) : (
+  return (
     <>
       {log.temporary && <p role="status" className={styles.hint}>{t.temporaryLog}</p>}
       {log.rows.length ? (
         <>
-          <ol ref={rows} className={close ? styles.body : undefined} style={{ padding: 0, listStyle: 'none', margin: 0, gap: 0 }}>
+          <ol ref={rows} style={{ padding: 0, listStyle: 'none', margin: 0, gap: 0 }}>
             {log.rows.map(row => {
               const capture = savedCapture(row, gear)
               const pair = capture && row.choice ? savedExposure(row, capture)?.active : capture?.pair
@@ -64,7 +54,7 @@ export function MeterLog({ log, close, open, restore }: {
               return <li key={row.id} className={list.row}>
                 {capture ? <button type="button" data-id={row.id}
                   aria-label={[title, date, value, detail, needsReference ? t.enterReference : t.viewPairs].filter(Boolean).join(', ')}
-                  onClick={() => (open ?? setSelected)(row.id)}>
+                  onClick={() => open(row.id)}>
                   {summary}
                 </button> : <div>{summary}</div>}
               </li>
@@ -77,9 +67,7 @@ export function MeterLog({ log, close, open, restore }: {
             }}>{t.clearLog}</button>
           </footer>
         </>
-      ) : <p>{t.emptyLog}</p>}
+      ) : <p>{manual ? t.emptyManual : t.emptyLog}</p>}
     </>
   )
-  return close ? <Modal title={t.meterLog} onClose={close}>{content}</Modal> :
-    content
 }

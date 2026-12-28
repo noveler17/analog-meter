@@ -411,7 +411,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const latest = log.rows[0]?.capture
   const logged = latest && latest.id === current?.heldId && latest.ev === current.ev
   const offerPhoto = !nativeCamera && current?.live && supportsPhoto()
-  const canSetReference = reading && !current?.needsAperture
+  const canSetReference = reading && current && !current.needsAperture
   const pendingFrame = !tab && !notice
   const showShutter = ready && !suspended && !pendingFrame && !reviewing && !editor && !dirty &&
     (activeTab === 'meterTab' || activeTab === 'log')
@@ -534,7 +534,9 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
         </div>}
       </section>
       <MeterTabs latest={latest}
-        cancelSettings={editor ? undefined : finishSetup} keepMeter={editor === 'meterTab' || !!snapshot} pending={pendingFrame} setupRequest={setupRequest} error={error} tab={activeTab} select={selectTab}
+        cancelSettings={editor ? undefined : finishSetup} keepMeter={editor === 'meterTab' || !!snapshot}
+        pending={pendingFrame} setupRequest={setupRequest} error={error} tab={activeTab}
+        select={next => next === 'settings' && !dirty && !editor ? openSetup() : selectTab(next)}
         log={<MeterLog log={log} restore={logReturn} open={id => {
           setSavedId(id)
           selectTab('meterTab')
@@ -578,10 +580,8 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
             <div className={panel.setup}>
               <h2>{current ? t.relative : t.noReading}</h2>
               {!recovery && !expired && <p>{offerPhoto ? t.photoHint : current?.needsAperture ? t.confirmPhone :
-                !current ? t.liveWaiting : t.incomplete}</p>}
-              {current && <button className={panel.link} onClick={canSetReference ? editReference : openSetup}>
-                {canSetReference ? t.reference : t.prepare}
-              </button>}
+                !current ? t.liveWaiting : canSetReference ? t.needReference : t.incomplete}</p>}
+              {canSetReference && <button className={panel.link} onClick={editReference}>{t.reference}</button>}
             </div>
           )}
           <small className={panel.hint} aria-live={recovery || logged ? 'polite' : 'off'}>

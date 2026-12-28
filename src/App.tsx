@@ -1,17 +1,20 @@
 import type { Conditions } from './state/appState'
-import { ControlIcon } from './components/ControlIcon'
-import { logEntry } from './i18n/log'
+import { SavedExposure } from './components/SavedExposure'
+import { useManualHistory } from './state/useManualHistory'
+import type { Gear } from './lib/gear'
+import { logEntry, readingSummary } from './i18n/log'
 import { useLocale } from './i18n/context'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CameraPreview } from './components/CameraPreview/CameraPreview'
 import { MeterTabs, MeterSettings, type MeterTab } from './components/CameraPreview/MeterTabs'
 import panel from './components/CameraPreview/CameraTabs.module.css'
 import { ManualMeter } from './components/ManualMeter'
 import { ComboPairsList } from './components/ComboPairs/ComboPairsList'
-import { FilmStart, FilmButton } from './components/FilmSpeed'
+import { FilmButton } from './components/FilmSpeed'
 import { ECDial } from './components/Dials/ECDial'
 import type { CameraReading, ReadingSource } from './lib/camera'
 import { AppStateProvider } from './state/appState'
+import { readJSON, useSaveOnChange } from './state/storage'
 import { useAppState } from './state/context'
 import { useMeterLog, type Snapshot } from './state/useMeterLog'
 import { MeterLog } from './components/MeterLog'
@@ -20,14 +23,45 @@ import { savedExposure } from './lib/saved-exposure'
 import { activePair, applyHighlight, exposureEV, generateCombos, sortByPriority } from './lib/exposure-engine'
 import styles from './App.module.css'
 
+type Mode = 'manual' | 'camera'
+type PairSelection = { hold: Gear['hold']; value: number | null }
+type Session = { mode: Mode; ev: number; selections: Partial<Record<Mode, PairSelection>> }
+
+function restoreSession(): Session {
+  const last = readJSON('analog-meter:session') as Partial<Session> | null
+  const ev = last?.ev
+  const selections: Session['selections'] = {}
+  for (const mode of ['manual', 'camera'] as const) {
+    const pair = last?.selections?.[mode]
+    if (pair && (pair.hold === 'aperture' || pair.hold === 'shutter') &&
+        (pair.value === null || (Number.isFinite(pair.value) && pair.value > 0))) selections[mode] = pair
+  }
+  return {
+    mode: last?.mode === 'camera' ? 'camera' : 'manual',
+    ev: typeof ev === 'number' && ev >= -4 && ev <= 20 && Number.isInteger(ev * 3) ? ev : 12,
+    selections,
+  }
+}
+
 function AppShell() {
   const { t } = useLocale()
   const state = useAppState()
-  const [mode, setMode] = useState<'film' | 'camera' | 'manual'>('film')
+  const [session, setSession] = useState(restoreSession)
+  const { mode, ev: manual, selections } = session
   const camera = mode === 'camera'
-  const starting = mode === 'film'
-  const [selection, setSelection] = useState<number | null>(null)
-  const [manual, setManual] = useState(12)
+  const choice = selections[mode]
+  const selection = choice?.hold === state.gear.hold ? choice.value : null
+  useSaveOnChange('analog-meter:session', JSON.stringify(session))
+  function setSelection(value: number | null, hold = state.gear.hold) {
+    setSession(prev => ({ ...prev, selections: { ...prev.selections, [mode]: { hold, value } } }))
+  }
+  function switchMode(next: Mode) {
+    if (mode === next) return
+    const hold = selections[next]?.hold ?? state.gear.hold
+    if (hold !== state.gear.hold) state.setPriority(state.priorityF, state.prioritySS, { ...state.gear, hold })
+    setReading(null)
+    setSession({ ...session, mode: next, selections: { ...selections, [mode]: { hold: state.gear.hold, value: selection } } })
+  }
   const [reading, setReading] = useState<CameraReading | null>(null)
   const receiveReading = useCallback((next: CameraReading | null) => {
     setReading(previous => {
@@ -41,7 +75,7 @@ function AppShell() {
   const raw = mode === 'manual' ? manual : reading?.ev ?? null
   const ev = raw === null ? null : exposureEV(raw, state.ei, state.ec, zone) - state.gear.nd
   const log = useMeterLog()
-  const [showLog, setShowLog] = useState(false)
+  const manualLog = useMeterLog(true)
   function combinations(value: number, { gear, priorityF, prioritySS }: Conditions = state) {
     return sortByPriority(applyHighlight(generateCombos(value, gear), priorityF, prioritySS))
   }
@@ -85,21 +119,17 @@ function AppShell() {
   const source = (
     <div className={styles.source}>
       <nav className={styles.modes} aria-label={t.mode}>
-        <button aria-pressed={mode === 'manual'} onClick={() => {
-          setMode('manual')
-          setReading(null)
-        }}>
+        <button aria-pressed={mode === 'manual'} onClick={() => switchMode('manual')}>
           {t.manual}
         </button>
-        <button aria-pressed={camera} onClick={() => setMode('camera')}>
-          {starting && <ControlIcon name="camera" size={22} />}
+        <button aria-pressed={camera} onClick={() => switchMode('camera')}>
           {t.camera}
         </button>
       </nav>
     </div>
   )
   function selectPair(value: number | null, hold = state.gear.hold) {
-    setSelection(value)
+    setSelection(value, hold)
     if (!reading?.heldId || value === null) return
     const entry = log.rows.find(row => row.id === reading.heldId)
     const capture = entry?.capture
@@ -116,9 +146,7 @@ function AppShell() {
       pairs={pairs}
       ev={ev}
       reading={reading}
-      starting={starting}
       camera={camera}
-      onLogClick={() => setShowLog(true)}
     />
   )
 
@@ -131,56 +159,40 @@ function AppShell() {
     </div>
   )
 
-  if (!starting) return (
-    <div className={styles.app} data-meter>
-      <section className={styles.leftPanel}>
-        {source}
-        <ManualMeter value={manual} change={setManual} />
-      </section>
-      <ManualPanel log={log} clearSelection={() => setSelection(null)}>{combinationsPanel}</ManualPanel>
-    </div>
-  )
-
+  const capture: Omit<Snapshot, 'id'> & { ev: number } = {
+    iso: state.iso, ei: state.expiry ? state.ei : undefined, ev: manual, source: 'manual',
+    gear: state.gear, nd: state.gear.nd, area: { ec: state.ec }, stops: 0,
+    pair: activePair(pairs, selection, state.gear.hold),
+  }
   return (
-    <div className={styles.launch}>
-      <section className={styles.leftPanel}>
-        <header className={styles.brand}>
-          <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, i) => (
-              <path
-                key={i}
-                transform={'rotate(' + i * 60 + ')'}
-                d="M-11.314 -4 A12 12 0 0 1 -2.193 -11.798 L2.309 -4 Z"
-                stroke="var(--bg)"
-                strokeWidth=".55"
-                fill="var(--green)"
-              />
-            ))}
-          </svg>
-          AnalogMeter
-        </header>
-        <FilmStart />
-        {source}
-        {showLog && <MeterLog log={log} close={() => setShowLog(false)} />}
-      </section>
-      <main className={styles.rightPanel}>
-        {combinationsPanel}
-      </main>
+    <div className={styles.app} data-meter>
+      <ManualPanel log={manualLog} capture={capture} source={source} clearSelection={() => setSelection(null)}
+        change={ev => setSession(prev => ({ ...prev, ev }))}>{combinationsPanel}</ManualPanel>
     </div>
   )
 }
 
-function ManualPanel({ log, clearSelection, children }: {
+function ManualPanel({ log, source, capture, change, clearSelection, children }: {
   log: ReturnType<typeof useMeterLog>
+  source: React.ReactNode
+  capture: Omit<Snapshot, 'id'> & { ev: number }
+  change: (ev: number) => void
   clearSelection: () => void
   children: React.ReactNode
 }) {
   const { t } = useLocale()
   const state = useAppState()
   const [tab, setTab] = useState<MeterTab>('meterTab')
+  const { flush, setDragging } = useManualHistory(capture, log.update)
+  const [savedId, setSavedId] = useState<number>()
+  const restore = useRef<number>()
+  const saved = log.rows.find(row => row.id === savedId)
+  const reviewing = tab === 'meterTab' ? saved?.capture : undefined
   const [dirty, setDirty] = useState(false)
   const [version, setVersion] = useState(0)
   function select(next: MeterTab) {
+    if (next === 'log') flush()
+    if (next !== 'meterTab') setSavedId(undefined)
     setTab(next)
     document.getElementById('tab-' + next)?.focus({ preventScroll: true })
   }
@@ -190,23 +202,37 @@ function ManualPanel({ log, clearSelection, children }: {
     select('meterTab')
   }
   return (
-    <MeterTabs tab={tab} select={select} latest={log.rows[0]?.capture}
-      setupRequest={version} cancelSettings={finish}
-      settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
-        inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
-      log={<MeterLog log={log} />}
-      meterTab={dirty ? (
-        <div className={panel.setup}>
-          <p>{t.pendingSetup}</p>
-          <button className={panel.primary} onClick={() => select('settings')}>{t.settings}</button>
-        </div>
-      ) : <>
-        {children}
-        <footer className={panel.actions}>
-          <ECDial value={state.ec} onChange={state.setEC} />
-          <FilmButton />
-        </footer>
-      </>} />
+    <>
+      <section className={styles.leftPanel}>
+        {source}
+        <ManualMeter value={reviewing?.ev ?? capture.ev} change={change} setDragging={setDragging}
+          summary={reviewing && saved ? readingSummary(t, saved).detail : undefined} />
+      </section>
+      <MeterTabs tab={tab} select={select} latest={log.rows[0]?.capture}
+        setupRequest={version} cancelSettings={finish}
+        settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
+          inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
+        log={<MeterLog manual log={log} restore={restore} open={id => {
+          setSavedId(id)
+          select('meterTab')
+        }} />}
+        meterTab={saved?.capture ? (
+          <SavedExposure manual key={saved.id} entry={saved} capture={saved.capture} choose={log.choose}
+            back={() => { restore.current = saved.id; select('log') }}
+            resume={() => { setSavedId(undefined); select('meterTab') }} />
+        ) : dirty ? (
+          <div className={panel.setup}>
+            <p>{t.pendingSetup}</p>
+            <button className={panel.primary} onClick={() => select('settings')}>{t.settings}</button>
+          </div>
+        ) : <>
+          {children}
+          <footer className={panel.actions}>
+            <ECDial value={state.ec} onChange={state.setEC} />
+            <FilmButton />
+          </footer>
+        </>} />
+    </>
   )
 }
 

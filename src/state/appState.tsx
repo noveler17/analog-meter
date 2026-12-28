@@ -1,9 +1,10 @@
+import { readJSON, writeSetting, useSaveOnChange } from './storage'
 import { filmRating, validExpiry } from '../lib/film'
-import { ISO_VALUES } from '../tokens'
+import { EC_VALUES, FOCAL_ZOOM_MAX, ISO_VALUES } from '../tokens'
 import { restoreGear, standardGear, type Gear } from '../lib/gear'
 // AnalogMeter — Global App State (React Context).
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
+import { useCallback, useMemo, useReducer, type ReactNode } from 'react'
 import type { EC, FRange, FocalLength35mm, ISO, Preset, SSRange, Device, ZoneIndex } from '../types'
 import { MAX_PRESETS, priorities, restorePresets } from './presets'
 import { AppStateContext } from './context'
@@ -22,35 +23,10 @@ const FILM_ISO_KEY = 'analog-meter:film-iso'
 const PHOTO_KEY = 'analog-meter:photo-portrait'
 const THEME_KEY = 'analog-meter:theme'
 
-function readJSON(key: string): unknown {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null')
-  } catch {
-    return null
-  }
-}
-
 interface PriorityPersist {
   gear?: Gear
   f: FRange | null
   ss: SSRange | null
-}
-
-function writeSetting(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-    return true
-  } catch {
-    return false
-  }
-}
-
-// A fallback from a failed read must never replace the saved value on mount.
-function useSaveOnChange(key: string, value: string) {
-  const previous = useRef(value)
-  useEffect(() => {
-    if (value !== previous.current && writeSetting(key, value)) previous.current = value
-  }, [key, value])
 }
 
 function loadLastZoneFromStorage(): ZoneIndex {
@@ -201,6 +177,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const iso = ISO_VALUES.find(value => value === savedISO)
     const expiry = iso && film && typeof film === 'object' && 'expiry' in film && validExpiry(film.expiry)
       ? film.expiry : undefined
+    const dial = readJSON('analog-meter:dials') as Partial<AppStateValue> | null
+    const mm = dial?.focalLength35mm
     const gear = restoreGear(stored?.gear)
     const priority = priorities(stored?.f, stored?.ss, gear)
     return {
@@ -209,7 +187,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       expiry,
       portrait: readJSON(PHOTO_KEY) === true,
       device,
-      focalLength35mm: mainMm,
+      ec: EC_VALUES.find(v => v === dial?.ec) ?? 0,
+      zoneSysEnabled: dial?.zoneSysEnabled === true,
+      focalLength35mm: mm && Number.isInteger(mm) && mm >= mainMm && mm <= mainMm * FOCAL_ZOOM_MAX ? mm : mainMm,
       presets: restorePresets(readJSON(PRESET_KEY), mainMm),
       theme: loadThemeFromStorage(),
       gear,
@@ -219,6 +199,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
   })
 
+  useSaveOnChange('analog-meter:dials', JSON.stringify({
+    ec: state.ec, zoneSysEnabled: state.zoneSysEnabled, focalLength35mm: state.focalLength35mm,
+  }))
   useSaveOnChange(FILM_ISO_KEY, JSON.stringify({ iso: state.iso, expiry: state.expiry }))
   useSaveOnChange(PRIORITY_KEY, JSON.stringify({ f: state.priorityF, ss: state.prioritySS, gear: state.gear }))
   useSaveOnChange(LAST_ZONE_KEY, String(state.selectedZone))

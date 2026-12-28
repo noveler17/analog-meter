@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Capture } from '../i18n/log'
 import { restoreGear, type Gear } from '../lib/gear'
 
-const key = 'analog-meter:readings'
 export type Snapshot = Capture & { gear: Gear }
 export type Choice = { hold: Gear['hold']; value: number | null; referenceEV?: number }
 export type Entry = {
@@ -20,7 +19,7 @@ function restoreEntry(row: Entry): Entry {
     Number.isFinite(c.iso) && c.iso > 0 && (c.ei === undefined || (Number.isFinite(c.ei) && c.ei > 0)) &&
     c.area && typeof c.area === 'object' &&
     ('zone' in c.area ? Number.isInteger(c.area.zone) && c.area.zone >= 3 && c.area.zone <= 7 :
-      Number.isFinite(c.area.ec) && Number.isFinite(c.area.mm)) && c.gear
+      Number.isFinite(c.area.ec) && (c.source === 'manual' ? c.ev !== null : Number.isFinite(c.area.mm))) && c.gear
   if (!valid) return { ...row, capture: undefined, choice: undefined }
   const choice = row.choice
   const usable = choice && (choice.hold === 'aperture' || choice.hold === 'shutter') &&
@@ -29,22 +28,23 @@ function restoreEntry(row: Entry): Entry {
   return { ...row, capture: { ...c, gear: restoreGear(c.gear) }, choice: usable ? choice : undefined }
 }
 
-function restore(): Entry[] {
+function restore(key: string): Entry[] {
   const rows: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
   return Array.isArray(rows) ? rows.filter(row => Number.isFinite(row?.id) &&
     typeof row.value === 'string' && typeof row.detail === 'string').slice(0, 30).map(restoreEntry) : []
 }
 
-function load(fallback: Entry[] = []) {
+function load(key: string, fallback: Entry[] = []) {
   try {
-    return { rows: restore(), temporary: false }
+    return { rows: restore(key), temporary: false }
   } catch {
     return { rows: fallback, temporary: true }
   }
 }
 
-export function useMeterLog() {
-  const [log, setLog] = useState(() => load())
+export function useMeterLog(manual = false) {
+  const key = manual ? 'analog-meter:manual-readings' : 'analog-meter:readings'
+  const [log, setLog] = useState(() => load(key))
   const latest = useRef(log)
   // Keep the last tap visible while earlier choices wait for the cross-tab lock.
   // Only overlay existing rows so a clear in another tab always wins.
@@ -63,18 +63,18 @@ export function useMeterLog() {
   useEffect(() => {
     function sync(event: StorageEvent) {
       if ((event.key === key || event.key === null) && !latest.current.temporary) {
-        publish(load(latest.current.rows))
+        publish(load(key, latest.current.rows))
       }
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [publish])
+  }, [key, publish])
 
-  const edit = useCallback((transform: (rows: Entry[]) => Entry[], done?: () => void) => {
+  const edit = useCallback((transform: (rows: Entry[]) => Entry[], done?: () => void, immediate = false) => {
     function write() {
       // A held reading may outlive a clear or eviction, including in another tab.
       const current = latest.current
-      const log = current.temporary ? current : load(current.rows)
+      const log = current.temporary ? current : load(key, current.rows)
       const rows = transform(log.rows)
       let temporary = log.temporary
       if (!temporary) {
@@ -88,15 +88,18 @@ export function useMeterLog() {
       publish({ rows, temporary })
     }
     // Serialize read-modify-write across same-origin tabs where supported.
-    if (navigator.locks) void navigator.locks.request(key, write).catch(write)
+    // A page being discarded cannot wait for an asynchronous lock callback.
+    if (!immediate && navigator.locks) void navigator.locks.request(key, write).catch(write)
     else write()
-  }, [publish])
+  }, [key, publish])
 
-  const update = useCallback((entry?: Entry, replaceOnly = false) => edit(rows => {
+  const update = useCallback((entry?: Entry, replaceOnly = false, immediate = false) => edit(rows => {
     if (!entry) return []
     if (replaceOnly) return rows.map(row => row.id === entry.id ? entry : row)
+    if (entry.capture?.source === 'manual' && rows[0]?.capture &&
+        sameManualReading(rows[0].capture, entry.capture)) return rows
     return [entry, ...rows.filter(row => row.id !== entry.id)].slice(0, 30)
-  }), [edit])
+  }, undefined, immediate), [edit])
 
   const choose = useCallback((id: number, choice: Choice) => {
     pending.current.set(id, choice)
@@ -107,4 +110,9 @@ export function useMeterLog() {
   }, [edit, publish])
 
   return { ...log, update, choose }
+}
+
+function sameManualReading(a: Snapshot, b: Snapshot) {
+  const conditions = (c: Snapshot) => JSON.stringify([c.ev, c.iso, c.ei, c.area, c.gear, c.pair?.aperture, c.pair?.shutterSpeed])
+  return conditions(a) === conditions(b)
 }

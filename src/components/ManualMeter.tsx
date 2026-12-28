@@ -2,7 +2,13 @@ import type { PointerEvent } from 'react'
 import { useLocale } from '../i18n/context'
 import styles from '../App.module.css'
 
-export function ManualMeter({ value, change }: { value: number; change: (ev: number) => void }) {
+export function ManualMeter({ value, change, summary, setDragging }: {
+  value: number
+  change: (ev: number) => void
+  summary?: string
+  setDragging: (active: boolean) => void
+}) {
+  const reviewing = summary !== undefined
   const { t } = useLocale()
   const steps = Math.round(value * 3)
   const move = (next: number) => change(Math.max(-12, Math.min(60, next)) / 3)
@@ -25,17 +31,20 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
 
   return (
     <div className={styles.manual}>
-      <small>{t.manualHelp}</small>
-      <svg viewBox="0 0 340 158" role="slider" tabIndex={0} aria-label={t.manualValue}
+      {!reviewing && <small>{t.manualHelp}</small>}
+      <svg viewBox="0 0 340 158" role="slider" aria-disabled={reviewing} tabIndex={reviewing ? -1 : 0} aria-label={t.manualValue}
         aria-valuemin={-4} aria-valuemax={20} aria-valuenow={value} aria-valuetext={value.toFixed(1) + ' EV'}
         onPointerDown={event => {
-          if (!event.isPrimary || event.button !== 0) return
+          if (reviewing || !event.isPrimary || event.button !== 0) return
+          setDragging(true)
           event.currentTarget.setPointerCapture(event.pointerId)
           point(event)
         }}
+        onLostPointerCapture={() => setDragging(false)}
         onPointerMove={drag}
         onPointerUp={drag}
         onKeyDown={event => {
+          if (reviewing) return
           const next = { ArrowLeft: steps - 1, ArrowDown: steps - 1, ArrowRight: steps + 1,
             ArrowUp: steps + 1, Home: -12, End: 60, PageUp: steps + 3, PageDown: steps - 3 }[event.key]
           if (next === undefined) return
@@ -89,7 +98,9 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
           {value.toFixed(1)}
         </text>
       </svg>
-      <div className={styles.adjust}>
+      {reviewing ? (
+        <div className={styles.adjust}><span>{t.savedReading}, {summary}</span></div>
+      ) : <div className={styles.adjust}>
         <button
           aria-label={t.decrease}
           disabled={steps <= -12}
@@ -105,8 +116,8 @@ export function ManualMeter({ value, change }: { value: number; change: (ev: num
         >
           +
         </button>
-      </div>
-      <small>{t.holdHint}</small>
+      </div>}
+      {!reviewing && <small>{t.holdHint}</small>}
     </div>
   )
 }

@@ -43,8 +43,9 @@ export function ECDial({ value, onChange, disabled = false }: ECDialProps) {
         tick={v => Number.isInteger(v) ? 'major' : 'minor'}
         caption={
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-            <rect x="1.5" y="1.5" width="17" height="17" rx="2" />
-            <path d="M2 18 18 2M4 6h5M6.5 3.5v5M11 14h5" />
+            <rect fill={value === 0 ? 'none' : 'var(--green)'} stroke={value === 0 ? 'currentColor' : 'var(--green)'}
+              x="1.5" y="1.5" width="17" height="17" rx="2" />
+            <path stroke={value === 0 ? 'currentColor' : 'var(--bg)'} d="M2 18 18 2M4 6h5M6.5 3.5v5M11 14h5" />
           </svg>
         }
         ariaLabel={t.ec}

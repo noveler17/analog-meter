@@ -12,9 +12,10 @@ interface Props {
   back: () => void
   resume?: () => void
   held?: boolean
+  manual?: boolean
 }
 
-export function SavedExposure({ entry, capture, choose, back, resume, held }: Props) {
+export function SavedExposure({ entry, capture, choose, back, resume, held, manual }: Props) {
   const { t, language } = useLocale()
   const result = savedExposure(entry, capture)
   const referenceEV = entry.choice?.referenceEV
@@ -29,7 +30,7 @@ export function SavedExposure({ entry, capture, choose, back, resume, held }: Pr
       </div>
       {!entry.capture && <small>{t.legacyGear}</small>}
       {result ? (
-        <ComboPairsList camera starting={false} reading={null} ev={result.ev}
+        <ComboPairsList camera reading={null} ev={result.ev}
           pairs={result.pairs} selection={result.selection} setSelection={save}
           saved={{ gear: result.gear, changeAxis: (axis, value) => save(value, axis) }} />
       ) : (
@@ -50,7 +51,7 @@ export function SavedExposure({ entry, capture, choose, back, resume, held }: Pr
         {referenceEV != null && <button onClick={() => choose(entry.id, { hold: capture.gear.hold, value: null })}>
           {t.release} EV {referenceEV}
         </button>}
-        {resume && <button className={modal.primary} onClick={resume}>{held ? t.backHeld : t.backCamera}</button>}
+        {resume && <button className={modal.primary} onClick={resume}>{manual ? t.backManual : held ? t.backHeld : t.backCamera}</button>}
       </div>
     </div>
   )

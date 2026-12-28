@@ -15,21 +15,12 @@
   overflow: auto;
 }
 .leftPanel,
-.rightPanel,
 .manual {
   display: flex;
   flex-direction: column;
   gap: var(--panel-gap);
   min-width: 0;
   min-height: 0;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: clamp(16px, 4.6vw, 21px);
-  font-weight: 750;
-  letter-spacing: -0.7px;
 }
 .modes {
   flex: 1;
@@ -68,7 +59,7 @@
   align-items: center;
   gap: 16px;
 }
-.manual svg, .manual svg * { touch-action: none; cursor: ew-resize; }
+.manual svg:not([aria-disabled=true]), .manual svg:not([aria-disabled=true]) * { touch-action: none; cursor: ew-resize; }
 .manual svg:focus-visible { border-radius: 16px; }
 .adjust { justify-content: center; }
 .adjust span { font: 600 14px var(--font-mono); color: var(--gray-300); }
@@ -100,7 +91,6 @@
     --dial-height: var(--touch-target);
     grid-template-rows: minmax(320px, 1fr) 232px;
   }
-  .brand { font-size: 16px; }
 }
 @media (max-height: 640px) {
   .app {
@@ -121,20 +111,13 @@
     padding-inline: max(12px, env(safe-area-inset-left), 3vw) max(12px, env(safe-area-inset-right), 3vw);
     column-gap: clamp(12px, 4vw, 56px);
   }
-  .leftPanel,
-  .rightPanel {
-    overflow: auto;
-  }
-  .rightPanel {
-    padding-top: 3px;
-  }
+  .leftPanel { overflow: auto; }
 }
 @media (orientation: landscape) and (max-height: 640px) {
   .app {
     column-gap: 12px;
     padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   }
-  .rightPanel { padding-top: 0; }
 }
 
 /* Reserve both lines in the narrow landscape panel across metering modes. */
@@ -153,54 +136,6 @@
   gap: 12px;
   min-width: 0;
 }
-.launch {
-  min-height: 100dvh;
-  max-width: 480px;
-  margin: auto;
-  padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
-    max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-  font: 14px var(--font-sans);
-  color: var(--white);
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  gap: clamp(14px, 3dvh, 32px) 6px;
-}
-.launch .leftPanel { display: contents; }
-.launch .rightPanel {
-  grid-row: 1;
-  grid-column: 2;
-  justify-content: center;
-  overflow: visible;
-  padding: 0;
-}
-.launch .leftPanel > div {
-  grid-column: 1 / -1;
-}
-.launch .modes {
-  background: none;
-  padding: 0;
-  gap: 10px;
-}
-.launch .modes button {
-  background: var(--gray-900);
-  border-radius: 16px;
-  min-height: clamp(48px, 7dvh, 64px);
-  font-size: 16px;
-  font-weight: 650;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.launch .modes button:last-child {
-  flex: 1.65;
-  background: var(--green);
-  color: var(--bg);
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  .launch { max-width: 820px; padding-block: 6px; gap: 8px; }
-}
 @media (orientation: landscape) and (min-width: 480px) and (max-width: 560px) {
   .source { gap: 4px; }
   .modes { padding: 0; }
@@ -218,23 +153,7 @@
   .manual small { line-height: 1.2; font-size: 11px; }
 }
 
-/* Keep each primary action on its own side on wide, nearly square screens. */
-@media (min-width: 600px) and (min-aspect-ratio: 3/4) {
-  .launch {
-    --spread-gap: clamp(32px, 6vw, 64px);
-    max-width: 960px;
-    padding-inline: max(24px, env(safe-area-inset-left), env(safe-area-inset-right), 4vw);
-  }
-  .launch .modes { gap: var(--spread-gap); }
-  .launch .modes button:last-child { flex: 1; }
-}
 @media (max-width: 479px) and (max-height: 500px) {
-  .launch {
-    gap: 4px;
-    padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
-      max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-  }
-  .launch .modes button { min-height: 44px; font-size: 15px; }
   .app {
     padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
     grid-template-rows: minmax(262px, calc(100dvh - 70px)) 230px;

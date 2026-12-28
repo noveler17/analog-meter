@@ -2,7 +2,6 @@ import { ControlIcon } from '../ControlIcon'
 import { useLocale } from '../../i18n/context'
 import { ExposureTimer } from '../ExposureTimer'
 import { useAppState } from '../../state/context'
-import { presetLabel, sameRange } from '../../state/presets'
 import type { CameraReading } from '../../lib/camera'
 // AnalogMeter Combination Pairs 리스트.
 // 하이라이트: matchF → 조리개 span, matchSS → 셔터 span 개별 강조.
@@ -11,17 +10,14 @@ import type { Gear } from '../../lib/gear'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ComboPairHighlighted } from '../../types'
 import { activePair, formatAperture, formatShutter } from '../../lib/exposure-engine'
-import { SettingsModal } from './SettingsModal'
 import styles from './ComboPairs.module.css'
 
 interface ComboPairsListProps {
   selection: number | null
   setSelection: (value: number | null, axis?: Gear['hold']) => void
   pairs: ComboPairHighlighted[]
-  starting: boolean
   camera: boolean
   reading: CameraReading | null
-  onLogClick?: () => void
   saved?: { gear: Gear; changeAxis: (hold: Gear['hold'], value: number) => void }
   ev: number | null
 }
@@ -31,20 +27,15 @@ export function ComboPairsList({
   setSelection,
   pairs,
   ev,
-  starting,
   camera,
   reading,
-  onLogClick,
   saved,
 }: ComboPairsListProps) {
   const { t } = useLocale()
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const state = useAppState()
   const group = useId()
   const gear = saved?.gear ?? state.gear
   const { priorityF, prioritySS } = state
-  const preset = state.presets.find(p => p.id === state.activePresetId)
-  const activePresetName = presetLabel(preset, state, t.edited)
   const [timer, setTimer] = useState<number | null>(null)
   const byTime = gear.hold === 'shutter'
   const axis = (p: ComboPairHighlighted) => byTime ? p.shutterSpeed : p.aperture
@@ -82,13 +73,8 @@ export function ComboPairsList({
   if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' ' + t.rangeError
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
-    <section className={starting ? styles.launchTools : styles.comboSection} aria-label={t.combinations}>
-      {starting && <header className={styles.header} aria-label={t.tools}>
-        <strong>{activePresetName}</strong>
-        <button onClick={onLogClick}><ControlIcon name="log" />{t.log}</button>
-        <button onClick={() => setSettingsOpen(true)}><ControlIcon name="settings" />{t.settings}</button>
-      </header>}
-      {!starting && (active ? (
+    <section className={styles.comboSection} aria-label={t.combinations}>
+      {active ? (
         <output className={styles.feature} aria-live={reading?.live ? 'off' : 'polite'}>
           <div>
             <button className={styles.axis} aria-pressed={!byTime} aria-label={t.lockAperture + ' ' + active.apertureLabel}
@@ -120,7 +106,7 @@ export function ComboPairsList({
             {ev === null ? t.noReading : t.noPair}
           </span>
         </div>
-      ))}
+      )}
       {timer !== null && <ExposureTimer seconds={timer} onClose={() => setTimer(null)} />}
       {ev !== null && !active && (
         <div className={styles.emptyState}>
@@ -163,27 +149,6 @@ export function ComboPairsList({
             ))}
           </ul>
         </>
-      )}
-      {settingsOpen && (
-        <SettingsModal
-          priorityF={priorityF}
-          prioritySS={prioritySS}
-          activePresetName={activePresetName}
-          onLoad={id => {
-            setSelection(null)
-            state.loadPreset(id)
-          }}
-          theme={state.theme}
-          onApply={(f, ss, next) => {
-            if (!sameRange(f, priorityF) || !sameRange(ss, prioritySS)) {
-              setSelection(null)
-            }
-            state.setPriority(f, ss, next)
-            setSettingsOpen(false)
-          }}
-          onThemeChange={state.setTheme}
-          onClose={() => setSettingsOpen(false)}
-        />
       )}
     </section>
   )
