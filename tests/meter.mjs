@@ -1105,7 +1105,16 @@ test('log scrollbar aligns with the exposure pairs list across tab changes', asy
   await log.locator('li').first().hover()
   await page.mouse.wheel(0, 150)
   await page.waitForFunction(() => document.querySelector('#panel-log').scrollTop > 0)
-  const position = await log.evaluate(el => el.scrollTop)
+  // Linux WebKit animates wheel input across multiple frames.
+  const position = await log.evaluate(async el => {
+    let previous = el.scrollTop
+    for (let stable = 0; stable < 5;) {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      stable = el.scrollTop === previous ? stable + 1 : 0
+      previous = el.scrollTop
+    }
+    return previous
+  })
   await click(/^Pairs$/)
   await click(/^Log$/)
   assert.equal(await log.evaluate(el => el.scrollTop), position)
