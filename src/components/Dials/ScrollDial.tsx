@@ -1,16 +1,17 @@
 // AnalogMeter — ScrollDial: 횡스크롤 + 1/3 스탑 스냅 다이얼.
 // ISO/EC/Focal 다이얼이 모두 이 컴포넌트를 래핑한다.
 
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import styles from './Dials.module.css'
 
 export interface ScrollDialProps<T extends number> {
   stops: readonly T[]
   value: T
   onChange: (v: T) => void
-  formatLabel: (v: T) => string
+  formatLabel: (v: T, active: boolean) => string
+  tick?: (v: T) => 'major' | 'minor'
   /** 다이얼 좌측에 표시할 라벨 (ex: 'ISO'). */
-  caption?: string
+  caption?: ReactNode
   /** 한 셀 너비 (px). 기본 56. 44 이상 권장. */
   cellWidth?: number
   /** ARIA 라벨. */
@@ -29,6 +30,7 @@ export function ScrollDial<T extends number>({
   value,
   onChange,
   formatLabel,
+  tick,
   caption,
   cellWidth = 56,
   ariaLabel,
@@ -56,6 +58,7 @@ export function ScrollDial<T extends number>({
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
+    el.style.setProperty('--position', String(scrollingTo.current === currentIndex ? el.scrollLeft / cellWidth : currentIndex))
     // A parent dialog opens in its layout effect after child effects have run.
     if (!el.clientWidth) {
       queueMicrotask(() => {
@@ -70,7 +73,9 @@ export function ScrollDial<T extends number>({
   const handleScroll = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
-    const index = Math.max(0, Math.min(stops.length - 1, Math.round(el.scrollLeft / cellWidth)))
+    const position = el.scrollLeft / cellWidth
+    el.style.setProperty('--position', String(position))
+    const index = Math.max(0, Math.min(stops.length - 1, Math.round(position)))
     if (index !== currentIndex) {
       scrollingTo.current = index
       onChange(stops[index])
@@ -78,54 +83,59 @@ export function ScrollDial<T extends number>({
   }, [cellWidth, currentIndex, onChange, stops])
 
   return (
-    <div className={styles.dialWrapper} aria-label={ariaLabel}>
+    <div className={styles.dialWrapper}>
       {caption && <div className={styles.dialCaption}>{caption}</div>}
-      <div
-        ref={scrollRef}
-        className={styles.dialScroll}
-        onScroll={handleScroll}
-        role="slider"
-        aria-label={ariaLabel}
-        aria-valuetext={formatLabel(value)}
-        onKeyDown={(event) => {
-          const keys: Record<string, number> = {
-            ArrowLeft: currentIndex - 1,
-            ArrowDown: currentIndex - 1,
-            ArrowRight: currentIndex + 1,
-            ArrowUp: currentIndex + 1,
-            Home: 0,
-            End: stops.length - 1,
-          }
-          if (!Object.keys(keys).includes(event.key)) return
-          event.preventDefault()
-          onChange(stops[Math.max(0, Math.min(stops.length - 1, keys[event.key]))])
-        }}
-        aria-valuemin={Number(stops[0])}
-        aria-valuemax={Number(stops[stops.length - 1])}
-        aria-valuenow={Number(value)}
-        tabIndex={0}
-      >
-        <Spacer cellWidth={cellWidth} />
-        {stops.map((stop, idx) => {
-          const active = idx === currentIndex
-          return (
-            <button
-              key={`${idx}-${stop}`}
-              type="button"
-              tabIndex={-1}
-              className={`${styles.dialItem} ${active ? styles.dialItemActive : ''}`}
-              style={{ minWidth: cellWidth, width: cellWidth }}
-              onClick={() => onChange(stop)}
-              aria-pressed={active}
-            >
-              {formatLabel(stop)}
-            </button>
-          )
-        })}
-        <Spacer cellWidth={cellWidth} />
+      <div className={styles.track}>
+        <div
+          ref={scrollRef}
+          className={styles.dialScroll}
+          onScroll={handleScroll}
+          role="slider"
+          aria-label={ariaLabel}
+          aria-valuetext={formatLabel(value, true)}
+          onKeyDown={(event) => {
+            const keys: Record<string, number> = {
+              ArrowLeft: currentIndex - 1,
+              ArrowDown: currentIndex - 1,
+              ArrowRight: currentIndex + 1,
+              ArrowUp: currentIndex + 1,
+              Home: 0,
+              End: stops.length - 1,
+            }
+            if (!Object.keys(keys).includes(event.key)) return
+            event.preventDefault()
+            onChange(stops[Math.max(0, Math.min(stops.length - 1, keys[event.key]))])
+          }}
+          aria-valuemin={Number(stops[0])}
+          aria-valuemax={Number(stops[stops.length - 1])}
+          aria-valuenow={Number(value)}
+          tabIndex={0}
+        >
+          <Spacer cellWidth={cellWidth} />
+          {stops.map((stop, idx) => {
+            const active = idx === currentIndex
+            return (
+              <button
+                key={`${idx}-${stop}`}
+                type="button"
+                tabIndex={-1}
+                className={`${styles.dialItem} ${active ? styles.dialItemActive : ''}`}
+                style={{ width: cellWidth, '--index': idx } as CSSProperties}
+                aria-label={formatLabel(stop, true)}
+                onClick={() => scrollRef.current?.scrollTo({
+                  left: idx * cellWidth,
+                  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                })}
+                aria-pressed={active}
+              >
+                <span data-tick={tick?.(stop)}>{formatLabel(stop, active)}</span>
+              </button>
+            )
+          })}
+          <Spacer cellWidth={cellWidth} />
+        </div>
+        <div className={styles.dialCarat} aria-hidden="true" />
       </div>
-      {/* 중앙 인디케이터 (캐럿). */}
-      <div className={styles.dialCarat} aria-hidden="true" />
     </div>
   )
 }

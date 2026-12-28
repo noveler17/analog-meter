@@ -2581,3 +2581,27 @@ test('tap the reading itself or use the keyboard, with no separate action line',
   await click(/Back to log/)
   assert(await row.getByRole('button').evaluate(el => el === document.activeElement))
 })
+
+test('meter dials keep full tap targets as labels recede from the center', async t => {
+  const { page, retry } = await meter(t)
+  await retry()
+  const ec = page.getByRole('slider', { name: 'Exposure compensation' })
+  const focal = page.getByRole('slider', { name: /Focal length/ })
+  assert.equal(await ec.getByRole('button').count(), 19)
+  assert.equal(await ec.locator('button').first().evaluate(el => el.offsetWidth), 44)
+  assert.equal(await focal.getByText(/mm$/).count(), 1)
+  await ec.getByRole('button', { name: '+0.3', exact: true }).click()
+  await ec.locator('button[aria-pressed=true]').getByText('+0.3', { exact: true }).waitFor()
+  await page.waitForFunction(() => {
+    const center = document.querySelector('[role=slider][aria-valuenow="0.3"] button[aria-pressed=true] span')
+    if (!center || center.textContent !== '+0.3') return false
+    const next = center.parentElement.nextElementSibling
+    const opacity = el => Number(getComputedStyle(el).opacity)
+    return opacity(center) === 1 && opacity(next.firstElementChild) < 1 &&
+      opacity(next.firstElementChild) > opacity(next.nextElementSibling.firstElementChild)
+  })
+  for (const [key, value] of [['Home', '-3'], ['End', '3']]) {
+    await ec.press(key)
+    assert.equal(await ec.getAttribute('aria-valuenow'), value)
+  }
+})

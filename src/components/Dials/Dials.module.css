@@ -13,15 +13,21 @@
   color: var(--white);
   text-align: center;
 }
-.dialScroll {
+.dialCaption svg { display: block; margin: auto; }
+[role=tabpanel] .dialCaption { width: 32px; }
+.track {
   flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.dialScroll {
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
   touch-action: pan-x pinch-zoom;
   scrollbar-width: none;
-  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 9%, black 91%, transparent);
 }
 .dialScroll::-webkit-scrollbar {
   display: none;
@@ -33,6 +39,30 @@
   color: var(--gray-300);
   font: var(--size-md) var(--font-mono);
 }
+/* Only the markings curve away. Snap positions and tap targets stay fixed. */
+.dialItem span {
+  --delta: calc(var(--index) - var(--position));
+  --distance: min(3, max(var(--delta), -1 * var(--delta)));
+  display: block;
+  white-space: nowrap;
+  opacity: calc(1 - .26 * var(--distance));
+  transform: scale(calc(1 - .03 * var(--distance) * var(--distance)), calc(1 - .045 * var(--distance)));
+}
+.dialItem span[data-tick] {
+  position: relative;
+  padding-bottom: 12px;
+  line-height: 18px;
+}
+.dialItem span[data-tick]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 1px;
+  height: 5px;
+  background: currentColor;
+}
+.dialItem span[data-tick=major]::after { height: 9px; }
 .dialItemActive {
   color: var(--green);
   font-size: 16px;
@@ -41,22 +71,12 @@
 .dialCarat {
   position: absolute;
   pointer-events: none;
-  width: 24px;
-  left: calc(50% + 19px);
-  bottom: 7px;
-  height: 2px;
-  background: var(--green);
-}
-
-@media (max-height: 740px) {
-  .dialCarat { bottom: 2px; }
-}
-.dialScroll:first-child + .dialCarat {
-  left: calc(50% - 2px);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+  left: 50%;
+  transform: translateX(-50%);
   bottom: 2px;
+  border-inline: 4px solid transparent;
+  border-bottom: 5px solid var(--green);
 }
-[role=tabpanel] .dialCaption { width: 32px; }
-[role=tabpanel] .dialCarat { left: calc(50% + 4px); }
+@media (prefers-reduced-motion: reduce) {
+  .dialItem span { transform: none; }
+}
