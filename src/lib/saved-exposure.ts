@@ -3,7 +3,7 @@ import type { Gear } from './gear.ts'
 import { ZONE_ROMAN, type ZoneIndex } from '../types.ts'
 import { activePair, applyHighlight, exposureEV, generateCombos } from './exposure-engine.ts'
 
-export type SavedConditions = Pick<Snapshot, 'iso' | 'ei' | 'area' | 'gear' | 'ev' | 'pair'>
+export type SavedConditions = Pick<Snapshot, 'iso' | 'expiry' | 'ei' | 'area' | 'gear' | 'ev' | 'pair'>
 
 // Older records contain only the English display tokens. Recover only known formats.
 // The original lens and shutter limits are unavailable, so label the fallback in the UI.

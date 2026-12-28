@@ -90,6 +90,7 @@ button,
 
 :root {
   --signal: #78f2ae;
+  --history: #ffca70;
   --needle: #ff794d;
   color-scheme: dark;
 }

@@ -5,7 +5,7 @@ import { useAppState } from '../../state/context'
 import { FOCAL_ZOOM_MAX, STANDARD_FOCALS } from '../../tokens'
 import { ScrollDial } from './ScrollDial'
 
-export function FocalDial({ minimum, mm }: { minimum: number; mm: number }) {
+export function FocalDial({ minimum, mm, onChange }: { minimum: number; mm: number; onChange?: (mm: number) => void }) {
   const { t } = useLocale()
   const { device, presets, focalLength35mm, setFocalLength35mm } = useAppState()
   const stops = useMemo(() => {
@@ -25,7 +25,7 @@ export function FocalDial({ minimum, mm }: { minimum: number; mm: number }) {
     <ScrollDial
       stops={stops}
       value={mm}
-      onChange={setFocalLength35mm}
+      onChange={onChange ?? setFocalLength35mm}
       formatLabel={(mm, active) => active ? '≈' + mm + 'mm' : String(mm)}
       tick={() => 'minor'}
       cellWidth={48}

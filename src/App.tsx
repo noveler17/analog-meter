@@ -1,8 +1,9 @@
 import type { Conditions } from './state/appState'
-import { SavedExposure } from './components/SavedExposure'
+import { MeterControls, RecalledPairs } from './components/MeterControls'
+import { useRecall } from './state/useRecall'
 import { useManualHistory } from './state/useManualHistory'
 import type { Gear } from './lib/gear'
-import { logEntry, readingSummary } from './i18n/log'
+import { logEntry } from './i18n/log'
 import { useLocale } from './i18n/context'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CameraPreview } from './components/CameraPreview/CameraPreview'
@@ -10,8 +11,6 @@ import { MeterTabs, MeterSettings, type MeterTab } from './components/CameraPrev
 import panel from './components/CameraPreview/CameraTabs.module.css'
 import { ManualMeter } from './components/ManualMeter'
 import { ComboPairsList } from './components/ComboPairs/ComboPairsList'
-import { FilmButton } from './components/FilmSpeed'
-import { ECDial } from './components/Dials/ECDial'
 import type { CameraReading, ReadingSource } from './lib/camera'
 import { AppStateProvider } from './state/appState'
 import { readJSON, useSaveOnChange } from './state/storage'
@@ -93,7 +92,7 @@ function AppShell() {
       const capture: Snapshot = {
         gear,
         id, stops, ev: value, source: origin, pair,
-        iso, ei: expiry ? ei : undefined, nd: gear.nd,
+        iso, expiry, ei: expiry ? ei : undefined, nd: gear.nd,
         area: zone === undefined ? { mm, ec: state.ec, portrait: state.portrait } : { zone },
       }
       log.update({ ...logEntry(capture), capture }, replaceOnly)
@@ -160,7 +159,7 @@ function AppShell() {
   )
 
   const capture: Omit<Snapshot, 'id'> & { ev: number } = {
-    iso: state.iso, ei: state.expiry ? state.ei : undefined, ev: manual, source: 'manual',
+    iso: state.iso, expiry: state.expiry, ei: state.expiry ? state.ei : undefined, ev: manual, source: 'manual',
     gear: state.gear, nd: state.gear.nd, area: { ec: state.ec }, stops: 0,
     pair: activePair(pairs, selection, state.gear.hold),
   }
@@ -181,18 +180,18 @@ function ManualPanel({ log, source, capture, change, clearSelection, children }:
   children: React.ReactNode
 }) {
   const { t } = useLocale()
-  const state = useAppState()
   const [tab, setTab] = useState<MeterTab>('meterTab')
   const { flush, setDragging } = useManualHistory(capture, log.update)
-  const [savedId, setSavedId] = useState<number>()
+  const { review, recall } = useRecall(log)
   const restore = useRef<number>()
-  const saved = log.rows.find(row => row.id === savedId)
-  const reviewing = tab === 'meterTab' ? saved?.capture : undefined
   const [dirty, setDirty] = useState(false)
   const [version, setVersion] = useState(0)
   function select(next: MeterTab) {
-    if (next === 'log') flush()
-    if (next !== 'meterTab') setSavedId(undefined)
+    if (next === 'log') {
+      flush()
+      restore.current = review?.id
+    }
+    if (next !== 'meterTab') recall()
     setTab(next)
     document.getElementById('tab-' + next)?.focus({ preventScroll: true })
   }
@@ -205,32 +204,25 @@ function ManualPanel({ log, source, capture, change, clearSelection, children }:
     <>
       <section className={styles.leftPanel}>
         {source}
-        <ManualMeter value={reviewing?.ev ?? capture.ev} change={change} setDragging={setDragging}
-          summary={reviewing && saved ? readingSummary(t, saved).detail : undefined} />
+        <ManualMeter value={review?.capture.ev ?? capture.ev} change={review?.setEV ?? change} setDragging={setDragging}
+          summary={review?.label} dismiss={() => recall()} />
       </section>
       <MeterTabs tab={tab} select={select} latestId={log.rows[0]?.id}
         setupRequest={version} cancelSettings={finish}
         settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
           inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
         log={<MeterLog manual log={log} restore={restore} open={id => {
-          setSavedId(id)
+          recall(id)
           select('meterTab')
         }} />}
-        meterTab={saved?.capture ? (
-          <SavedExposure manual key={saved.id} entry={saved} capture={saved.capture} choose={log.choose}
-            back={() => { restore.current = saved.id; select('log') }}
-            resume={() => { setSavedId(undefined); select('meterTab') }} />
-        ) : dirty ? (
+        meterTab={dirty && !review ? (
           <div className={panel.setup}>
             <p>{t.pendingSetup}</p>
             <button className={panel.primary} onClick={() => select('settings')}>{t.settings}</button>
           </div>
         ) : <>
-          {children}
-          <footer className={panel.actions}>
-            <ECDial value={state.ec} onChange={state.setEC} />
-            <FilmButton />
-          </footer>
+          {review ? <RecalledPairs review={review} /> : children}
+          <MeterControls review={review} />
         </>} />
     </>
   )

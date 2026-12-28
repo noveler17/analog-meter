@@ -28,20 +28,22 @@ function Picker({ value, change }: PickerProps) {
 
 export type Film = { iso: number; expiry?: string }
 
-export function FilmButton({ film, onSelect }: {
+export function FilmButton({ film, onSelect, capturedEI }: {
+  capturedEI?: number
   film?: Film
   onSelect?: (film: Film) => void
 }) {
   const { t } = useLocale()
   const state = useAppState()
   const { iso, expiry } = film ?? state
-  const { ei } = filmRating(iso, expiry)
+  const ei = capturedEI ?? filmRating(iso, expiry).ei
+  const adjusted = !!expiry || capturedEI !== undefined
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button className={styles.filmButton} data-adjusted={!!expiry} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <span>{expiry ? 'ISO ' + iso : t.filmSpeed}</span>
-        <strong>{expiry ? 'EI ' + ei : 'ISO ' + iso} ▾</strong>
+      <button className={styles.filmButton} data-adjusted={adjusted} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span>{adjusted ? 'ISO ' + iso : t.filmSpeed}</span>
+        <strong>{adjusted ? 'EI ' + ei : 'ISO ' + iso} ▾</strong>
       </button>
       {open && <FilmEditor iso={iso} expiry={expiry}
         setISO={onSelect ? (iso, expiry) => onSelect({ iso, expiry }) : state.setISO}

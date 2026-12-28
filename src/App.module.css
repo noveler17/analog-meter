@@ -59,7 +59,7 @@
   align-items: center;
   gap: 16px;
 }
-.manual svg:not([aria-disabled=true]), .manual svg:not([aria-disabled=true]) * { touch-action: none; cursor: ew-resize; }
+.manual svg, .manual svg * { touch-action: none; cursor: ew-resize; }
 .manual svg:focus-visible { border-radius: 16px; }
 .adjust { justify-content: center; }
 .adjust span { font: 600 14px var(--font-mono); color: var(--gray-300); }
@@ -68,6 +68,14 @@
   border-radius: 50%;
   background: var(--gray-900);
   color: var(--green);
+}
+.adjust span, .adjust .recalled { width: 108px; text-align: center; }
+.adjust .recalled {
+  color: #241900;
+  background: var(--history);
+  font: 600 13px var(--font-mono);
+  border-radius: 8px;
+  padding: 0;
 }
 .adjust button:disabled {
   color: var(--gray-500);
@@ -142,6 +150,10 @@
   .modes button { font-size: 11px; }
 }
 .manual svg { min-height: 0; }
+/* Reserve the same lines for either hint, even when only one wraps. */
+.manualHint { display: grid; }
+.manualHint span { grid-area: 1 / 1; }
+.manualHint [aria-hidden=true] { visibility: hidden; }
 .manual small {
   max-width: 34ch;
   text-wrap: balance;

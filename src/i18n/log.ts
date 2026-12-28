@@ -18,6 +18,7 @@ const tokens = {
 export interface Capture {
   id: number
   iso: number
+  expiry?: string
   ei?: number
   nd: number
   area: { zone: ZoneIndex } | { mm?: number; ec: number; portrait?: boolean }

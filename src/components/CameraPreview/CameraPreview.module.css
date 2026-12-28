@@ -184,29 +184,10 @@
   font-size: 14px;
   line-height: 1.15;
 }
-.archive {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  color: white;
-  background: #112b22;
-  padding: 8px 16px;
-  line-height: 1.4;
-  overflow: auto;
-  gap: 8px;
-}
-.archive strong { font-size: 17px; color: var(--signal); }
+.preview[data-review=true] .status { background: var(--history); }
+.preview[data-review=true] .video { filter: brightness(.35); }
 @container (max-width: 300px) {
   .shooting > button { font-size: 12px; }
-}
-.archive time, .archive span { font-size: 13px; color: #cce6d9; }
-.archive b { font: 650 clamp(15px, 5cqw, 22px) var(--font-mono); }
-@container (max-height: 155px) {
-  .archive { gap: 3px; padding: 4px; }
-  .archive time { display: none; }
-  .archive span { font-size: 12px; }
 }
 /* Keep the capture action on the scene side, close to the thumb. */
 @media (orientation: portrait) and (max-width: 599px) and (min-height: 660px) {
