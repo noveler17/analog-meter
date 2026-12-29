@@ -11,7 +11,6 @@ export type MeterTab = typeof tabs[number]
 interface Props {
   tab: MeterTab
   latestId?: number
-  dock?: ReactNode
   keepMeter?: boolean
   setupRequest?: number
   error?: string
@@ -45,7 +44,7 @@ export function MeterTabs(props: Props) {
     if (settings.current) settings.current.scrollTop = 0
   }, [props.error, props.setupRequest])
   return (
-    <main className={styles.panel} data-dock={!!props.dock || undefined} onKeyDown={event => {
+    <main className={styles.panel} onKeyDown={event => {
       if (event.key === 'Escape' && props.tab === 'settings' && event.target instanceof Element && !event.target.closest('dialog')) {
         props.cancelSettings?.()
       }
@@ -82,7 +81,6 @@ export function MeterTabs(props: Props) {
             (id === 'meterTab' && props.keepMeter)) && props[id]}
         </section>
       ))}
-      {props.dock}
     </main>
   )
 }

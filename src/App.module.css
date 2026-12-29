@@ -19,19 +19,31 @@
   font: 14px var(--font-sans);
   gap: var(--panel-gap);
 }
-/* Reserve the shared rows, then let the view and workspace grow equally.
-   Neither the active tab nor the camera dock changes the split. */
+/* Allocate the finder once. Browsing transfers both tool rows to the list.
+   The finder shares free height with the exposure results. */
 .leftPanel {
-  container-type: size;
+  --tools: calc(2 * var(--dial-height) + 2 * var(--panel-gap));
+  --top: calc(var(--header-height) + var(--panel-gap));
+  --bottom: calc(var(--tab-height) + 2 * var(--panel-gap));
+  --finder: max(88px, (100cqh - var(--top) - var(--tools) - var(--bottom)) / 2);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: var(--header-height) var(--finder);
+  grid-auto-rows: max-content;
+  gap: var(--panel-gap);
+  align-content: start;
+  min-height: 0;
+  min-width: 0;
+  container-type: inline-size;
   overflow: auto;
-  flex: 1 1 calc(var(--header-height) + 2 * var(--dial-height) + 3 * var(--panel-gap));
+  flex: none;
+  max-height: calc(100% - var(--bottom) - 2 * var(--dial-height));
+  overscroll-behavior: contain;
 }
-.app > main {
-  flex: 1 1 calc(var(--tab-height) + var(--panel-gap));
-  min-height: min(50%, var(--tab-height) + var(--panel-gap) + 3 * var(--dial-height));
-}
+.app > main { flex: 1; }
+.context { display: none; }
 @container meter (width < 280px) {
-  .app { --header-height: 75px; }
+  .app { --header-height: 91px; }
 }
 @container meter (min-width: calc(max(440px, 27.5rem) + 16px)) {
   .app {
@@ -40,10 +52,25 @@
     grid-template-rows: minmax(0,1fr);
     column-gap: 16px;
   }
-  .app > main { min-height: 0; }
+  .leftPanel {
+    max-height: none;
+    grid-template-rows: auto minmax(88px,1fr) repeat(2,var(--dial-height));
+  }
+  .context {
+    display: flex;
+    grid-row: 3 / 5;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--gray-300);
+  }
+  .context strong { font: 600 17px var(--font-mono); color: var(--white); }
+
   .app[data-hand=left] .leftPanel { order: 1; }
 }
-.leftPanel,
 .manual {
   display: flex;
   flex-direction: column;
@@ -74,7 +101,9 @@
 .manual {
   align-items: center;
   justify-content: center;
-  flex: 1;
+  min-height: 88px;
+  background: var(--surface);
+  border-radius: 14px;
 }
 .manual svg {
   font-family: var(--font-mono);
@@ -83,39 +112,32 @@
   min-height: 84px;
   max-height: 158px;
 }
-/* Hints occupy only the spare space around the arc. Never displace a control. */
-.manualHint {
-  flex: 1 1 0;
-  container: hint / size;
-  width: 100%;
-  display: grid;
-  place-items: center;
-}
-.manualHint small { display: none; }
-@container hint (height >= 4.5em) and (width >= 18em) {
-  .manualHint small { display: block; line-height: 1.5; text-wrap: balance; max-width: 34ch; }
-}
+.leftPanel[data-browse] .manual svg { pointer-events: none; }
 .adjust {
   display: flex;
-  width: min(100%, 460px);
+  width: 100%;
   align-items: center;
   gap: 16px;
 }
 .manual svg, .manual svg * { touch-action: none; cursor: ew-resize; }
 .manual svg:focus-visible { border-radius: 16px; }
-.adjust { justify-content: center; min-height: var(--dial-height); }
+.adjust { justify-content: center; height: var(--dial-height); }
 .adjust span { font: 600 14px var(--font-mono); color: var(--gray-300); }
 .adjust button {
   font-size: 23px;
-  border-radius: 50%;
+  flex: 1;
+  height: 100%;
+  border-radius: 10px;
   background: var(--gray-900);
   color: var(--green);
 }
-.adjust span, .adjust .recalled { width: 108px; text-align: center; }
-.adjust .recalled {
+.adjust span { width: min(108px, 34%); text-align: center; }
+.recalled {
+  max-height: 100%;
+  overflow: auto;
   color: #241900;
   background: var(--history);
-  font: 600 13px var(--font-mono);
+  font: 600 12px var(--font-mono);
   border-radius: 8px;
   padding: 0;
 }
@@ -135,7 +157,6 @@
   gap: 12px;
   min-width: 0;
 }
-.manual { min-height: calc(84px + var(--dial-height) + 3 * var(--panel-gap)); }
 
 /* Subtract the physical gap from the space tested by the meter query.
    Equal inner widths keep input and output on opposite sides of the fold. */

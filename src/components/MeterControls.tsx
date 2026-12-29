@@ -1,4 +1,5 @@
 import { useLocale } from '../i18n/context'
+import app from '../App.module.css'
 import type { ReactNode } from 'react'
 import { useAppState } from '../state/context'
 import type { Review } from '../state/useRecall'
@@ -43,13 +44,11 @@ export function MeterAdjustment({ review, zoneBar }: { review?: Review; zoneBar?
   return <div className={panel.lower}>{zoneBar ?? <Compensation review={review} />}</div>
 }
 
-export function MeterControls({ review, zone, source, status, settings, setFilmSlot }: {
+export function MeterControls({ review, zone, source, status }: {
   review?: Review
   zone?: ZoneIndex
   source: ReactNode
   status?: ReactNode
-  settings: boolean
-  setFilmSlot: (slot: HTMLDivElement | null) => void
 }) {
   const state = useAppState()
   const area = review?.capture.area
@@ -58,9 +57,22 @@ export function MeterControls({ review, zone, source, status, settings, setFilmS
     <header className={panel.actions}>
       {source}
       {status ?? <span />}
-      <div className={panel.film} ref={setFilmSlot}>
-        {!settings && <FilmButton ec={ec} film={review?.film ?? review?.capture} capturedEI={review?.capture.ei} onSelect={review?.setFilm} />}
+      <div className={panel.film}>
+        <FilmButton ec={ec} film={review?.film ?? review?.capture} capturedEI={review?.capture.ei} onSelect={review?.setFilm} />
       </div>
     </header>
+  )
+}
+
+export function BrowseSummary({ settings, count, latest }: { settings: boolean; count: number; latest?: number }) {
+  const { t, language } = useLocale()
+  const { iso, ei } = useAppState()
+  return (
+    <div className={app.context}>
+      <span>{settings ? t.filmSpeed : t.log}</span>
+      <strong>{settings ? 'ISO ' + iso : t.recordCount(count)}</strong>
+      <span>{settings ? (ei === iso ? t.sameSpeed : 'EI ' + ei) :
+        latest && t.latestRecord(new Date(latest).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' }))}</span>
+    </div>
   )
 }

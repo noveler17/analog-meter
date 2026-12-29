@@ -1,5 +1,5 @@
 import type { Conditions } from './state/appState'
-import { MeterAdjustment, MeterControls, RecalledPairs } from './components/MeterControls'
+import { BrowseSummary, MeterAdjustment, MeterControls, RecalledPairs } from './components/MeterControls'
 import { useRecall } from './state/useRecall'
 import { useManualHistory } from './state/useManualHistory'
 import type { Gear } from './lib/gear'
@@ -80,8 +80,7 @@ function AppShell() {
   const [session, setSession] = useState(restoreSession)
   const { mode, ev: manual, selections } = session
   const [tab, setTab] = useState<MeterTab>('meterTab')
-  const [filmSlot, setFilmSlot] = useState<HTMLDivElement | null>(null)
-  const layout = { tab, setTab, filmSlot, setFilmSlot }
+  const layout = { tab, setTab }
   const camera = mode === 'camera'
   const choice = selections[mode]
   const selection = choice?.hold === state.gear.hold ? choice.value : null
@@ -203,11 +202,9 @@ function AppShell() {
   )
 }
 
-function ManualPanel({ tab, setTab, filmSlot, setFilmSlot, log, source, capture, change, clearSelection, children }: {
+function ManualPanel({ tab, setTab, log, source, capture, change, clearSelection, children }: {
   tab: MeterTab
   setTab: (tab: MeterTab) => void
-  filmSlot: HTMLDivElement | null
-  setFilmSlot: (slot: HTMLDivElement | null) => void
   log: ReturnType<typeof useMeterLog>
   source: React.ReactNode
   capture: Omit<Snapshot, 'id'> & { ev: number }
@@ -237,16 +234,20 @@ function ManualPanel({ tab, setTab, filmSlot, setFilmSlot, log, source, capture,
   }
   return (
     <>
-      <section className={styles.leftPanel}>
-        <MeterControls review={review} source={source} settings={tab === 'settings'} setFilmSlot={setFilmSlot} />
-        <ManualMeter value={review?.capture.ev ?? capture.ev} change={review?.setEV ?? change} setDragging={setDragging}
-          summary={review?.label} dismiss={() => recall()} />
-        <MeterAdjustment review={review} />
+      <section className={styles.leftPanel} data-browse={tab !== 'meterTab' || undefined}>
+        <MeterControls review={review} source={source} status={review ?
+          <button className={styles.recalled} onClick={() => recall()}
+            aria-label={review.label + ', ' + t.release}>{review.label} ×</button> :
+          <small>{tab === 'meterTab' ? t.autoLog : t.readOnly}</small>} />
+        <ManualMeter readOnly={tab !== 'meterTab'} value={review?.capture.ev ?? capture.ev} change={review?.setEV ?? change} setDragging={setDragging}
+          summary={review?.label} />
+        {tab === 'meterTab' ? <MeterAdjustment review={review} /> :
+          <BrowseSummary settings={tab === 'settings'} count={log.rows.length} latest={log.rows[0]?.id} />}
       </section>
       <MeterTabs tab={tab} select={select} latestId={log.rows[0]?.id}
         setupRequest={version} cancelSettings={finish}
         settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
-          inline={{ filmSlot: tab === 'settings' ? filmSlot : null, onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
+          inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
         log={<MeterLog manual log={log} restore={restore} open={id => {
           recall(id)
           select('meterTab')

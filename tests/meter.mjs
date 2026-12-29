@@ -692,8 +692,8 @@ test('mode switches keep shared controls in place', async t => {
       const compare = await button(/^Compare$/).boundingBox()
       const resume = await button('Resume live').boundingBox()
       assert(compare.width >= 44 && compare.height >= 44 && resume.width >= 44 && resume.height >= 44)
-      assert(compare.x + compare.width <= resume.x || resume.x + resume.width <= compare.x)
-      const pane = await page.locator('main').boundingBox()
+      assert(resume.y + resume.height <= compare.y)
+      const pane = await page.locator('header:has(nav)').boundingBox()
       assert(resume.x >= pane.x && resume.x + resume.width <= pane.x + pane.width)
       await click('Resume live')
       await button(/^Meter$/).waitFor()
@@ -1230,6 +1230,8 @@ test('saved spot placement restores within the selected source without starting 
   assert.equal(await page.evaluate(() => window.cameraRequests ?? 0), 0)
   await page.evaluate(() => { window.allowed = true })
   await click(/^Camera$/)
+  assert.equal(await button(/^Spot$/).isVisible(), false)
+  await click(/^Exposure$/)
   assert.equal(await button(/^Spot$/).getAttribute('aria-pressed'), 'true')
   assert.equal(await button(/^Select Zone III$/).getAttribute('aria-pressed'), 'true')
   await click(/^Exposure$/)
@@ -1975,7 +1977,7 @@ test('small portrait keeps a usable preview and explains the next photo orientat
     await page.locator('[data-shutter]').waitFor()
     const box = await orientation.boundingBox()
     const resume = await page.getByRole('button', { name: 'Resume live' }).boundingBox()
-    assert(box.height >= 44 && (box.x + box.width <= resume.x || resume.x + resume.width <= box.x))
+    assert(box.height >= 44 && resume.y + resume.height <= box.y)
   }
   assert.match(await orientation.getAttribute('aria-label'), /Landscape 3:2.*Portrait 2:3/)
   await orientation.click()
@@ -2045,7 +2047,7 @@ test('manual arc accepts a tap and a continuous drag in either layout', async t 
   }
 })
 
-test('camera keeps the shutter with results and film controls in the input header', async t => {
+test('camera keeps the shutter below the viewfinder and film controls in the input header', async t => {
   const { page, retry, button } = await meter(t)
   await retry(true)
   for (const [width, height] of [[844, 390], [480, 320], [390, 844], [320, 568]]) {
@@ -2055,7 +2057,9 @@ test('camera keeps the shutter with results and film controls in the input heade
     const film = await button(/^Film speed/).boundingBox()
     const pane = await page.locator('main').boundingBox()
     assert(measure.height >= 44 && measure.width >= 44)
-    assert(measure.x >= pane.x && measure.y >= pane.y && measure.y + measure.height <= height)
+    const finder = await page.locator('video').locator('..').boundingBox()
+    assert(measure.y >= finder.y + finder.height && measure.y + measure.height <= height)
+    assert(Math.abs(measure.x + measure.width/2 - finder.x - finder.width/2) <= 1)
     assert(film.y < 20 && (pane.x > width / 2 ? film.x + film.width < pane.x : film.y + film.height <= pane.y))
   }
 })
@@ -2284,7 +2288,7 @@ test('applying equipment returns to metering and an unapplied draft never displa
   assert.equal(await ev(), 10)
 })
 
-test('setup commits the film, lens limits and ND together or discards the entire draft', async t => {
+test('film applies independently while lens limits and ND share a settings draft', async t => {
   const { page, click, ev, result, iso } = await meter(t)
   await page.evaluate(() => { window.allowed = true })
   await click(/^Camera$/)
@@ -2293,10 +2297,9 @@ test('setup commits the film, lens limits and ND together or discards the entire
   await iso(400)
   await nd.selectOption('2')
   await click('CANCEL')
-  await page.getByRole('button', { name: /^Film speed ISO 100/ }).waitFor()
+  await page.getByRole('button', { name: /^Film speed ISO 400/ }).waitFor()
   await click(/^Settings$/)
   assert.equal(await nd.inputValue(), '0')
-  await iso(400)
   await nd.selectOption('2')
   await openGroup(page, 'Camera gear')
   await page.getByRole('combobox', { name: 'WIDEST', exact: true }).selectOption('8')
@@ -2398,6 +2401,8 @@ test('relative metering continues from setup and log without asking for EV', asy
   await click(/^Meter$/)
   await page.getByText(/^Held /).waitFor()
   await click(/^Log$/)
+  assert.equal(await button(/^Remeasure$/).isVisible(),false)
+  await click(/^Exposure$/)
   assert(await button(/^Remeasure$/).isVisible())
   await click(/^Remeasure$/)
   await page.getByText(/^Held /).waitFor()
@@ -2950,9 +2955,9 @@ test('spot marker follows the live center, held tap, resume and pattern changes'
   assert.equal(await marker.count(), 0)
 })
 
-test('portrait camera has a fixed lower shutter, collapsible exposure and a temporary hold', async t => {
+test('portrait camera has a fixed input shutter, collapsible exposure and a temporary hold', async t => {
   const { page, button, click } = await meter(t)
-  await page.setViewportSize({ width: 390, height: 530 })
+  await page.setViewportSize({ width: 390, height: 450 })
   await page.evaluate(() => { window.allowed = true; window.metadata = { iso: 100, exposureTime: 100, fNumber: 2 } })
   await click(/^Camera$/)
   await page.getByText(/^Live .*EV/).waitFor()
@@ -2961,7 +2966,8 @@ test('portrait camera has a fixed lower shutter, collapsible exposure and a temp
   const box = await shutter.boundingBox()
   const tabsBox = await page.getByRole('tablist').boundingBox()
   assert(Math.abs(box.x + box.width / 2 - 195) <= 1)
-  assert(box.y + box.height <= tabsBox.y && box.y > tabsBox.y - 2 * box.height)
+  const finder = await page.locator('video').locator('..').boundingBox()
+  assert(box.y >= finder.y + finder.height && box.y + box.height <= tabsBox.y)
   const toggle = page.locator('button[data-pairs]')
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
   assert.equal(await page.locator('main ul[role=radiogroup]').isVisible(), false)
@@ -3038,10 +3044,10 @@ test('foldable camera keeps the same shutter, exposure and spot comparison acros
     assert(await cover.evaluate(el => el.isConnected && el.matches('[data-shutter]')), 'keep the camera shutter mounted')
     const box = await shutter.boundingBox()
     const tabs = await page.getByRole('tablist').boundingBox()
-    assert(box.y > height * .67 && box.y + box.height <= tabs.y && tabs.y + tabs.height <= height)
+    assert(box.y > (await page.locator('video').boundingBox()).y && box.y + box.height <= tabs.y && tabs.y + tabs.height <= height)
     const patterns = await page.getByRole('group', { name: 'Metering pattern' }).boundingBox()
     if (width >= 600) {
-      assert(box.x > width / 2 && patterns.x + patterns.width < width / 2)
+      assert(box.x + box.width < width / 2 && patterns.x + patterns.width < width / 2)
       assert(await page.getByRole('radiogroup').isVisible())
       const video = await page.locator('video').boundingBox()
       assert(video.x + video.width < width / 2 && Math.abs(video.width / video.height - .75) < .01)
@@ -3075,7 +3081,7 @@ test('foldable camera keeps the same shutter, exposure and spot comparison acros
   assert.equal(await page.locator('#panel-log li').count(), 2)
 })
 
-test('left-handed split keeps the film dialog and shutter in the results pane', async t => {
+test('left-handed split mirrors input controls and keeps the film dialog in the results pane', async t => {
   const { page, click } = await meter(t)
   await page.setViewportSize({ width: 816, height: 616 })
   await page.evaluate(() => {
@@ -3092,7 +3098,7 @@ test('left-handed split keeps the film dialog and shutter in the results pane', 
   const left = await page.locator('main').boundingBox()
   assert(left.x + left.width < 408)
   assert((await page.locator('video').boundingBox()).x > 408)
-  assert((await page.locator('[data-shutter]').boundingBox()).x < 408)
+  assert((await page.locator('[data-shutter]').boundingBox()).x > 408)
   await click(/^Film speed/)
   const dialog = await page.getByRole('dialog').boundingBox()
   assert(dialog.x + dialog.width < 408)
@@ -3176,24 +3182,25 @@ test('direct EI combines with average EC, pauses EC in spot and protects capture
   assert.equal(await ev(), 12)
 })
 
-test('film settings draft switches expiry to direct EI only after applying both layers', async t => {
+test('film speed editor applies direct EI once and keeps the other settings draft independent', async t => {
   const { page, click } = await meter(t)
   await page.setViewportSize({ width: 320, height: 568 })
   await page.evaluate(() => localStorage.setItem('analog-meter:film-iso', JSON.stringify({ iso: 400, expiry: '2012-11' })))
   await page.reload()
   const stored = () => page.evaluate(() => JSON.parse(localStorage['analog-meter:film-iso']))
   const dialog = page.getByRole('dialog')
-  for (const commit of [false, true]) {
-    await click(/^Settings$/)
-    await click(/ISO 400 EI/)
-    await click(/Metering speed/)
-    await click(/^EI 200$/)
-    assert.equal(await dialog.getByRole('checkbox').isChecked(), false)
-    assert(await dialog.getByRole('checkbox').evaluate(el => el.getBoundingClientRect().bottom < el.closest('dialog').querySelector('footer').getBoundingClientRect().top))
-    await click('Apply EI 200')
-    assert.deepEqual(await stored(), { iso: 400, expiry: '2012-11' })
-    await click(commit ? 'Apply & view exposure' : 'CANCEL')
-  }
+  await click(/^Settings$/)
+  await page.getByRole('combobox', { name: 'ND FILTER' }).selectOption('2')
+  await click(/ISO 400 EI/)
+  await click(/Metering speed/)
+  await click(/^EI 200$/)
+  assert.equal(await dialog.getByRole('checkbox').isChecked(), false)
+  assert(await dialog.getByRole('checkbox').evaluate(el => el.getBoundingClientRect().bottom < el.closest('dialog').querySelector('footer').getBoundingClientRect().top))
+  assert.deepEqual(await stored(), { iso: 400, expiry: '2012-11' })
+  await click('Apply EI 200')
+  assert.deepEqual(await stored(), { iso: 400, manualEI: 200 })
+  assert.equal(await page.getByRole('combobox', { name: 'ND FILTER' }).inputValue(), '2')
+  await click('CANCEL')
   await page.reload()
   assert.deepEqual(await stored(), { iso: 400, manualEI: 200 })
   await click(/ISO 400 EI 200/)
@@ -3218,7 +3225,7 @@ test('shared layout keeps framing and navigation across modes, tabs and light ch
   for (const width of [656, 402, 479, 480, 481, 844]) {
     await page.setViewportSize({ width, height: 874 })
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    const geometry = () => page.locator('video, [class*=guideBox], nav, [role=tablist], [role=group][aria-label="Metering pattern"]').evaluateAll(
+    const geometry = () => page.locator('video, [class*=guideBox], nav, [role=tablist], header button[aria-haspopup=dialog]').evaluateAll(
       nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
     const before = await geometry()
     assert.equal(before.length, 5)
@@ -3316,6 +3323,49 @@ test('visible viewport keeps tabs anchored while the view and list share availab
   assert.deepEqual(await page.locator('video').boundingBox(), preview)
   assert.deepEqual(await tabs.boundingBox(), before)
   await click(/^기록$/)
+  assert.equal(await page.locator('[data-shutter]').count(),0)
+  await click(/^노출$/)
   assert.deepEqual(await page.locator('[data-shutter]').boundingBox(), shutter)
   assert.deepEqual(await tabs.boundingBox(), before)
+})
+
+test('browsing expands content without moving or activating the viewfinder or manual dial', async t => {
+  const { page, click } = await meter(t, 'en-US', [480, 640])
+  await page.evaluate(() => { window.allowed = true; window.metadata = { iso: 100, exposureTime: 40, fNumber: 2 } })
+  const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const tabs = page.getByRole('tablist')
+  const panel = page.getByRole('tabpanel')
+  for (const mode of ['Manual EV', 'Camera']) {
+    const camera = mode === 'Camera'
+    await click(new RegExp('^'+mode+'$'))
+    if (camera) await page.getByText(/^Live .*EV/).waitFor()
+    const view = page.locator(camera ? 'video' : 'svg[aria-valuenow]')
+    for (const [width,height] of [[402,716],[320,568],[480,320],[656,728]]) {
+      await page.setViewportSize({ width,height })
+      await settle()
+      const box = await view.boundingBox()
+      const original = await tabs.boundingBox()
+      const exposure = await panel.boundingBox()
+      const value = await view.getAttribute('aria-valuenow')
+      for (const name of ['Settings','Log']) {
+        await click(new RegExp('^'+name+'$'))
+        await settle()
+        assert.deepEqual(await tabs.boundingBox(),original)
+        assert.deepEqual(await view.boundingBox(),box)
+        assert.equal(await page.locator('[data-shutter]:visible, [role=slider]:visible, main output:visible').count(),0)
+        const list = await panel.boundingBox()
+        assert(list.y+list.height<=original.y)
+        if (width<480) assert(list.height>exposure.height+88)
+        await page.mouse.click(box.x+box.width*.2,box.y+box.height*.2)
+        assert.equal(await view.getAttribute('aria-valuenow'),value)
+        assert.deepEqual(await view.boundingBox(),box)
+      }
+      assert.equal(await page.locator('#panel-log li').count(),0)
+      await click(/^Exposure$/)
+      await settle()
+      assert.deepEqual(await view.boundingBox(),box)
+      assert.deepEqual(await panel.boundingBox(),exposure)
+    }
+  }
+  assert.equal(await page.evaluate(()=>window.cameraRequests),1)
 })

@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AnalogMeter / 입력과 노출 전환 시안</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101313;color:#f3f6f4;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;--g:#80efb7;--muted:#b0bcb6;--line:#343d38;--s:#191f1c;--mono:ui-monospace,Menlo,monospace}
+button,select,input{font:inherit;color:inherit;background:none;border:0;min-width:44px;min-height:44px;cursor:pointer;touch-action:manipulation}button{font-weight:600;border-radius:10px;padding:0 6px}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--g);outline-offset:-3px}button:active{filter:brightness(1.3)}button:disabled{color:#86918b;cursor:default}button[aria-pressed=true],button[aria-selected=true]{color:var(--g);background:#29352f}small,p{color:var(--muted)}[hidden]{display:none!important}h1,h2,p{margin:0}h1{font-size:clamp(25px,2.6vw,38px);letter-spacing:-.05em;line-height:1.25}h2{font-size:18px}b{color:var(--g)}.tag{font:600 12px var(--mono);color:var(--g);letter-spacing:.13em}
+body{display:flex;align-items:flex-start;justify-content:center;gap:4vw;padding:32px 3vw;min-height:100dvh}
+aside{width:310px;flex:none;display:grid;gap:18px;padding-top:12px}aside section{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:9px}aside p{font-size:14px;line-height:1.7}aside button{border:1px solid var(--line);font-size:14px}aside .sizes{display:flex;gap:6px}aside .sizes button{flex:1}aside label{display:flex;justify-content:space-between;align-items:center;font-size:14px}aside input{flex:1;min-width:0;accent-color:var(--g);width:62%;height:30px;min-height:28px}aside output{min-width:44px;text-align:right;color:var(--g);font:13px var(--mono)}aside details{font-size:14px;color:var(--muted)}aside summary{color:white;cursor:pointer;padding-block:10px}
+#stage{max-width:calc(87vw - 310px);background:#050706;border-radius:24px;box-shadow:0 0 0 1px #34433d,0 18px 70px #0006;overflow:hidden;container:stage / size}
+#meter{height:100%;padding:10px;display:flex;flex-direction:column;--gap:clamp(4px,1cqh,10px);--row:clamp(46px,7cqh,56px);gap:var(--gap);font-size:14px}
+header{flex:none;height:46px}
+#view{flex:1 0 92px}
+#task{flex:1 1 calc(92px + 72px + 46px + var(--row) + 3 * var(--gap));min-height:0;display:flex;flex-direction:column;gap:var(--gap);overflow:auto;overscroll-behavior:contain}
+#controls{flex:none;height:var(--row)}
+#adjust{flex:none;height:46px}
+#output{flex:1;min-height:calc(120px + var(--gap));display:grid;grid-template-rows:72px minmax(0,1fr);gap:var(--gap);min-width:0}
+#meter.browse #output{grid-template-rows:minmax(0,1fr);min-height:0}
+#tabs{flex:none;height:48px}
+#context{display:none}
+#meter.browse #manual{cursor:default;touch-action:auto}
+@container stage (width >= calc(max(440px,27.5rem) + 36px)){
+ #meter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:46px minmax(92px,1fr) var(--row) 48px;column-gap:calc(16px + var(--hinge,0px));--input:1;--out:2}
+ #meter.left{--input:2;--out:1}
+ #task{display:contents}
+ header,#view,#controls,#adjust,#context{grid-column:var(--input)}
+ header{grid-row:1}
+ #view{grid-row:2}
+ #controls{grid-row:3}
+ #adjust{grid-row:4;align-self:end}
+ #output{grid-column:var(--out);grid-row:1/4}
+ #tabs{grid-column:var(--out);grid-row:4}
+ #meter.browse #context{grid-row:3/5;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:12px;background:var(--s);border-radius:12px}
+ #context strong{font-size:16px}
+ #context small{font-size:13px}
+}
+/* If even one combination cannot fit, keep the readout first inside the scroll area. */
+@container stage (width < calc(max(440px,27.5rem) + 36px)){
+ #task{container:task / size}
+ @container task (height < 230px){
+  #output{order:-1}
+ }
+}
+header,#controls,#tabs,#result,#adjust{display:grid;align-items:stretch;min-width:0}
+header{grid-template-columns:minmax(116px,1.2fr) minmax(70px,1fr) minmax(78px,1fr);gap:3px}
+#mode{display:grid;grid-template-columns:1.15fr 1fr;background:var(--s);border-radius:11px;padding:1px}
+#mode button,header>button{font-size:clamp(12px,3.5cqw,14px);padding:0 2px}
+#status{color:var(--g);font-size:13px}#status:disabled{color:var(--muted);font-size:12px}
+#iso{background:#14271f;color:var(--g);font-family:var(--mono)}
+#view{position:relative;overflow:hidden;min-height:0;border-radius:14px;background:#0d1210;container:view / size;isolation:isolate}
+#manual,#scene,#shade{position:absolute;inset:0;display:grid;place-items:center}
+#scene{background:#090e0c}
+#image{height:min(100cqh,133.333cqw);aspect-ratio:3/4;position:relative}
+#image>svg{width:100%;height:100%;display:block}
+#frame,#spot{position:absolute;inset:0;margin:auto;pointer-events:none}
+#frame{width:98%;aspect-ratio:1.5;border:1.5px solid var(--g);box-shadow:0 0 0 100vmax #0006}
+#spot{width:26px;height:26px;border:2px solid white;box-shadow:0 0 0 1px black;border-radius:50%}
+#annotation{position:absolute;top:6px;left:6px;max-width:calc(100% - 12px);font:600 12px var(--mono);color:#fff;padding:5px 8px;border-radius:6px;background:#07100fea;pointer-events:none}
+#probe{position:absolute;width:24px;height:24px;border:2px dashed white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#read{touch-action:none;user-select:none;-webkit-touch-callout:none}
+#scene.review #image{opacity:.35}
+#shade{background:#0d1210;color:var(--muted);align-content:center;gap:5px}#shade button{color:var(--g)}
+#manual{background:radial-gradient(ellipse at center bottom,#193329,#0d1512 75%);cursor:ew-resize;touch-action:none;outline-offset:-3px}
+#arc{width:min(96cqw,196cqh,450px);overflow:visible}
+#controls{gap:6px;grid-template-columns:minmax(88px,2fr) minmax(44px,1.55fr) minmax(88px,2fr)}
+#controls>button,#pattern,#framing{background:var(--s);border-radius:12px}
+#controls #read{background:var(--g);color:#072517;font-size:17px}
+#read:disabled{opacity:.48}
+#pattern,#framing{display:grid;grid-template-columns:1fr 1fr}
+#framing button{font-size:13px;padding:0;line-height:1.22}
+#framing button+button{border-left:1px solid var(--line);border-radius:0 12px 12px 0}
+#lens{font-family:var(--mono);color:var(--g)}
+#lens small{display:block;font-size:11px}
+#orient{white-space:pre-line}#pattern button,#orient{padding:0 2px;font-size:13px}
+#minus,#plus{font:24px var(--mono);color:var(--g)}
+#step{display:grid;place-items:center;font:600 15px var(--mono);background:var(--s);border-radius:12px}
+#adjust{grid-template-columns:52px minmax(0,1fr);background:var(--s);border-radius:12px;overflow:hidden}
+#adjust>span{align-self:center;text-align:center;color:var(--muted);font-size:13px;border-right:1px solid var(--line)}
+#scale{position:relative;overflow:hidden;isolation:isolate}
+#ticks{position:absolute;inset:0;display:flex;justify-content:center;pointer-events:none}
+#ticks span{flex:none;width:44px;text-align:center;font:14px/29px var(--mono);color:var(--muted)}
+#ticks span:after{content:"";display:block;width:1px;height:7px;background:currentColor;margin:auto}
+#ticks .selected{color:var(--g);font-weight:bold}
+#ticks .selected:after{width:2px;height:12px}
+#scale input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;touch-action:none}#scale:focus-within{outline:2px solid var(--g);outline-offset:-2px}
+#result{grid-template-columns:1fr 1fr;border-radius:13px;background:#1a211e;align-items:center;overflow:hidden}
+#result button{font:600 28px/1.15 var(--mono);height:100%;border-radius:0}#result button+button{border-left:1px solid var(--line)}
+#result small{display:block;font:600 13px/1.6 sans-serif}#result [aria-pressed=true]{background:#1a211e}#result [aria-pressed=true] small{color:var(--g)}
+#result [aria-pressed=true] small:before{content:"";display:inline-block;width:12px;height:14px;vertical-align:-2px;margin-right:5px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16' fill='none' stroke='%2380efb7' stroke-width='1.5'%3E%3Crect x='1' y='7' width='12' height='8' rx='1'/%3E%3Cpath d='M3.5 7V5a3.5 3.5 0 0 1 7 0v2'/%3E%3C/svg%3E")}
+@container task (height < 124px){
+ #meter:not(.browse) #output{min-height:96px;grid-template-rows:48px minmax(44px,1fr)}
+ #result button{font-size:20px}
+ #result small{font-size:12px}
+}
+#body{min-height:0;min-width:0;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);container:body / size}
+#body>section{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:12px;background:#111613}
+#body button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;border-radius:0;border-bottom:1px solid #28322d}
+#body #pairs button{display:grid;grid-template-columns:1fr 1fr;font:16px var(--mono);padding:0;height:var(--pair,48px);min-height:44px}
+#pairs [aria-pressed=true]{box-shadow:inset 3px 0 var(--g)}
+#body #log button{min-height:64px;flex-wrap:wrap;gap:4px;padding-block:6px}#body #log small{font-weight:400}
+#tabs{grid-template-columns:repeat(3,1fr);background:var(--s);border-radius:12px;overflow:hidden}#tabs button{border-radius:0;color:var(--muted);font-size:15px}#tabs button[aria-selected=true]{color:var(--g);box-shadow:inset 0 3px var(--g)}
+@container stage (width >= calc(max(440px,27.5rem) + 36px)) and (width < 600px){
+ header{grid-template-columns:1fr 82px;grid-template-rows:44px 44px}
+ #status{grid-area:2/1/3/3}header{height:88px}#meter{grid-template-rows:88px minmax(84px,1fr) var(--row) 48px}
+ #controls{grid-template-columns:88px 1fr 88px;gap:0}#controls button{font-size:12px}#controls #read{font-size:12px;padding:0}#mode button{font-size:12px}
+}
+dialog{width:min(360px,92vw);background:#171e1b;color:white;padding:20px;border:1px solid #3a4940;border-radius:18px;max-height:90dvh}
+dialog::backdrop{background:#000a}dialog label{display:grid;gap:5px;margin-top:15px;color:var(--muted)}select{width:100%;background:#29332e;border-radius:9px;padding:0 10px;color:white}dialog footer{display:flex;gap:6px;margin-top:18px}dialog footer button{flex:1}dialog footer button:last-child{background:var(--g);color:#082216}
+#meter.guides :is(header,#view,#tabs){outline:1px dashed #ffc476;outline-offset:-1px}
+@media(max-width:850px){body{padding:0;display:block}#stage{max-width:100%;margin:auto;border-radius:0}aside{width:min(100%,480px);margin:auto;padding:24px}#stage.auto{width:100%!important;height:100dvh!important}#stage.auto{padding:max(0px,env(safe-area-inset-top) - 10px) max(0px,env(safe-area-inset-right) - 10px) max(0px,env(safe-area-inset-bottom) - 10px) max(0px,env(safe-area-inset-left) - 10px)}}
+@media(horizontal-viewport-segments:2){
+ #stage.auto{--hinge:max(0px,env(viewport-segment-left 1 0,0px) - env(viewport-segment-right 0 0,0px));padding-inline:calc(var(--hinge)/2)}
+ #stage.auto #meter{margin-inline:calc(-.5 * var(--hinge))}
+}
+#meter.left #pattern{grid-column:3;grid-row:1}
+#meter.left #read{grid-column:2;grid-row:1}
+#meter.left #framing{grid-column:1;grid-row:1}
+
+</style>
+<div id="stage" class="auto" style="width:390px;height:760px">
+<div id="meter">
+
+<header><nav id="mode"><button id="m">수동 EV</button><button id="c">카메라</button></nav><button id="status"></button><button id="iso"></button></header>
+<div id="view">
+<div id="scene">
+<div id="image">
+<svg viewBox="0 0 300 400" aria-label="테스트용 건축 풍경 일러스트">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#457687"/><stop offset="1" stop-color="#ebd4ae"/></linearGradient>
+<linearGradient id="wall" x2="1" y2=".6"><stop stop-color="#ffe5b4"/><stop offset="1" stop-color="#d6996d"/></linearGradient>
+<linearGradient id="dark" x2="0" y2="1"><stop stop-color="#121e26"/><stop offset="1" stop-color="#4c6061"/></linearGradient>
+<pattern id="slat" width="7" height="12" patternUnits="userSpaceOnUse"><path d="M1 0v12" stroke="#c19774" stroke-width="2"/></pattern>
+<filter id="grain"><feTurbulence baseFrequency=".6" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h300v400H0z"/><circle cx="214" cy="84" r="33" fill="#ffe0a8"/>
+<path fill="#bf7857" d="M0 125L80 95l178 53v252H0z"/><path fill="url(#wall)" d="M0 125l80-30v305H0z"/>
+<path fill="#774735" d="M80 95l178 53v16L80 106z"/><path d="M100 134l136 44v48l-136-40z" fill="url(#dark)"/><path fill="url(#slat)" d="M100 134l136 44v48l-136-40z"/>
+<path fill="#f5c894" d="M0 252l300-84v232H0z"/><path fill="#a45537" d="M0 252l300-84v17L0 267z"/>
+<path fill="url(#dark)" d="M109 400V294a55 55 0 0 1 110 0v106z"/><path fill="#62382e" d="M109 400V294a55 55 0 0 1 82-48q-64 1-64 61v93z"/>
+<path fill="#56382b" opacity=".5" d="M0 271l300 67v62H0z"/><path fill="#071815" d="M245 365q-6-120 28-146 31 30 23 146z"/><path d="M0 382l300-24v42H0z" fill="#e6b080"/><rect width="300" height="400" filter="url(#grain)" opacity=".11"/>
+</svg>
+<div id="frame"></div><div id="spot" hidden></div><div id="probe" hidden></div>
+</div></div>
+<div id="manual" tabindex="0" role="slider" aria-label="수동 EV" aria-valuemin="-4" aria-valuemax="20" hidden><svg id="arc" viewBox="0 0 340 166"></svg></div>
+<span id="annotation" hidden></span><div id="shade" hidden><span id="message"></span><button id="retry">다시 측광</button></div>
+</div>
+<div id="context"></div>
+<main id="task">
+<div id="controls"><div id="pattern"><button id="avg">평균</button><button id="point">스팟</button></div><button id="read">측광</button><div id="framing"><button id="lens" aria-label="화각"><span></span><small>mm</small></button><button id="orient">가로 3:2</button></div><button id="minus" aria-label="수동 EV 줄이기">−</button><span id="step">⅓ EV</span><button id="plus" aria-label="수동 EV 늘리기">+</button></div>
+<div id="adjust"><span id="adjustName">보정</span><label id="scale"><div id="ticks" aria-hidden="true"></div><input type="range" aria-label="노출 보정" min="-6" max="6" step="1"></label></div>
+<div id="output">
+<div id="result"><button id="ap"><small>조리개</small><span></span></button><button id="ss"><small>셔터 속도</small><span></span></button></div>
+<div id="body"><section id="pairs"></section><section id="settings" hidden></section><section id="log" hidden></section></div>
+</div></main>
+<nav id="tabs" role="tablist"><button role="tab" data-tab="settings">설정</button><button role="tab" data-tab="pairs">노출</button><button role="tab" data-tab="log">기록</button></nav>
+</div></div>
+<aside>
+<div class="tag">ANALOGMETER / 03</div>
+<h1>구도는 그대로<br>목록은 더 넓게</h1>
+<p>앱 동작을 비교하는 시안입니다. 영상과 측광값은 예시입니다. 설정에서는 ND 필터를 조작할 수 있고 나머지 행은 위치만 표시합니다. 휴대폰에서는 화면 아래로 내려 검토 도구를 열 수 있습니다.</p>
+<section><h2>전환 비교</h2><p>카메라와 수동 EV를 바꾸고 설정, 노출, 기록을 왕복해 보세요. 점선은 움직이면 안 되는 공통 영역입니다.</p>
+<button id="guide" aria-pressed="false">영역 경계 표시</button><button id="hand" aria-pressed="false">왼손 배치</button><button id="error">카메라 오류 재현</button></section>
+<section><h2>가용 공간</h2><div class="sizes"><button data-size="344,650">좁게</button><button data-size="656,700">두 열</button><button data-size="390,760">기본</button></div>
+<label>폭 <input id="width" type="range" min="300" max="880" value="390"><output></output></label>
+<label>높이 <input id="height" type="range" min="360" max="960" value="760"><output></output></label><button id="auto">현재 창에 맞추기</button></section>
+<section><h2>조작 비교</h2>
+<details open><summary>감도와 고정 축</summary><p>어느 탭에서든 우측 상단의 감도를 누르면 같은 창이 열립니다. 노출 탭에서 조리개나 셔터 속도를 눌러 고정 축을 바꿉니다.</p></details>
+<details><summary>이번에 바뀐 점</summary><p>설정과 기록에서 영상과 다이얼은 보기 전용입니다. 측광, 미세 조정, 보정과 결과를 숨긴 공간에 목록이 펼쳐집니다. 기록을 누르면 노출 탭에서 당시 조합을 확인할 수 있습니다.</p></details>
+</section>
+</aside>
+<dialog id="sheet"><form method="dialog"><h2 id="title"></h2><div id="fields"></div><footer><button value="cancel">취소</button><button value="apply">적용</button></footer></form></dialog>
+<script>
+const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)]
+const text=(id,s)=>$(id).textContent=s
+const pressed=(id,yes)=>$(id).setAttribute('aria-pressed',yes)
+const on=(id,f)=>$(id).onclick=f
+const hide=(ids,flag)=>ids.split(' ').forEach(id=>$(id).hidden=flag)
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
+let cam=true, tab='pairs', manual=36, held=false, failed=false, pending=false, review=null
+let film=100, ei=0,ec=0,zone=5,spot=false,vertical=false,lens=35,nd=0, timer,drag=false
+let compare=false,probe=null,brief=false,holdTimer,skipClick=false
+let axes=['ap','ap'],locks=[8,8],draft
+// Mirror the app's third-stop labels for this standalone interaction study.
+const speeds=[
+  30, 25, 20, 15, 13, 10, 8, 6, 5, 4, 3.2, 2.5, 2, 1.6, 1.3,
+  1, 0.8, 0.6, 0.5, 0.4, 0.3, 1 / 4, 1 / 5, 1 / 6, 1 / 8, 1 / 10, 1 / 13,
+  1 / 15, 1 / 20, 1 / 25, 1 / 30, 1 / 40, 1 / 50, 1 / 60, 1 / 80, 1 / 100,
+  1 / 125, 1 / 160, 1 / 200, 1 / 250, 1 / 320, 1 / 400, 1 / 500, 1 / 640,
+  1 / 800, 1 / 1000, 1 / 1250, 1 / 1600, 1 / 2000, 1 / 2500, 1 / 3200,
+  1 / 4000, 1 / 5000, 1 / 6400, 1 / 8000,
+]
+const apertures=[
+  1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5,
+  5.0, 5.6, 6.3, 7.1, 8.0, 9.0, 10, 11, 13, 14, 16, 18, 20, 22,
+]
+const base=()=>({cam,ev:cam?11:manual/3,film,ei,ec,spot:cam&&spot,zone,nd,lens,vertical,axis:axes[+cam],lock:locks[+cam]})
+const data=()=>review||base()
+const log=[true,false].flatMap(camera=>[12,10,11,9,13,12,10,14,12,11].map((ev,i)=>({
+ ...base(),cam:camera,ev,time:'16:'+String(54-i*5).padStart(2,'0'),spot:camera&&i%3===1,
+ lock:[8,5.6,4,2.8,11][i%5]
+})))
+function choices(d){
+ const ev=d.ev+Math.log2((d.ei||d.film)/100)-(d.spot?d.zone-5:d.ec/3)-d.nd
+ const list=apertures.map((a,i)=>({ap:a,ss:speeds[15+Math.round(ev*3)-i-2]})).filter(p=>p.ss)
+ const chosen=list.reduce((best,p)=>!best||Math.abs(Math.log2(p[d.axis]/d.lock))<Math.abs(Math.log2(best[d.axis]/d.lock))?p:best,null)
+ return {list,chosen}
+}
+const sh=n=>n>.25?n+'″':'1/'+Math.round(1/n)
+const label=(d,p)=>p?'f/'+p.ap+'　'+sh(p.ss):'설정 범위 밖'
+const scale=$('scale').querySelector('input')
+let shown=''
+function fillPairs(d,valid){
+ const {list,chosen}=choices(d)
+ for(const id of ['ap','ss']){
+  pressed(id,d.axis===id)
+  $(id).querySelector('span').textContent=valid&&chosen?(id==='ap'?'f/'+chosen.ap:sh(chosen.ss)):'—'
+  $(id).disabled=!valid||!chosen
+ }
+ const key=JSON.stringify([valid,failed,list,chosen,d.axis])
+ if(key===shown)return
+ shown=key
+ $('pairs').replaceChildren()
+ if(!valid||!chosen){
+  const p=document.createElement('p');p.style.padding='12px';p.textContent=!valid?(failed?'카메라 연결을 확인하세요':'측광 준비 중'):'장면 밝기나 필름 감도를 확인하세요';$('pairs').append(p)
+ }else for(const pair of list){
+  const b=document.createElement('button')
+  b.innerHTML='<span>f/'+pair.ap+'</span><span>'+sh(pair.ss)+'</span>'
+  b.setAttribute('aria-pressed',pair===chosen)
+  b.onclick=()=>lock(d.axis,pair[d.axis])
+  $('pairs').append(b)
+ }
+ align()
+}
+function align(){
+ const panel=$('pairs'),h=panel.clientHeight
+ if(!h)return
+ const n=Math.max(1,Math.floor(h/44))
+ panel.style.setProperty('--pair',h/n+'px')
+ const active=panel.querySelector('[aria-pressed=true]')
+ if(active)panel.scrollTop=active.getBoundingClientRect().top-panel.getBoundingClientRect().top+panel.scrollTop-Math.floor(n/2)*h/n
+}
+new ResizeObserver(align).observe($('pairs'))
+function dial(ev){
+ let parts=''
+ for(let i=-12;i<=60;i++){
+ const a=(i+12)/72*Math.PI*.82+.09*Math.PI,x=Math.cos(a),y=Math.sin(a),r=i%12===0?133:i%3===0?139:145
+ parts+='<path d="M'+(170-151*x)+' '+(176-151*y)+'L'+(170-r*x)+' '+(176-r*y)+'" stroke="'+(i<=ev*3?'#80efb7':'#66736c')+'" stroke-width="2"/>'
+ if(i%12===0)parts+='<text x="'+(170-114*x)+'" y="'+(181-114*y)+'">'+i/3+'</text>'
+ }
+ $('arc').innerHTML='<g text-anchor="middle" fill="#edf5f1" font-family="monospace" font-size="13">'+parts+'<path fill="#ffac69" d="M170 18l-5 28h10z" transform="rotate('+((ev-8)*6.15)+' 170 176)"/><text x="170" y="103" fill="#b7c6bd">EV₁₀₀</text><text x="170" y="150" font-size="45" font-weight="600" fill="#80efb7">'+ev.toFixed(1)+'</text></g>'
+ $('manual').setAttribute('aria-valuenow',ev)
+}
+function render(){
+ const browse=tab!=='pairs'
+ $('meter').classList.toggle('browse',browse)
+ hide('controls adjust result',browse)
+ $('image').inert=browse
+ $('manual').inert=browse
+ $('manual').tabIndex=browse?-1:0
+ if(browse){
+  const rows=log.filter(row=>row.cam===cam)
+  $('context').innerHTML=tab==='settings'
+    ? '<small>현재 필름</small><strong>ISO '+film+'</strong><small>측광 감도　'+(ei?'EI '+ei:'필름 감도와 동일')+'</small>'
+    : '<small>'+(cam?'카메라':'수동 EV')+' 기록</small><strong>'+rows.length+'건</strong><small>'+(rows.length?'최근 기록　'+rows[0].time:'저장된 기록 없음')+'</small>'
+ }
+ const d=data(),valid=!!review||!cam||(!failed&&!pending)
+ $('scene').classList.toggle('review',!!review)
+ $('probe').hidden=!compare||!probe||!cam||!!review
+ const notes=[review?'기록 미리보기':'',d.nd?'ND '+d.nd+' EV':'',brief?'임시 측광':'',cam&&!review&&compare?(probe?'예시 Δ +1 EV':'비교할 지점을 누르세요'):''].filter(Boolean)
+ text('annotation',notes.join(' / '));$('annotation').hidden=browse||!notes.length
+ pressed('m',!cam);pressed('c',cam)
+ $('iso').setAttribute('aria-label','필름 감도 ISO '+d.film+(d.ei?', 측광 감도 EI '+d.ei:''))
+ text('iso',(d.ei?'EI '+d.ei:'ISO '+d.film)+' ▾')
+ text('status',browse?(cam?'미리보기':'보기 전용'):review?'기록 닫기':!valid?(failed?'연결 끊김':'준비 중'):cam&&held?'고정 해제':cam?'실시간 '+d.ev.toFixed(1)+' EV':'자동 기록')
+ $('status').disabled=browse||(!review&&(!cam||!held))
+ hide('scene pattern read framing',!cam);hide('manual minus step plus',cam)
+ hide('shade',valid);hide('retry',!failed||browse);text('message',failed?'카메라 연결 끊김':'측광 준비 중')
+ $('read').disabled=!valid||!!review
+ text('read',held?'재측광':'측광')
+ text('orient',d.spot?(compare?'비교 종료':'비교'):d.vertical?'세로\n2:3':'가로\n3:2')
+ $('orient').disabled=d.spot&&(!held||!!review)
+ $('orient').setAttribute('aria-pressed',!!(compare&&d.spot&&!review))
+ pressed('avg',!d.spot);pressed('point',d.spot)
+ $('frame').hidden=d.spot;$('spot').hidden=!d.spot
+ $('frame').style.width=(d.vertical?84:98)*35/d.lens+'%'
+ $('frame').style.aspectRatio=d.vertical?'2/3':'3/2'
+ $('lens').querySelector('span').textContent='≈'+d.lens
+ $('lens').setAttribute('aria-label','화각 약 '+d.lens+' mm')
+ if(!cam)dial(d.ev)
+ scale.min=d.spot?3:-9;scale.max=d.spot?7:9;scale.value=d.spot?d.zone:d.ec
+ text('adjustName',d.spot?'존':'보정')
+ scale.setAttribute('aria-label',d.spot?'목표 존':'노출 보정')
+ const marks=[]
+ const sides=Math.floor(($('scale').clientWidth-44)/88)
+ for(let n=+scale.value-8;n<=+scale.value+8;n++){
+  const v=Math.abs(n-scale.value)>sides||n<+scale.min||n>+scale.max?'':d.spot?['III','IV','V','VI','VII'][n-3]:(n>0?'+':'')+Number((n/3).toFixed(1))
+  marks.push('<span class="'+(n===+scale.value?'selected':'')+'" '+(v===''?'style="visibility:hidden"':'')+'>'+v+'</span>')
+ }
+ $('ticks').innerHTML=marks.join('')
+ for(const b of all('[data-tab]')){
+  const active=tab===b.dataset.tab;b.tabIndex=active?0:-1;b.setAttribute('aria-selected',active);$(b.dataset.tab).hidden=!active
+ }
+ fillPairs(d,valid)
+ if(tab==='settings')settings()
+ if(tab==='log')historyRows()
+}
+new ResizeObserver(()=>render()).observe($('scale'))
+function switchTab(next){
+ if(tab===next)return
+ if(next!=="pairs")flush()
+ if(review&&next!=='pairs')review=null
+ if(next!=='pairs'){
+  clearTimeout(holdTimer);brief=false;drag=false;gesture=null
+ }
+ $('task').scrollTop=0
+ tab=next;render()
+}
+function mode(next){
+ if(next===cam)return
+ flush();clearTimeout(holdTimer);brief=false;compare=false;probe=null;cam=next;review=null;held=false;failed=false;pending=cam
+ render()
+ clearTimeout(timer);if(cam)timer=setTimeout(()=>{pending=false;render()},280)
+}
+on('m',()=>mode(false));on('c',()=>mode(true))
+for(const [index,b] of all('[data-tab]').entries()){
+ b.onclick=()=>switchTab(b.dataset.tab)
+ b.onkeydown=e=>{
+ const next={ArrowLeft:(index+2)%3,ArrowRight:(index+1)%3,Home:0,End:2}[e.key]
+ if(next===undefined)return
+ e.preventDefault()
+ const target=all('[data-tab]')[next]
+ target.click();target.focus({preventScroll:true})
+ }
+}
+function lock(axis,value){
+ const current=choices(data()).chosen
+ if(!current)return
+ const changedLock=data().axis!==axis||data().lock!==(value??current[axis])
+ if(review){review.axis=axis;review.lock=value??current[axis]}
+ else{axes[+cam]=axis;locks[+cam]=value??current[axis]}
+ tab='pairs';render();if(changedLock)changed()
+}
+for(const id of ['ap','ss'])on(id,()=>lock(id))
+function store(d){
+ const time=new Date().toTimeString().slice(0,5)
+ log.unshift({...d,time});$('log').scrollTop=0;if(tab==='log')historyRows()
+}
+let wait
+function flush(){if(draft){const entry=draft;draft=null;store(entry)}clearTimeout(wait)}
+function changed(){
+ if(cam||review||tab!=='pairs')return
+ clearTimeout(wait);draft=base();if(!drag)wait=setTimeout(flush,800)
+}
+function move(n){
+ if(tab!=='pairs')return
+ const v=clamp(n,-12,60)
+ if(Math.round(data().ev*3)===v)return
+ if(review)review.ev=v/3;else manual=v
+ render();changed()
+}
+on('minus',()=>move(Math.round(data().ev*3)-1));on('plus',()=>move(Math.round(data().ev*3)+1))
+function track(e){
+ const rect=$('arc').getBoundingClientRect()
+ if(!rect.width || Math.hypot(e.clientX-rect.left-rect.width/2,rect.top+rect.width*176/340-e.clientY)<rect.width*0.28)return
+ const a=Math.atan2(e.clientX-rect.left-rect.width/2,rect.top+rect.width*176/340-e.clientY)
+ move(Math.round(24+a/Math.PI*72/.82))
+}
+$('manual').onpointerdown=e=>{drag=true;$('manual').setPointerCapture(e.pointerId);track(e)}
+$('manual').onpointermove=e=>{if(drag)track(e)}
+$('manual').onlostpointercapture=()=>{drag=false;if(draft)changed()}
+$('manual').onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();move(Math.round(data().ev*3)+(['ArrowUp','ArrowRight'].includes(e.key)?1:-1))}}
+function adjust(v){
+ const s=data().spot,n=clamp(v,s?3:-9,s?7:9)
+ if(data()[s?'zone':'ec']===n)return
+ if(review)review[s?'zone':'ec']=n;else if(s)zone=n;else ec=n
+ render();changed()
+}
+scale.oninput=()=>adjust(+scale.value)
+scale.addEventListener('click',e=>e.preventDefault())
+let gesture
+scale.onpointerdown=e=>{
+ e.preventDefault()
+ scale.setPointerCapture(e.pointerId)
+ gesture={x:e.clientX,start:+scale.value,moved:false}
+}
+scale.onpointermove=e=>{
+ if(!gesture)return
+ const dist=gesture.x-e.clientX
+ if(Math.abs(dist)>5)gesture.moved=true
+ if(gesture.moved)adjust(gesture.start+Math.round(dist/44))
+}
+scale.onpointerup=e=>{
+ if(gesture&&!gesture.moved){
+  const rect=scale.getBoundingClientRect()
+  adjust(gesture.start+Math.round((e.clientX-rect.left-rect.width/2)/44))
+ }
+ gesture=null
+}
+scale.onpointercancel=()=>{gesture=null}
+function capture(){
+ if(tab!=='pairs'||review||failed||pending)return
+ compare=false;probe=null;held=true;store(base());render()
+}
+on('read',e=>{if(!skipClick||!e.detail)capture();skipClick=false})
+$('read').onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ skipClick=false
+ $('read').setPointerCapture(e.pointerId)
+ holdTimer=setTimeout(()=>{skipClick=true;brief=true;render()},450)
+}
+$('read').onlostpointercapture=()=>{clearTimeout(holdTimer);brief=false;render()}
+$('read').oncontextmenu=e=>e.preventDefault()
+$('image').onclick=e=>{
+ if(review||tab!=='pairs')return
+ if(spot){
+ const r=$('image').getBoundingClientRect()
+ if(compare){
+  probe={left:clamp((e.clientX-r.left)/r.width*100,10,90)+'%',top:clamp((e.clientY-r.top)/r.height*100,10,90)+'%'}
+  Object.assign($('probe').style,probe);render();return
+ }
+ Object.assign($('spot').style,{left:clamp((e.clientX-r.left)/r.width*100,10,90)+'%',top:clamp((e.clientY-r.top)/r.height*100,10,90)+'%',margin:'-13px'})
+ }
+ capture()
+}
+on('status',()=>{if(review)review=null;else{held=false;compare=false;probe=null}render()})
+for(const id of ['avg','point','orient','lens'])on(id,()=>{
+ if(id==='orient'&&data().spot){compare=!compare;probe=null;render();return}
+ if(!review){compare=false;probe=null}
+ const key=id==='orient'?'vertical':id==='lens'?'lens':'spot'
+ const v=key==='vertical'?!data().vertical:key==='lens'?({35:50,50:85,85:35})[data().lens]:id==='point'
+ if(review)review[key]=v
+ else{if(key==='vertical')vertical=v;else if(key==='lens')lens=v;else spot=v;held=false}
+ render()
+})
+on('error',()=>{mode(true);clearTimeout(timer);review=null;compare=false;probe=null;pending=false;failed=true;held=false;render()})
+on('retry',()=>{failed=false;pending=true;render();timer=setTimeout(()=>{pending=false;render()},300)})
+function historyRows(){
+ const pos=$('log').scrollTop
+ $('log').replaceChildren()
+ log.filter(d=>d.cam===cam).forEach(d=>{
+ const b=document.createElement('button')
+ b.innerHTML='<span>'+label(d,choices(d).chosen)+'<small style="display:block;text-align:left">'+(d.cam?(d.spot?'스팟':'평균'):'수동 EV')+'　'+d.ev.toFixed(1)+' EV₁₀₀</small></span><span>'+d.time+'<small style="display:block;text-align:right">ISO '+d.film+(d.ei?'　EI '+d.ei:'')+'</small></span>'
+ b.onclick=()=>{review={...d};tab='pairs';render()}
+ $('log').append(b)
+ })
+ $('log').scrollTop=pos
+}
+function settings(){
+ const pos=$('settings').scrollTop
+ $('settings').replaceChildren()
+ for(const [name,value,key] of [['ND 필터',nd?nd+' EV':'사용 안 함','nd'],['조리개 범위','f/1.2 ~ f/22'],['셔터 속도 범위','1/8000 ~ 30″'],['측광 보정','사용 안 함'],['필름 관용도','사용 안 함'],['우선 표시할 조합','사용 안 함'],['프리셋','기본'],['앱 설정','한국어']]){
+ const b=document.createElement('button');b.innerHTML='<span>'+name+'</span><small>'+value+(key?' ▾':'')+'</small>'
+ if(key)b.onclick=()=>editor(key);else b.disabled=true
+ $('settings').append(b)
+ }
+ $('settings').scrollTop=pos
+}
+function editor(key){
+ const d=data()
+ const fields=key==='nd'?[['nd','ND 필터',[0,1,2,3,4,5,6,10]]]:[['film','필름 감도',[50,100,200,400,800,1600]],['ei','측광 감도',[0,50,100,200,400,800,1600]]]
+ text('title',key==='nd'?'ND 필터':review?'기록 감도 미리보기':'필름 감도')
+ $('fields').innerHTML=fields.map(([k,name,options])=>'<label>'+name+'<select name="'+k+'">'+options.map(v=>'<option value="'+v+'" '+(d[k]===v?'selected':'')+'>'+(k==='nd'?v?v+' EV':'사용 안 함':k==='ei'?v?'EI '+v:'필름 감도와 동일':'ISO '+v)+'</option>').join('')+'</select></label>').join('')
+ $('sheet').returnValue=''
+ $('sheet').onclose=()=>{
+ if($('sheet').returnValue!=='apply')return
+ const values=Object.fromEntries([...new FormData(document.querySelector('form'))].map(([k,v])=>[k,+v]))
+ if(values.ei===values.film&&values.film)values.ei=0
+ if(Object.entries(values).every(([k,v])=>data()[k]===v))return
+ if(review)Object.assign(review,values)
+ else if(key==='nd')nd=values.nd
+ else{film=values.film;ei=values.ei===film?0:values.ei}
+ render();changed()
+ }
+ $('sheet').showModal()
+}
+on('iso',()=>editor('film'))
+on('hand',()=>pressed('hand',$('meter').classList.toggle('left')))
+on('guide',()=>pressed('guide',$('meter').classList.toggle('guides')))
+function size(w,h,auto=false){
+ if(auto&&innerWidth>850){w=Math.min(880,Math.floor(innerWidth*.87)-310);h=clamp(innerHeight-64,360,960)}
+ $('stage').classList.toggle('auto',auto)
+ for(const [key,n] of [['width',w],['height',h]]){
+ $(key).value=n;$('stage').style[key]=n+'px'
+ }
+}
+for(const b of all('[data-size]'))b.onclick=()=>size(...b.dataset.size.split(',').map(Number))
+for(const id of ['width','height'])$(id).oninput=()=>size(+$('width').value,+$('height').value)
+on('auto',()=>size(390,760,true))
+new ResizeObserver(()=>{for(const id of ['width','height'])$(id).nextElementSibling.value=Math.round($('stage').getBoundingClientRect()[id])}).observe($('stage'))
+render()
+</script></html>

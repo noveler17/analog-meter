@@ -21,7 +21,7 @@ import { usePhoneLens } from './usePhoneLens'
 import { Shutter } from './Shutter'
 import { ControlIcon } from '../ControlIcon'
 import { CameraSetup } from './CameraSetup'
-import { MeterAdjustment, MeterControls, RecalledPairs } from '../MeterControls'
+import { BrowseSummary, MeterAdjustment, MeterControls, RecalledPairs } from '../MeterControls'
 import { MeterLog } from '../MeterLog'
 import type { useMeterLog } from '../../state/useMeterLog'
 import app from '../../App.module.css'
@@ -53,8 +53,6 @@ type Probe = { point: Point; delta: number }
 type Props = {
   tab: MeterTab
   setTab: (tab: MeterTab) => void
-  filmSlot: HTMLDivElement | null
-  setFilmSlot: (slot: HTMLDivElement | null) => void
   current: CameraReading | null
   source: ReactNode
   children: ReactNode
@@ -87,7 +85,7 @@ function describeSpan(t: Messages, probes: Probe[], latitude: number) {
   return summary + ', ' + (span > latitude ? t.over((span - latitude).toFixed(1)) : t.within)
 }
 
-export function CameraPreview({ tab: activeTab, setTab, filmSlot, setFilmSlot, current, onRead, record, source, children, log, clearSelection }: Props) {
+export function CameraPreview({ tab: activeTab, setTab, current, onRead, record, source, children, log, clearSelection }: Props) {
   const { t } = useLocale()
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: requestedMm, device } = state
@@ -450,7 +448,8 @@ export function CameraPreview({ tab: activeTab, setTab, filmSlot, setFilmSlot, c
         if (state.portrait === vertical) state.togglePhoto()
       }}>
       <span>
-        {direction}
+        <b className={styles.directionName}>{vertical ? t.portrait : t.landscape}</b>
+        {vertical ? '2:3' : '3:2'}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6" />
@@ -464,27 +463,30 @@ export function CameraPreview({ tab: activeTab, setTab, filmSlot, setFilmSlot, c
       setCompare(!compare)
     }}><ControlIcon name="compare" size={22} />{t.compare}</button>
   )
-  const resumeButton = (
-    <button className={styles.resume} onClick={resume} disabled={!reviewing && !reading}>
-      <ControlIcon name="resume" size={22} />{error ? t.settings : t.resume}
-    </button>
-  )
   const zoneBar = (
     <ZoneBar selectedZone={zoneValue} onSelectZone={value => {
       if (reviewing) pattern(true)
       state.setSelectedZone(value)
     }} />
   )
+  const browsing = activeTab !== 'meterTab'
   const tools = (
     <div className={styles.tools}>
       <div className={styles.pattern} role="group" aria-label={t.pattern}>
         <button aria-pressed={!displayedZone} onClick={() => pattern(false)}>{t.average}</button>
         <button aria-pressed={displayedZone} onClick={() => pattern(true)}>{t.zoneSpot}</button>
       </div>
-      {displayedZone ? <span className={styles.tone}>{t.zoneTones[zoneValue - 3]}</span> : <FocalDial minimum={displayFrame.minimum} mm={displayFrame.mm} onChange={value => {
-        if (reviewing) pattern(false)
-        state.setFocalLength35mm(value)
-      }} />}
+      <Shutter disabled={busy || suspended || !ready || dirty || transient || (editor === 'meterTab' && !reviewing)}
+        measure={() => void measure(target)} hold={() => void measure(target, false, true)} release={clearMeasurement}>
+        {transient ? t.transient : busy ? t.reading : reviewing || reading || spot ? t.remeter : t.holdReading}
+      </Shutter>
+      <div className={styles.framing}>
+        {displayedZone ? <span className={styles.tone}>{t.zoneTones[zoneValue - 3]}</span> : <FocalDial minimum={displayFrame.minimum} mm={displayFrame.mm} onChange={value => {
+          if (reviewing) pattern(false)
+          state.setFocalLength35mm(value)
+        }} />}
+        {displayedZone ? compareButton : directionButton}
+      </div>
     </div>
   )
   const adjustments = (
@@ -494,11 +496,17 @@ export function CameraPreview({ tab: activeTab, setTab, filmSlot, setFilmSlot, c
     </>
   )
   const statusLabel = (
-    <div role="status" className={styles.status} data-held={reviewing || (!!reading && !compare && !notice)}
+    <span role="status" className={styles.status} data-held={reviewing || (!!reading && !compare && !notice)}
       aria-live={reviewing || reading || notice ? 'polite' : 'off'}>
       {shown ? shown.label + (savedEV == null ? '' : ' ' + savedEV.toFixed(1) + ' EV₁₀₀') : transient && !notice ? t.transient + (current ? ' ' + describe(t, current) : '') : status}
-    </div>
+    </span>
   )
+  const headerStatus = !browsing && (reviewing || reading) ? (
+    <button className={styles.resume} title={error ? t.settings : t.resume} onClick={resume} aria-label={error ? t.settings : t.resume}>
+      {statusLabel}
+      <ControlIcon name="resume" size={14} />
+    </button>
+  ) : statusLabel
   const comparing = !reviewing && compare && delta !== undefined && !notice
   const adjustable = current?.source === 'reference' && offset !== null && !!reading
   const showHint = review
@@ -510,16 +518,6 @@ export function CameraPreview({ tab: activeTab, setTab, filmSlot, setFilmSlot, c
       <span>{t.basePoint} {ZONE_ROMAN[state.selectedZone]}<b>{pointValue(0)}</b></span>
       <span>{t.difference}<b>{delta > 0 ? '+' : ''}{delta.toFixed(1)} EV</b></span>
       <span>{t.probePoint} {ZONE_ROMAN[zoneAt(delta)]}<b>{pointValue(delta)}</b></span>
-    </div>
-  )
-  const dock = (
-    <div className={styles.dock} data-left={state.leftHand}>
-      {resumeButton}
-      <Shutter disabled={busy || suspended || !ready || dirty || transient}
-        measure={() => void measure(target)} hold={() => void measure(target, false, true)} release={clearMeasurement}>
-        {transient ? t.transient : busy ? t.reading : reviewing || reading || spot ? t.remeter : t.holdReading}
-      </Shutter>
-      {displayedZone ? compareButton : directionButton}
     </div>
   )
   const failure = error && (
@@ -534,14 +532,13 @@ export function CameraPreview({ tab: activeTab, setTab, filmSlot, setFilmSlot, c
   )
   return (
     <>
-      <section className={app.leftPanel} data-history={reviewing || undefined}>
+      <section className={app.leftPanel} data-browse={browsing || undefined} data-history={reviewing || undefined}>
         <MeterControls review={shown} zone={displayedZone ? zoneValue : undefined} source={source}
-          status={ready && !suspended ? statusLabel : undefined}
-          settings={activeTab === 'settings'} setFilmSlot={setFilmSlot} />
+          status={(ready && !suspended) || reviewing ? headerStatus : undefined} />
         <div
           className={styles.preview} data-review={reviewing}
           onClick={(e) => {
-            if (e.target !== e.currentTarget || busy || (editor && !reviewing) || activeTab === 'log') return
+            if (browsing || e.target !== e.currentTarget || busy || (editor && !reviewing)) return
             if (dirty) return
             const frame = reviewing ? video.current : frozen.current ?? video.current
             if (!frame || !ready) return
@@ -599,10 +596,10 @@ export function CameraPreview({ tab: activeTab, setTab, filmSlot, setFilmSlot, c
             </div>
           )}
         </div>
-        {ready || reviewing ? adjustments : <div className={styles.reserved} />}
+        {browsing ? <BrowseSummary settings={activeTab === 'settings'} count={log.rows.length} latest={log.rows[0]?.id} /> :
+          ready || reviewing ? adjustments : <div className={styles.reserved} />}
       </section>
       <MeterTabs latestId={latest?.id}
-        dock={activeTab !== 'settings' && (ready || reviewing) && ((!dirty && editor !== 'meterTab') || reviewing) && dock}
         cancelSettings={editor ? undefined : finishSetup} keepMeter={editor === 'meterTab' || !!review}
         setupRequest={setupRequest} error={error} tab={activeTab}
         select={selectTab}
@@ -613,9 +610,7 @@ export function CameraPreview({ tab: activeTab, setTab, filmSlot, setFilmSlot, c
         settings={<>
           {activeTab === 'settings' && failure}
           <MeterSettings key={settingsVersion} clearSelection={clearSelection} close={finishSetup} inline={{
-            filmSlot: activeTab === 'settings' ? filmSlot : null,
             onDirty: setDirty,
-            spot: zone,
             editing: editor === 'settings',
             ready: current?.ev != null,
             finish: finishSetup,
