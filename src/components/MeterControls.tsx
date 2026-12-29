@@ -67,6 +67,7 @@ export function MeterControls({ review, zone, source, status }: {
 export function BrowseSummary({ settings, count, latest }: { settings: boolean; count: number; latest?: number }) {
   const { t, language } = useLocale()
   const { iso, ei } = useAppState()
+  if (!settings && !count) return null
   return (
     <div className={app.context}>
       <span>{settings ? t.filmSpeed : t.log}</span>

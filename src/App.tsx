@@ -227,7 +227,10 @@ function ManualPanel({ tab, setTab, log, source, capture, change, clearSelection
       flush()
       restore.current = review?.id
     }
-    if (next !== 'meterTab') recall()
+    if (next !== 'meterTab') {
+      setDragging(false)
+      recall()
+    }
     setTab(next)
     document.getElementById('tab-' + next)?.focus({ preventScroll: true })
   }
@@ -239,20 +242,21 @@ function ManualPanel({ tab, setTab, log, source, capture, change, clearSelection
   return (
     <>
       <section className={styles.leftPanel} data-browse={tab !== 'meterTab' || undefined}>
-        <MeterControls review={review} source={source} status={review ?
+        <MeterControls review={review} source={source} status={review &&
           <button className={styles.recalled} onClick={() => recall()}
-            aria-label={review.label + ', ' + t.release}>{review.label} ×</button> :
-          tab !== 'meterTab' ? <small>{t.readOnly}</small> : null} />
-        <ManualMeter readOnly={tab !== 'meterTab'} value={review?.capture.ev ?? capture.ev} change={review?.setEV ?? change} setDragging={setDragging}
-          summary={review?.label} />
-        {tab === 'meterTab' ? <MeterAdjustment review={review} /> :
+            aria-label={review.label + ', ' + t.release}>{review.label} ×</button>} />
+        {tab === 'meterTab' ? <>
+          <ManualMeter value={review?.capture.ev ?? capture.ev} change={review?.setEV ?? change}
+            setDragging={setDragging} summary={review?.label} />
+          <MeterAdjustment review={review} />
+        </> :
           <BrowseSummary settings={tab === 'settings'} count={log.rows.length} latest={log.rows[0]?.id} />}
       </section>
       <MeterTabs tab={tab} select={select} latestId={log.rows[0]?.id}
         setupRequest={version} cancelSettings={finish}
         settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
           inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
-        log={<MeterLog manual log={log} restore={restore} open={id => {
+        log={<MeterLog log={log} restore={restore} open={id => {
           recall(id)
           select('meterTab')
         }} />}

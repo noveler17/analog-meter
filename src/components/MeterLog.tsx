@@ -7,10 +7,9 @@ import { useLocale } from '../i18n/context'
 import type { useMeterLog } from '../state/useMeterLog'
 import styles from './Modal.module.css'
 
-export function MeterLog({ log, manual, open, restore }: {
+export function MeterLog({ log, open, restore }: {
   log: ReturnType<typeof useMeterLog>
   restore?: MutableRefObject<number | undefined>
-  manual?: boolean
   open: (id: number) => void
 }) {
   const { t, language } = useLocale()
@@ -67,7 +66,7 @@ export function MeterLog({ log, manual, open, restore }: {
             }}>{t.clearLog}</button>
           </footer>
         </>
-      ) : <p>{manual ? t.emptyManual : t.emptyLog}</p>}
+      ) : <p className={list.empty}>{t.emptyLog}</p>}
     </>
   )
 }

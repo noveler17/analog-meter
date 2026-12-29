@@ -518,8 +518,10 @@ test('ending a track during resume recovers without resetting the current tab', 
     window.lastTrack.dispatchEvent(new Event('ended'))
   })
   await page.waitForFunction(() => window.cameraRequests === 3, null, {timeout:3000})
-  await page.getByText(/^Held .*12\.0 EV/).waitFor()
   assert.equal(await page.getByRole('tab', {name:'Log', selected:true}).count(), 1)
+  assert.equal(await page.locator('video').isVisible(), false)
+  await click(/^Exposure$/)
+  await page.getByText(/^Held .*12\.0 EV/).waitFor()
 })
 
 test('live metering updates after app switching without recording a new shot', async t => {
@@ -1539,8 +1541,8 @@ test('phone precision, invalid input and a disconnected session stay consistent 
   await page.evaluate(() => window.lastTrack.dispatchEvent(new Event('ended')))
   await input.waitFor({ state: 'detached' })
   await click('Retry camera')
-  await page.getByText(/^Live .*stops/).waitFor()
-  await click(/^Settings$/)
+  await button('Freeze frame').waitFor()
+  assert.equal(await page.locator('video').isVisible(), false)
   await partial()
   assert.equal(await input.inputValue(), '')
   assert.equal(await result.count(), 0)
@@ -1869,8 +1871,10 @@ test('camera routes the first frame once and keeps drafts across real tabs', asy
   assert.equal(await page.getByRole('dialog').count(), 0)
   await click('Freeze frame')
   await page.getByRole('spinbutton').fill('12.5')
+  assert(await page.locator('video').isVisible())
   await page.getByRole('tab', {name:'Settings'}).press('End')
   await selected('Log')
+  assert.equal(await page.locator('video').isVisible(), false)
   await page.getByRole('tab', {name:'Log'}).press('Home')
   assert.equal(await page.getByRole('spinbutton').inputValue(), '12.5')
   await page.getByRole('spinbutton').press('Enter')
@@ -1932,7 +1936,8 @@ test('complete metadata opens pairs immediately and later samples respect tab an
   await preferred.check()
   await click(/^Log$/)
   await page.evaluate(() => { window.metadata = {} })
-  await page.getByText(/^Live .*stops/).waitFor()
+  await page.locator('#panel-settings').getByText('Freeze frame').waitFor({ state: 'attached' })
+  assert.equal(await page.getByText(/^Live /).count(), 0)
   assert.equal(await page.getByRole('tabpanel', { name: 'Log' }).locator('li').count(), 0)
   await page.getByRole('tab', { name: 'Log', selected: true }).press('Home')
   await page.getByRole('tab', { name: 'Settings', selected: true }).press('End')
@@ -1955,6 +1960,7 @@ test('a clipped first frame waits for a usable exposure before offering the lens
   await click(/^Settings$/)
   await page.getByRole('tab', { name: 'Settings', selected: true }).waitFor()
   await click('Calibrate with known EV')
+  assert(await page.locator('video').isVisible())
   await click('Freeze frame')
   await page.getByRole('spinbutton').fill('14')
   await page.keyboard.press('Enter')
@@ -2835,9 +2841,11 @@ test('manual edits settle once, skip duplicates and clear independently from cam
   await clearMeterLog(page)
   await rows.first().waitFor({state:'hidden'})
   await click(/^Camera$/)
-  await page.getByText(/^Live /).waitFor()
-  await click(/^Log$/)
+  await rows.first().waitFor()
+  assert.equal(await page.getByRole('tab', { name: 'Log', selected: true }).count(), 1)
   assert.equal(await rows.count(), 1)
+  await click(/^Exposure$/)
+  await page.getByText(/^Live /).waitFor()
 })
 
 test('immediate reload saves the final manual value once without waiting for the idle timer', async t => {
@@ -3239,7 +3247,7 @@ test('shared layout keeps framing and navigation across modes, tabs and light ch
   for (const width of [656, 402, 479, 480, 481, 844]) {
     await page.setViewportSize({ width, height: 874 })
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    const geometry = () => page.locator('video, [class*=guideBox], nav, [role=tablist], header button[aria-haspopup=dialog]').evaluateAll(
+    const geometry = () => page.locator('video:visible, [class*=guideBox]:visible, nav, [role=tablist], header button[aria-haspopup=dialog]').evaluateAll(
       nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
     const before = await geometry()
     assert.equal(before.length, 5)
@@ -3251,7 +3259,11 @@ test('shared layout keeps framing and navigation across modes, tabs and light ch
     }), 'whole rows at width ' + width)
     for (const name of ['Settings', 'Log', 'Exposure']) {
       await page.getByRole('tab', { name, exact: true }).click()
-      assert.deepEqual(await geometry(), before, width + ' ' + name)
+      if (name === 'Exposure') assert.deepEqual(await geometry(), before, width + ' ' + name)
+      else {
+        assert.equal(await page.locator('video').isVisible(), false)
+        assert.deepEqual(await geometry(), [before[0], before[1], before[4]])
+      }
     }
     await page.evaluate(() => { window.light = '#000' })
     await page.locator('main output').waitFor({state:'hidden'})
@@ -3278,7 +3290,9 @@ test('delayed permission and mode changes respect the selected workspace', async
   assert.equal(await selected(), 'Settings')
   await click(/^Log$/)
   await page.evaluate(() => window.grant())
-  await page.getByText(/^Live /).waitFor()
+  await page.waitForFunction(() => document.querySelector('video').readyState >= 2)
+  assert.equal(await page.locator('video').isVisible(), false)
+  assert.equal(await page.getByText(/^Live /).count(), 0)
   assert.equal(await selected(), 'Log')
   await click(/^Manual EV$/)
   assert.equal(await selected(), 'Log')
@@ -3373,20 +3387,19 @@ test('visible viewport keeps tabs anchored while the view and list share availab
   const preview = await page.locator('video').boundingBox()
   const shutter = await page.locator('[data-shutter]').boundingBox()
   await click(/^설정$/)
-  assert(await page.getByRole('tabpanel').evaluate(panel => {
-    panel.scrollTop = panel.scrollHeight
-    return panel.scrollTop > 0
-  }))
-  assert.deepEqual(await page.locator('video').boundingBox(), preview)
+  const settings = await page.getByRole('tabpanel').boundingBox()
+  assert(settings.y <= preview.y && settings.y + settings.height <= before.y)
+  assert.equal(await page.locator('video').boundingBox(), null)
   assert.deepEqual(await tabs.boundingBox(), before)
   await click(/^기록$/)
   assert.equal(await page.locator('[data-shutter]').count(),0)
   await click(/^노출$/)
+  assert.deepEqual(await page.locator('video').boundingBox(), preview)
   assert.deepEqual(await page.locator('[data-shutter]').boundingBox(), shutter)
   assert.deepEqual(await tabs.boundingBox(), before)
 })
 
-test('browsing expands content without moving or activating the viewfinder or manual dial', async t => {
+test('browsing expands to the header and restores the finder or dial on return', async t => {
   const { page, click } = await meter(t, 'en-US', [480, 640])
   await page.evaluate(() => { window.allowed = true; window.metadata = { iso: 100, exposureTime: 40, fNumber: 2 } })
   const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
@@ -3408,7 +3421,7 @@ test('browsing expands content without moving or activating the viewfinder or ma
       const box = await view.boundingBox()
       const original = await tabs.boundingBox()
       const exposure = await panel.boundingBox()
-      const firstTool = await (camera ? page.locator('[data-shutter]') : steps.first()).boundingBox()
+      const header = await page.locator('header:has(nav)').boundingBox()
       const pairs = await panel.getByRole('radiogroup').boundingBox()
       const value = await view.getAttribute('aria-valuenow')
       for (const name of ['Settings','Log']) {
@@ -3416,30 +3429,31 @@ test('browsing expands content without moving or activating the viewfinder or ma
         await settle()
         assert(await page.getByRole('tabpanel', { name, exact: true }).isVisible(), scenario + ' ' + name)
         assert.deepEqual(await tabs.boundingBox(),original)
-        assert.deepEqual(await view.boundingBox(),box)
+        assert.equal(await view.isVisible(), false, scenario)
         assert.equal(await page.locator('[data-shutter]:visible, [role=slider]:visible, main output:visible').count(),0)
         assert.equal(await steps.count(), 0, scenario)
         assert.equal(await zone.isVisible(), false, scenario)
         assert.equal(await page.getByRole('group', { name: 'Metering pattern' }).isVisible(), false, scenario)
-        if (!camera) {
-          assert.equal(await view.getAttribute('role'), 'meter', scenario)
-          assert(await view.evaluate(el => el.tabIndex < 0), scenario + ' read-only dial in tab order')
-        }
+        assert.equal(await page.locator('header:has(nav) > :nth-child(2)').innerText(), '', scenario)
+        assert.equal(await page.getByRole('meter').count(), 0)
         const list = await panel.boundingBox()
         assert(list.y+list.height<=original.y)
         assert.equal(list.y + list.height, exposure.y + exposure.height, scenario)
         if (pairs) assert(list.height > pairs.height, scenario)
-        // Stacked panels reclaim the tool rows. Side-by-side panels retain their top edge.
-        if (box.y + box.height <= exposure.y) assert(list.y <= firstTool.y, scenario)
-        else assert.equal(list.y, exposure.y, scenario)
-        await page.mouse.click(box.x+box.width*.2,box.y+box.height*.2)
-        assert.equal(await view.getAttribute('aria-valuenow'),value)
-        assert.deepEqual(await view.boundingBox(),box)
+        if (box.y + box.height <= exposure.y) {
+          assert(list.y >= header.y + header.height && list.y <= header.y + header.height + 11, scenario)
+        } else assert.equal(list.y, exposure.y, scenario)
+        if (name === 'Log') {
+          const empty = await panel.getByText('No readings yet.', { exact: true }).boundingBox()
+          assert(Math.abs(empty.y + empty.height / 2 - list.y - list.height / 2) <= 1, scenario)
+          assert(Math.abs(empty.x + empty.width / 2 - list.x - list.width / 2) <= 1, scenario)
+        }
       }
       assert.equal(await page.locator('#panel-log li').count(),0)
       await click(/^Exposure$/)
       await settle()
       assert.deepEqual(await view.boundingBox(),box)
+      assert.equal(await view.getAttribute('aria-valuenow'),value)
       assert.deepEqual(await panel.boundingBox(),exposure)
       assert.equal(await zone.isVisible(), mode === 'Spot', scenario)
       if (!camera) assert.equal(await view.getAttribute('role'), 'slider', scenario)
@@ -3488,4 +3502,26 @@ test('manual gauge groups fine steps and camera recovery centers the action with
   await page.evaluate(() => { window.light = '#777' })
   await page.getByText(/^실시간 .*EV/).waitFor()
   assert.doesNotMatch(await page.locator('body').innerText(), /≈/)
+})
+
+test('log isolates dark camera and manual inputs from empty history', async t => {
+  const { page, click } = await meter(t, 'ko-KR')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 390, height: 812 })
+  await page.evaluate(() => { window.allowed = true; window.light = '#000' })
+  for (const mode of ['수동 EV', '카메라']) {
+    await click(new RegExp('^' + mode + '$'))
+    if (mode === '카메라') await page.getByText('너무 어두워 측광 불가').waitFor()
+    await click(/^기록$/)
+    const log = page.getByRole('tabpanel', { name: '기록' })
+    await log.getByText('아직 기록이 없습니다').waitFor()
+    assert.doesNotMatch(await page.locator('body').innerText(), /보기 전용|측광 불가|EV₁₀₀/)
+    assert.equal(await page.locator('video:visible, svg[aria-valuenow]:visible').count(), 0)
+    await click(/^설정$/)
+    assert.doesNotMatch(await page.locator('body').innerText(), /보기 전용|측광 불가|빛을 더 비춘|EV₁₀₀/)
+    assert.equal(await page.locator('video:visible, svg[aria-valuenow]:visible').count(), 0)
+    await click(/^노출$/)
+  }
+  await page.getByText('너무 어두워 측광 불가').waitFor()
+  assert.equal(await page.evaluate(() => window.cameraRequests), 1)
 })

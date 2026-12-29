@@ -535,7 +535,7 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
     <>
       <section className={app.leftPanel} data-browse={browsing || undefined} data-history={reviewing || undefined}>
         <MeterControls review={shown} zone={displayedZone ? zoneValue : undefined} source={source}
-          status={(ready && !suspended) || reviewing ? headerStatus : undefined} />
+          status={!browsing && ((ready && !suspended) || reviewing) ? headerStatus : undefined} />
         <div
           className={styles.preview} data-review={reviewing}
           onClick={(e) => {

@@ -2,8 +2,7 @@ import type { PointerEvent } from 'react'
 import { useLocale } from '../i18n/context'
 import styles from '../App.module.css'
 
-export function ManualMeter({ value, change, summary, setDragging, readOnly }: {
-  readOnly: boolean
+export function ManualMeter({ value, change, summary, setDragging }: {
   value: number
   change: (ev: number) => void
   summary?: string
@@ -26,17 +25,17 @@ export function ManualMeter({ value, change, summary, setDragging, readOnly }: {
   }
 
   function drag(event: PointerEvent<SVGSVGElement>) {
-    if (!readOnly && event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId)) point(event)
+    if (event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId)) point(event)
   }
 
   return (
     <div className={styles.manual}>
-      <svg viewBox="0 0 340 158" role={readOnly ? 'meter' : 'slider'}
-        tabIndex={readOnly ? undefined : 0} aria-label={t.manualValue}
-        aria-description={readOnly ? undefined : summary ? t.recallHint : t.manualHelp}
+      <svg viewBox="0 0 340 158" role="slider"
+        tabIndex={0} aria-label={t.manualValue}
+        aria-description={summary ? t.recallHint : t.manualHelp}
         aria-valuemin={-4} aria-valuemax={20} aria-valuenow={value} aria-valuetext={value.toFixed(1) + ' EV'}
         onPointerDown={event => {
-          if (readOnly || !event.isPrimary || event.button !== 0) return
+          if (!event.isPrimary || event.button !== 0) return
           setDragging(true)
           event.currentTarget.setPointerCapture(event.pointerId)
           point(event)
@@ -45,7 +44,6 @@ export function ManualMeter({ value, change, summary, setDragging, readOnly }: {
         onPointerMove={drag}
         onPointerUp={drag}
         onKeyDown={event => {
-          if (readOnly) return
           const next = { ArrowLeft: steps - 1, ArrowDown: steps - 1, ArrowRight: steps + 1,
             ArrowUp: steps + 1, Home: -12, End: 60, PageUp: steps + 3, PageDown: steps - 3 }[event.key]
           if (next === undefined) return
@@ -99,7 +97,7 @@ export function ManualMeter({ value, change, summary, setDragging, readOnly }: {
           {value.toFixed(1)}
         </text>
       </svg>
-      {!readOnly && <div className={styles.adjust}>
+      <div className={styles.adjust}>
         <button
           aria-label={t.decrease}
           disabled={steps <= -12}
@@ -114,7 +112,7 @@ export function ManualMeter({ value, change, summary, setDragging, readOnly }: {
         >
           +1/3
         </button>
-      </div>}
+      </div>
     </div>
   )
 }

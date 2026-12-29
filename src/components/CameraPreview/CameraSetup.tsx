@@ -37,17 +37,21 @@ export function CameraSetup({ current, aperture, automatic, reported, applyLens,
     applyLens(value)
   }
 
-  if (reference) return <div className={styles.setup}>{reference}</div>
+  if (!current && !reference && !lens && !external && !automatic && !expired && !busy) return null
+  if (reference) return <div className={styles.setup} data-calibration>{reference}</div>
   return (
-    <div className={styles.setup}>
+    <div className={styles.setup} data-calibration={external || undefined}>
       {automatic && aperture && <div className={styles.row}>
         <strong>{reported ? t.detectedLens : t.savedLens} f/{aperture}</strong>
         {!reported && <button className={styles.link} onClick={() => change()}>{t.release}</button>}
       </div>}
       {expired && <strong role="status">{t.expired}</strong>}
-      {recovery && <p>{recovery}</p>}
+      {external && recovery && <p>{recovery}</p>}
       {!current && !lens ? (
-        <p>{busy ? t.reading : recovery ? null : t.liveWaiting}</p>
+        <>
+          {(busy || (external && !recovery)) && <p>{busy ? t.reading : t.liveWaiting}</p>}
+          {external && !busy && <button className={styles.link} onClick={() => setExternal(false)}>{t.cancel}</button>}
+        </>
       ) : lens ? (
         <>
           <h2>{t.phoneAperture}</h2>

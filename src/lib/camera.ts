@@ -11,7 +11,9 @@ export function dimensions(video: Preview) {
 }
 
 function checkFrame(video: Preview) {
-  if (!video.clientWidth || !video.clientHeight ||
+  // A hidden finder has no layout box, but its source can still supply frames.
+  const [width, height] = dimensions(video)
+  if (!width || !height ||
     (video instanceof HTMLVideoElement && (video.readyState < 2 || video.paused))) {
     throw new Error('Camera interrupted.')
   }

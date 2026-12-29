@@ -23,8 +23,7 @@
   font: 14px var(--font-sans);
   gap: var(--panel-gap);
 }
-/* Allocate the finder once. Browsing transfers both tool rows to the list.
-   The finder shares free height with the exposure results. */
+/* The finder shares free height with the exposure results. */
 .leftPanel {
   --tools: calc(2 * var(--dial-height) + 2 * var(--panel-gap));
   --top: calc(var(--header-height) + var(--panel-gap));
@@ -46,6 +45,14 @@
 }
 .app > main { flex: 1; }
 .context { display: none; }
+.leftPanel[data-browse] {
+  grid-template-rows: auto;
+  max-height: none;
+}
+.app:has([role=tabpanel]:not([hidden]) [data-calibration]) .leftPanel[data-browse] {
+  --calibration-preview: block;
+  grid-template-rows: auto minmax(88px, min(28cqh, 240px));
+}
 @container meter (width < 280px) {
   .app { --header-height: 91px; }
 }
@@ -60,11 +67,12 @@
     max-height: none;
     grid-template-rows: auto minmax(88px,1fr) repeat(2,var(--dial-height));
   }
+  .leftPanel[data-browse] { grid-template-rows: auto minmax(0, 1fr); }
   .context {
     display: flex;
-    grid-row: 3 / 5;
+    overflow: auto;
     flex-direction: column;
-    justify-content: center;
+    justify-content: safe center;
     gap: 6px;
     padding-inline: 12px;
     border-radius: 12px;
@@ -116,7 +124,6 @@
   min-height: 84px;
   max-height: 158px;
 }
-.leftPanel[data-browse] .manual svg { pointer-events: none; }
 /* Keep the arc in the finder row and the fine controls in the tool row. */
 .leftPanel:has(.adjust) { grid-auto-rows: var(--dial-height); }
 .manual:has(.adjust) {

@@ -1,3 +1,5 @@
+/* Keep the stream attached across tabs, including reference edits. */
+[data-browse] .preview { display: var(--calibration-preview, none); }
 .preview {
   position: relative;
   flex: 1;
