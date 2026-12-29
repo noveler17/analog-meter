@@ -100,7 +100,7 @@ async function meter(t, locale = 'en-US', size = [640, 480]) {
     await page.getByText(/^Held /).waitFor()
     if (reference) await calibrate()
   }
-  const ev = async () => Number((await page.locator('main').getByText(/^EV /).textContent()).slice(3))
+  const ev = async () => Number((await page.locator('main output[aria-description]').getAttribute('aria-description')).split(' EV ')[1])
   const values = () => page.evaluate(() => [
     document.querySelector('button[aria-haspopup=dialog] strong')?.textContent,
     ...[...document.querySelectorAll('[role=slider]')].map(el => el.getAttribute('aria-valuenow')),
@@ -384,7 +384,7 @@ test('legacy frame stops stay centered and accessible after scrolling', async t 
   assert.deepEqual(await values(), ['ISO 160 ▾', '48', '0.7'])
   assert.equal(await result.count(), 0)
   await frame.evaluate(el => { el.scrollLeft += el.querySelector('button').offsetWidth })
-  await page.locator('[role="slider"][aria-valuetext="≈50mm"]').waitFor()
+  await page.locator('[role="slider"][aria-valuetext="50mm"]').waitFor()
   assert(await frame.evaluate(el => {
     const selected = el.querySelector('[aria-pressed=true]').getBoundingClientRect()
     const scale = el.getBoundingClientRect()
@@ -1188,10 +1188,10 @@ test('camera metadata drives live pairs without creating log entries or leaking 
   await click(/^Exposure$/)
   await result.waitFor()
   await showPairs(page)
-  await page.locator('main').getByText(/^EV 8\.6/).waitFor()
+  await page.locator('main output[aria-description$="EV 8.6"]').waitFor()
   assert.equal(await ev(), 8.6)
   await metadata({ iso: 200, exposureTime: 100, fNumber: 2 })
-  await page.locator('main').getByText(/^EV 7\.6/).waitFor()
+  await page.locator('main output[aria-description$="EV 7.6"]').waitFor()
   await click(/^Log$/)
   assert.equal(await page.locator('dialog li, #panel-log li').count(), 0)
   await click(/^Exposure$/)
@@ -2807,7 +2807,7 @@ test('camera resumes framing, spot and separate pair locks but starts with a new
   assert.equal(await page.getByRole('button', { name: 'Select Zone III' }).getAttribute('aria-pressed'), 'true')
   assert.equal(await result.count(), 0)
   await click(/^Average$/)
-  assert.equal(await page.getByRole('slider', { name: /Focal length/ }).getAttribute('aria-valuetext'), '≈28mm')
+  assert.equal(await page.getByRole('slider', { name: /Focal length/ }).getAttribute('aria-valuetext'), '28mm')
   await page.evaluate(() => { window.lastTrack.getSettings = () => ({iso: 100, exposureTime: 100, fNumber: 2}) })
   await page.getByText(/^Live .*EV/).waitFor()
   assert.equal(await result.locator('button').first().innerText(), camera)
@@ -3446,4 +3446,46 @@ test('browsing expands content without moving or activating the viewfinder or ma
     }
   }
   assert.equal(await page.evaluate(()=>window.cameraRequests),1)
+})
+
+test('manual gauge groups fine steps and camera recovery centers the action with its heading', async t => {
+  const { page, click } = await meter(t, 'ko-KR')
+  const gauge = page.locator('svg[role=slider]')
+  const control = gauge.locator('..')
+  assert.doesNotMatch(await page.locator('header:has(nav)').innerText(), /자동 기록/)
+  const plus = control.getByRole('button', { name: '1/3스톱 높이기' })
+  for (const [width, height] of [[320, 500], [390, 844], [480, 320], [720, 680]]) {
+    await page.setViewportSize({ width, height })
+    assert.equal(((await page.locator('body').innerText()).match(/EV/g) ?? []).length, 1)
+    assert.equal(await control.getByRole('button').count(), 2)
+    assert((await plus.boundingBox()).height >= 44)
+    await plus.click()
+    assert.equal(await gauge.getAttribute('aria-valuenow'), String(37 / 3))
+    await control.getByRole('button', { name: '1/3스톱 낮추기' }).click()
+    assert.equal(await gauge.getAttribute('aria-valuenow'), '12')
+  }
+  await page.evaluate(() => { window.allowed = true; window.light = '#000'; window.metadata = { iso: 100, exposureTime: 40, fNumber: 2 } })
+  await click(/^카메라$/)
+  const hint = page.getByRole('tabpanel').getByText('빛을 더 비춘 뒤 다시 측광하세요', { exact: true })
+  await hint.waitFor()
+  for (const [width, height] of [[390, 710], [480, 320]]) {
+    await page.setViewportSize({ width, height })
+    const focal = await page.locator('[aria-label$="mm"][aria-pressed=true] span').evaluate(el => {
+      // Measure the label itself, excluding any space reserved for a tick.
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().toJSON()
+    })
+    const shutter = await page.locator('[data-shutter]').boundingBox()
+    assert(Math.abs(focal.y + focal.height / 2 - shutter.y - shutter.height / 2) <= 1)
+    const title = page.getByRole('heading', { name: '측광값 없음' })
+    const card = await title.locator('..').boundingBox()
+    const top = (await title.boundingBox()).y - card.y
+    const text = await hint.boundingBox()
+    assert(Math.abs(top - (card.y + card.height - text.y - text.height)) <= 1)
+    assert.doesNotMatch(await page.locator('body').innerText(), /≈/)
+  }
+  await page.evaluate(() => { window.light = '#777' })
+  await page.getByText(/^실시간 .*EV/).waitFor()
+  assert.doesNotMatch(await page.locator('body').innerText(), /≈/)
 })

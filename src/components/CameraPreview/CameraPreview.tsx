@@ -73,7 +73,7 @@ type CameraError = 'disconnected' | 'paused' | 'unsupported' | 'insecure' |
   'denied' | 'nativeDenied' | 'missing' | 'unavailable' | 'frameError'
 
 function describe(t: Messages, { stops, ev }: CameraReading) {
-  return ev === null ? formatRelativeLight(stops, t.relativeUnit) : '≈ ' + ev.toFixed(1) + ' EV₁₀₀'
+  return ev === null ? formatRelativeLight(stops, t.relativeUnit) : ev.toFixed(1) + ' EV₁₀₀'
 }
 
 function describeSpan(t: Messages, probes: Probe[], latitude: number) {
@@ -509,6 +509,7 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
   ) : statusLabel
   const comparing = !reviewing && compare && delta !== undefined && !notice
   const adjustable = current?.source === 'reference' && offset !== null && !!reading
+  const inlineRecovery = !review && current?.ev == null && recovery
   const showHint = review
     ? review.legacy || review.referenceEV != null || error || review.capture.ev == null || adjustable
     : temporary || recovery || expired || (compare ? probes.length > 1 || state.gear.latitude : current?.source === 'reference')
@@ -632,16 +633,17 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
         ) : editor === 'meterTab' && !review ? (
           <div className={panel.setup}>{referenceForm()}</div>
         ) : ready || review ? <>
-          {review ? <RecalledPairs camera review={review} /> : current?.ev != null ? children : (
+          {review ? <RecalledPairs review={review} /> : current?.ev != null ? children : (
             <div className={panel.setup}>
               <h2>{current ? t.relative : t.noReading}</h2>
+              {inlineRecovery && <small className={panel.hint} aria-live="polite">{inlineRecovery}</small>}
               {!recovery && !expired && <p>{offerPhoto ? t.photoHint : current?.needsAperture ? t.confirmPhone :
                 !current ? t.liveWaiting : canSetReference ? t.needReference : t.incomplete}</p>}
               {canSetReference && <button className={panel.link} onClick={editReference}>{t.reference}</button>}
             </div>
           )}
           {comparisonStats}
-          <small hidden={!showHint} data-adjustable={adjustable}
+          {!inlineRecovery && <small hidden={!showHint} data-adjustable={adjustable}
             className={panel.hint} aria-live={recovery || temporary ? 'polite' : 'off'}>
             {review ? <>
               {review.legacy && t.legacyGear}
@@ -656,7 +658,7 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
                 current?.source === 'reference' ? t.referenceEstimate :
                 reading ? (zone ? t.chooseZone : t.again) : zone ? t.tapSpot : t.tapFrame)}
             </>}
-          </small>
+          </small>}
         </> : failure || <div className={panel.setup}><p>{t.liveWaiting}</p></div>}
       />
     </>

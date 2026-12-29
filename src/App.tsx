@@ -157,8 +157,8 @@ function AppShell() {
   const source = (
     <div className={styles.source}>
       <nav className={styles.modes} aria-label={t.mode}>
-        <button aria-pressed={mode === 'manual'} onClick={() => switchMode('manual')}>
-          {t.manual}
+        <button aria-label={t.manual} aria-pressed={mode === 'manual'} onClick={() => switchMode('manual')}>
+          {t.manualMode}
         </button>
         <button aria-pressed={camera} onClick={() => switchMode('camera')}>
           {t.camera}
@@ -185,7 +185,6 @@ function AppShell() {
       pairs={pairs}
       ev={ev}
       reading={reading}
-      camera={camera}
     />
   )
 
@@ -243,7 +242,7 @@ function ManualPanel({ tab, setTab, log, source, capture, change, clearSelection
         <MeterControls review={review} source={source} status={review ?
           <button className={styles.recalled} onClick={() => recall()}
             aria-label={review.label + ', ' + t.release}>{review.label} ×</button> :
-          <small>{tab === 'meterTab' ? t.autoLog : t.readOnly}</small>} />
+          tab !== 'meterTab' ? <small>{t.readOnly}</small> : null} />
         <ManualMeter readOnly={tab !== 'meterTab'} value={review?.capture.ev ?? capture.ev} change={review?.setEV ?? change} setDragging={setDragging}
           summary={review?.label} />
         {tab === 'meterTab' ? <MeterAdjustment review={review} /> :

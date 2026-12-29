@@ -71,8 +71,8 @@ header{grid-template-columns:minmax(116px,1.2fr) minmax(70px,1fr) minmax(78px,1f
 #lens{font-family:var(--mono);color:var(--g)}
 #lens small{display:block;font-size:11px}
 #orient{white-space:pre-line}#pattern button,#orient{padding:0 2px;font-size:13px}
-#minus,#plus{font:24px var(--mono);color:var(--g)}
-#step{display:grid;place-items:center;font:600 15px var(--mono);background:var(--s);border-radius:12px}
+#minus,#plus{font:17px var(--mono);color:var(--g)}
+#controls:has(#minus:not([hidden])){grid-template-columns:1fr 1fr;background:var(--s);border-radius:12px}
 #adjust{grid-template-columns:52px minmax(0,1fr);background:var(--s);border-radius:12px;overflow:hidden}
 #adjust>span{align-self:center;text-align:center;color:var(--muted);font-size:13px;border-right:1px solid var(--line)}
 #scale{position:relative;overflow:hidden;isolation:isolate}
@@ -119,7 +119,7 @@ dialog::backdrop{background:#000a}dialog label{display:grid;gap:5px;margin-top:1
 <div id="stage" class="auto" style="width:390px;height:760px">
 <div id="meter">
 
-<header><nav id="mode"><button id="m">수동 EV</button><button id="c">카메라</button></nav><button id="status"></button><button id="iso"></button></header>
+<header><nav id="mode"><button id="m">수동</button><button id="c">카메라</button></nav><button id="status"></button><button id="iso"></button></header>
 <div id="view">
 <div id="scene">
 <div id="image">
@@ -145,7 +145,7 @@ dialog::backdrop{background:#000a}dialog label{display:grid;gap:5px;margin-top:1
 </div>
 <div id="context"></div>
 <main id="task">
-<div id="controls"><div id="pattern"><button id="avg">평균</button><button id="point">스팟</button></div><button id="read">측광</button><div id="framing"><button id="lens" aria-label="화각"><span></span><small>mm</small></button><button id="orient">가로 3:2</button></div><button id="minus" aria-label="수동 EV 줄이기">−</button><span id="step">⅓ EV</span><button id="plus" aria-label="수동 EV 늘리기">+</button></div>
+<div id="controls"><div id="pattern"><button id="avg">평균</button><button id="point">스팟</button></div><button id="read">측광</button><div id="framing"><button id="lens" aria-label="화각"><span></span><small>mm</small></button><button id="orient">가로 3:2</button></div><button id="minus" aria-label="수동 EV 줄이기">−1/3</button><button id="plus" aria-label="수동 EV 늘리기">+1/3</button></div>
 <div id="adjust"><span id="adjustName">보정</span><label id="scale"><div id="ticks" aria-hidden="true"></div><input type="range" aria-label="노출 보정" min="-6" max="6" step="1"></label></div>
 <div id="output">
 <div id="result"><button id="ap"><small>조리개</small><span></span></button><button id="ss"><small>셔터 속도</small><span></span></button></div>
@@ -270,9 +270,9 @@ function render(){
  pressed('m',!cam);pressed('c',cam)
  $('iso').setAttribute('aria-label','필름 감도 ISO '+d.film+(d.ei?', 측광 감도 EI '+d.ei:''))
  text('iso',(d.ei?'EI '+d.ei:'ISO '+d.film)+' ▾')
- text('status',browse?(cam?'미리보기':'보기 전용'):review?'기록 닫기':!valid?(failed?'연결 끊김':'준비 중'):cam&&held?'고정 해제':cam?'실시간 '+d.ev.toFixed(1)+' EV':'자동 기록')
+ text('status',browse?(cam?'미리보기':'보기 전용'):review?'기록 닫기':!valid?(failed?'연결 끊김':'준비 중'):cam&&held?'고정 해제':cam?'실시간 '+d.ev.toFixed(1)+' EV':'')
  $('status').disabled=browse||(!review&&(!cam||!held))
- hide('scene pattern read framing',!cam);hide('manual minus step plus',cam)
+ hide('scene pattern read framing',!cam);hide('manual minus plus',cam)
  hide('shade',valid);hide('retry',!failed||browse);text('message',failed?'카메라 연결 끊김':'측광 준비 중')
  $('read').disabled=!valid||!!review
  text('read',held?'재측광':'측광')
@@ -283,8 +283,8 @@ function render(){
  $('frame').hidden=d.spot;$('spot').hidden=!d.spot
  $('frame').style.width=(d.vertical?84:98)*35/d.lens+'%'
  $('frame').style.aspectRatio=d.vertical?'2/3':'3/2'
- $('lens').querySelector('span').textContent='≈'+d.lens
- $('lens').setAttribute('aria-label','화각 약 '+d.lens+' mm')
+ $('lens').querySelector('span').textContent=d.lens
+ $('lens').setAttribute('aria-label','화각 '+d.lens+' mm')
  if(!cam)dial(d.ev)
  scale.min=d.spot?3:-9;scale.max=d.spot?7:9;scale.value=d.spot?d.zone:d.ec
  text('adjustName',d.spot?'존':'보정')

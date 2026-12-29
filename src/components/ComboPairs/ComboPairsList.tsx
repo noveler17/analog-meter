@@ -16,7 +16,6 @@ interface ComboPairsListProps {
   selection: number | null
   setSelection: (value: number | null, axis?: Gear['hold']) => void
   pairs: ComboPairHighlighted[]
-  camera: boolean
   reading: CameraReading | null
   saved?: { gear: Gear; changeAxis: (hold: Gear['hold'], value: number) => void }
   ev: number | null
@@ -27,7 +26,6 @@ export function ComboPairsList({
   setSelection,
   pairs,
   ev,
-  camera,
   reading,
   saved,
 }: ComboPairsListProps) {
@@ -100,7 +98,7 @@ export function ComboPairsList({
         }
       }} aria-label={t.combinations}>
       {active ? (
-        <output className={styles.feature} aria-live={reading?.live ? 'off' : 'polite'}>
+        <output className={styles.feature} aria-description={ev === null ? undefined : t.shootingEV + ' EV ' + ev.toFixed(1)} aria-live={reading?.live ? 'off' : 'polite'}>
           <div>
             <button className={styles.axis} aria-pressed={!byTime} aria-label={t.lockAperture + ' ' + active.apertureLabel}
               onClick={() => hold('aperture')}>
@@ -143,7 +141,7 @@ export function ComboPairsList({
       )}
       {ev !== null && active && (
         <>
-          <div className={styles.caption} hidden={!expanded && !caption && !gear.nd && active.shutterSpeed < 1}>
+          {(caption || gear.nd > 0 || active.shutterSpeed >= 1) && <div className={styles.caption}>
             <span>
               {caption}
               {gear.nd > 0 && <span className={styles.filter}>{caption && ', '}ND {gear.nd} EV</span>}
@@ -154,8 +152,7 @@ export function ComboPairsList({
                 <span>{t.shutterTimer}</span>
               </button>
             )}
-            <span hidden={!expanded}>{camera && t.shootingEV + ' '}<span>EV {ev.toFixed(1)}</span></span>
-          </div>
+          </div>}
           <ul id={group} hidden={!expanded} ref={listRef} className={styles.pairList} role="radiogroup" aria-label={t.pairs}>
             {pairs.map((p) => (
               <li key={axis(p)} role="none">

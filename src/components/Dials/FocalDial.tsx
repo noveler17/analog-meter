@@ -26,8 +26,7 @@ export function FocalDial({ minimum, mm, onChange }: { minimum: number; mm: numb
       stops={stops}
       value={mm}
       onChange={onChange ?? setFocalLength35mm}
-      formatLabel={(mm, active) => active ? '≈' + mm + 'mm' : String(mm)}
-      tick={() => 'minor'}
+      formatLabel={(mm, active) => active ? mm + 'mm' : String(mm)}
       cellWidth={48}
       ariaLabel={t.focal}
     />

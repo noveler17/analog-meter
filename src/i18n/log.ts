@@ -33,7 +33,7 @@ const spotPrefix = 'Spot → Zone'
 export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Capture) {
   const mode = 'zone' in area ? spotPrefix + ' ' + ZONE_ROMAN[area.zone] :
     (area.mm ? area.mm + ' mm, ' : '') + 'EC ' + area.ec
-  const label = ev === null ? formatRelativeLight(stops, tokens.relativeUnit) : (source === 'manual' ? '' : '≈ ') + ev.toFixed(1) + ' EV₁₀₀'
+  const label = ev === null ? formatRelativeLight(stops, tokens.relativeUnit) : ev.toFixed(1) + ' EV₁₀₀'
   const settings = pair ? pair.apertureLabel + ', ' + pair.shutterLabel : ev === null ? tokens.logRelative : tokens.logRange
   const method = source === 'photo' ? tokens.logPhoto : source === 'camera' ? tokens.logCamera : source === 'reference' ? tokens.logReference : ''
   const format = 'mm' in area && area.portrait !== undefined ? (area.portrait ? '2:3' : '3:2') : null
@@ -42,6 +42,7 @@ export function logEntry({ id, iso, ei, nd, area, stops, ev, source, pair }: Cap
 
 export function displayEntry(t: Messages, text: string) {
   const normalized = text
+    .replace(/^≈\s*/, '')
     .replace(/ \u00b7 /g, ', ')
     .replace(/\bND (\d+)(?=,|$)/, 'ND $1 EV')
     .replace(spotPrefix, t.spot + ' → ' + t.zone)

@@ -87,11 +87,11 @@ function draw(){
  const areas=two?['1/1/3/2','1/2','2/2']:['1/1','2/1','3/1']
  ;['input','work','tabs'].forEach((id,i)=>el(id).style.gridArea=areas[i])
  el('head').style.flexWrap='wrap'
- el('head').innerHTML='<span>'+(cam?'수동 EV　<b>카메라</b>':'<b>수동 EV</b>　카메라')+'</span><span style="'+(P<280?'order:1;width:100%;text-align:center':'')+'">'+(cam&&!status?'EV₁₀₀ 6.0':'')+'</span><b>ISO 400 ▾</b>'
+ el('head').innerHTML='<span>'+(cam?'수동　<b>카메라</b>':'<b>수동</b>　카메라')+'</span><span style="'+(P<280?'order:1;width:100%;text-align:center':'')+'">'+(cam&&!status?'EV₁₀₀ 6.0':'')+'</span><b>ISO 400 ▾</b>'
  const size=cam?Math.min(P,V*.75):Math.min(P,V,340)
  Object.assign(el('frame').style,{width:size+'px',height:(cam?size*4/3:size)+'px',borderRadius:cam?'0':'50%'})
  el('frame').textContent=cam?'영상':'EV₁₀₀ 12.0'
- el('tools').innerHTML=tab!==1?'<div class="row">'+(tab===0?'필름 감도 ISO 400':'기록 3건')+'</div>':'<div class="row">'+(cam?'평균　스팟　측광　≈33mm':'−　　 ⅓ EV　　 +')+'</div><div class="row">±　　 −0.3　 0　 +0.3</div>'
+ el('tools').innerHTML=tab!==1?'<div class="row">'+(tab===0?'필름 감도 ISO 400':'기록 3건')+'</div>':'<div class="row">'+(cam?'평균　스팟　측광　33mm':'−1/3　　　 +1/3')+'</div><div class="row">±　　 −0.3　 0　 +0.3</div>'
  const rows=tab===0?['ND 필터','장비 범위','측광 보정','필름 관용도','프리셋','앱 설정']:tab===2?['기록 3','기록 2','기록 1']:status?[]:cam?['f/2　　 1/60','f/2.8　　 1/30','f/4　　 1/15','f/5.6　　 1/8']:['f/8　　 1/250','f/11　　 1/125','f/16　　 1/60']
  el('work').innerHTML=(tab===1?'<div class="row" id="result">'+(status?el('state').value:rows[0])+'</div>':'')+'<div id="list">'+rows.map(r=>'<div class="item">'+r+'</div>').join('')+'</div>'
  el('list').hidden=tab===1&&A<84+44

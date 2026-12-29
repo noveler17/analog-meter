@@ -150,7 +150,7 @@
   text-align: center;
   gap: 2px;
   min-height: 62px;
-  align-content: start;
+  align-content: center;
   padding: 5px;
   border-radius: 12px;
   background: var(--surface);

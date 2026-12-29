@@ -49,10 +49,6 @@
   padding: 0 4px;
   min-height: 32px;
 }
-.caption > span:last-child {
-  white-space: nowrap;
-  font-family: var(--font-mono);
-}
 .pairList {
   list-style: none;
   position: relative;

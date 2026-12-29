@@ -11,11 +11,11 @@ import modal from './Modal.module.css'
 import styles from './MeterLog.module.css'
 import panel from './CameraPreview/CameraTabs.module.css'
 
-export function RecalledPairs({ review, camera = false }: { review: Review; camera?: boolean }) {
+export function RecalledPairs({ review }: { review: Review }) {
   const { t } = useLocale()
   const { result, select, setReference } = review
   if (result) return (
-    <ComboPairsList camera={camera} reading={null} ev={result.ev}
+    <ComboPairsList reading={null} ev={result.ev}
       pairs={result.pairs} selection={result.selection} setSelection={select}
       saved={{ gear: result.gear, changeAxis: (axis, value) => select(value, axis) }} />
   )
