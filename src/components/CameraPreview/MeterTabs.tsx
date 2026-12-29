@@ -25,13 +25,15 @@ interface Props {
 export function MeterTabs(props: Props) {
   const { t } = useLocale()
   // A preset dialog keeps the rest of the app inert until it unmounts.
-  const previous = useRef(props.tab)
+  // The camera uses settings as a placeholder while waiting for its first frame.
+  const visibleTab = props.pending ? undefined : props.tab
+  const previous = useRef(visibleTab)
   useLayoutEffect(() => {
-    if (previous.current === 'settings' && props.tab === 'meterTab') {
+    if (previous.current === 'settings' && visibleTab === 'meterTab') {
       document.getElementById('tab-meterTab')?.focus({ preventScroll: true })
     }
-    previous.current = props.tab
-  }, [props.tab])
+    previous.current = visibleTab
+  }, [visibleTab])
   const history = useRef<HTMLElement>(null)
   const logPosition = useRef(0)
   useLayoutEffect(() => {

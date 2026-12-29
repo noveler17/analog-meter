@@ -1139,6 +1139,29 @@ test('older log entries use the current display format without rewriting storage
   assert.equal(await page.evaluate(key => localStorage.getItem(key), key), saved)
 })
 
+test('restored camera starts with the ordinary selected tab and keeps keyboard focus visible', async t => {
+  const { page, click } = await meter(t)
+  await page.addInitScript(() => { window.allowed = true })
+  await page.evaluate(() => { window.allowed = true })
+  await click(/^Camera$/)
+  await page.getByText(/^Live /).waitFor()
+  await page.reload()
+  const tab = page.getByRole('tab', { name: 'Meter', selected: true })
+  await tab.waitFor()
+  const appearance = () => tab.evaluate(el => {
+    const style = getComputedStyle(el)
+    return [style.outlineStyle, style.borderRadius, style.backgroundColor, getComputedStyle(el, '::after').backgroundColor]
+  })
+  const startup = await appearance()
+  assert.equal(await tab.evaluate(el => el === document.activeElement), false)
+  await click(/^Log$/)
+  await click(/^Meter$/)
+  assert.deepEqual(await appearance(), startup)
+  await tab.press('ArrowRight')
+  await page.getByRole('tab', { name: 'Log' }).press('ArrowLeft')
+  assert(await tab.evaluate(el => el === document.activeElement && el.matches(':focus-visible')))
+})
+
 test('camera metadata drives live pairs without creating log entries or leaking stale values', async t => {
   const { page, click, ev, result } = await meter(t)
   await page.evaluate(() => { window.allowed = true })
