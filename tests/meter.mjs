@@ -3286,6 +3286,49 @@ test('delayed permission and mode changes respect the selected workspace', async
   await page.locator('main output').waitFor()
 })
 
+test('visible viewport follows the exposed edges across popup and window changes', async t => {
+  const { page, click } = await meter(t)
+  await page.addStyleTag({ content: ':root { --safe-top: 38px; --safe-bottom: 24px; }' })
+  const bounds = () => page.evaluate(() => ({
+    header: document.querySelector('header:has(nav)').getBoundingClientRect().top,
+    tabs: document.querySelector('[role=tablist]').getBoundingClientRect().bottom,
+    scroll: window.scrollY,
+  }))
+  for (const [width, height] of [[479, 760], [480, 640], [800, 420]]) {
+    await page.setViewportSize({ width, height })
+    // Model a stale innerHeight on resume, then a panned visual viewport.
+    const report = (top, visible, event = 'resize', scale = 1) => page.evaluate(args => {
+      const [offsetTop, height, event, scale] = args
+      for (const [key, value] of Object.entries({ offsetTop, height, scale })) {
+        Object.defineProperty(visualViewport, key, { configurable: true, value })
+      }
+      visualViewport.dispatchEvent(new Event(event))
+    }, [top, visible, event, scale])
+    await page.evaluate(h => {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: h - 38 })
+    }, height)
+    await report(0, height)
+    const full = { header: 38, tabs: height - 24, scroll: 0 }
+    assert.deepEqual(await bounds(), full)
+    await click(/^Film speed/)
+    const dialog = page.getByRole('dialog')
+    await report(52, height - 104)
+    const box = await dialog.boundingBox()
+    assert(box.y >= 52 && box.y + box.height <= height - 52 - 24 + 1)
+    assert.equal(await dialog.evaluate(el => getComputedStyle(el, '::backdrop').backdropFilter), 'none')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    assert.deepEqual(await bounds(), { header: 58, tabs: height - 52 - 24, scroll: 0 })
+    await report(16, height - 104, 'scroll')
+    const panned = { header: 38, tabs: height - 88 - 24, scroll: 0 }
+    assert.deepEqual(await bounds(), panned)
+    await report(80, height / 2, 'resize', 2)
+    assert.deepEqual(await bounds(), panned)
+    await report(0, height)
+    assert.deepEqual(await bounds(), full)
+  }
+})
+
 test('visible viewport keeps tabs anchored while the view and list share available height', async t => {
   const { page, click } = await meter(t, 'ko-KR', [480, 640])
   await page.setViewportSize({ width: 402, height: 874 })

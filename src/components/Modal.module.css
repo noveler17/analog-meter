@@ -1,8 +1,10 @@
 .modal {
   width: min(360px, 100% - 24px);
-  --top: max(12px, env(safe-area-inset-top), min(16dvh, 50dvh - 270px));
+  top: var(--visible-top, 0px);
+  --height: var(--visible-height, 100dvh);
+  --top: max(12px, var(--remaining-top), min(var(--height) * .16, var(--height) / 2 - 270px));
   margin: var(--top) auto auto;
-  max-height: calc(100dvh - var(--top) - max(12px, env(safe-area-inset-bottom)));
+  max-height: calc(var(--height) - var(--top) - max(12px, var(--safe-bottom)));
   padding: 0;
   border: 0;
   border-radius: 18px;
@@ -14,7 +16,6 @@
 
 .modal::backdrop {
   background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
 }
 
 .modalCard {

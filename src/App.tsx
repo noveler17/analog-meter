@@ -52,22 +52,27 @@ function useVisibleViewport() {
     const viewport = window.visualViewport
     if (!viewport) return
     const resize = () => {
-      if (viewport.scale !== 1 || viewport.offsetTop !== 0) return
-      const height = Math.min(window.innerHeight, viewport.height)
-      // Keep CSS in charge of synchronous layout during normal window resizes.
-      const root = element.parentElement
-      if (height > 0 && root) {
-        element.style.height = root.clientHeight === Math.round(height) ? '' : height + 'px'
-      }
+      if (viewport.scale !== 1 || viewport.height <= 0) return
+      // On resume innerHeight can lag the visible bounds. Use one coordinate
+      // system for the shell and its fixed dialogs, leaving normal sizing to CSS.
+      const top = Math.max(0, viewport.offsetTop)
+      const height = viewport.height
+      const matchesRoot = element.parentElement?.clientHeight === Math.round(height)
+      element.style.setProperty('--visible-top', top ? top + 'px' : '')
+      element.style.setProperty('--visible-height', matchesRoot ? '' : height + 'px')
     }
     resize()
     window.addEventListener('resize', resize)
     window.addEventListener('pageshow', resize)
     viewport.addEventListener('resize', resize)
+    viewport.addEventListener('scroll', resize)
+    document.addEventListener('visibilitychange', resize)
     return () => {
       window.removeEventListener('resize', resize)
       window.removeEventListener('pageshow', resize)
       viewport.removeEventListener('resize', resize)
+      viewport.removeEventListener('scroll', resize)
+      document.removeEventListener('visibilitychange', resize)
     }
   }, [])
   return ref

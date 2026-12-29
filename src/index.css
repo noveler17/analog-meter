@@ -23,6 +23,9 @@
   --size-xl: 24px;
   --size-2xl: 32px;
 
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
   /* Touch targets */
   --touch-target: 44px;
 }
