@@ -1,11 +1,11 @@
 import { readJSON, writeSetting, useSaveOnChange } from './storage'
-import { filmRating, validExpiry } from '../lib/film'
+import { meteringSpeed, restoreRating, type Film } from '../lib/film'
 import { EC_VALUES, FOCAL_ZOOM_MAX, ISO_VALUES } from '../tokens'
 import { restoreGear, standardGear, type Gear } from '../lib/gear'
 // AnalogMeter — Global App State (React Context).
 
 import { useCallback, useMemo, useState, useReducer, type ReactNode } from 'react'
-import type { EC, FRange, FocalLength35mm, ISO, Preset, SSRange, Device, ZoneIndex } from '../types'
+import type { EC, FRange, FocalLength35mm, Preset, SSRange, Device, ZoneIndex } from '../types'
 import { MAX_PRESETS, priorities, restorePresets } from './presets'
 import { AppStateContext } from './context'
 import { detectDevice, getMainFocalMm as mainFocal } from '../lib/devices'
@@ -55,10 +55,8 @@ function loadThemeFromStorage(): Theme {
 // 2. State shape & reducer
 // ---------------------------------------------------------------------------
 
-export interface AppStateValue {
+export interface AppStateValue extends Film {
   gear: Gear
-  iso: ISO
-  expiry?: string
   ec: EC
   focalLength35mm: FocalLength35mm
   device: Device | null
@@ -76,7 +74,7 @@ export interface AppStateValue {
 export type Conditions = Pick<AppStateAPI, 'gear' | 'priorityF' | 'prioritySS' | 'iso' | 'ei' | 'expiry'>
 
 type Action =
-  | { type: 'set-iso'; iso: ISO; expiry?: string }
+  | { type: 'set-film'; film: Film }
   | { type: 'toggle-photo' }
   | { type: 'set-ec'; ec: EC }
   | { type: 'set-focal-length'; focalLength35mm: FocalLength35mm }
@@ -89,8 +87,10 @@ type Action =
 
 function reducer(state: AppStateValue, action: Action): AppStateValue {
   switch (action.type) {
-    case 'set-iso':
-      return { ...state, iso: action.iso, expiry: action.expiry }
+    case 'set-film': {
+      const { iso, expiry, manualEI } = action.film
+      return { ...state, iso, expiry, manualEI }
+    }
     case 'toggle-photo':
       return { ...state, portrait: !state.portrait }
     case 'set-ec':
@@ -120,6 +120,7 @@ function reducer(state: AppStateValue, action: Action): AppStateValue {
         gear: p.gear ?? standardGear,
         iso: p.iso,
         expiry: p.expiry,
+        manualEI: p.manualEI,
         ec: p.ec,
         focalLength35mm: p.focalLength35mm,
         priorityF: p.priorityF,
@@ -156,7 +157,7 @@ export interface AppStateAPI extends AppStateValue {
   ei: number
   leftHand: boolean
   setLeftHand: (value: boolean) => void
-  setISO: (v: ISO, expiry?: string) => void
+  setFilm: (film: Film) => void
   togglePhoto: () => void
   setEC: (v: EC) => void
   setFocalLength35mm: (v: FocalLength35mm) => void
@@ -179,8 +180,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const film = readJSON(FILM_ISO_KEY)
     const savedISO = film && typeof film === 'object' && 'iso' in film ? film.iso : film
     const iso = ISO_VALUES.find(value => value === savedISO)
-    const expiry = iso && film && typeof film === 'object' && 'expiry' in film && validExpiry(film.expiry)
-      ? film.expiry : undefined
+    const rating = iso && film && typeof film === 'object'
+      ? restoreRating(iso, 'expiry' in film ? film.expiry : undefined, 'manualEI' in film ? film.manualEI : undefined)
+      : {}
     const dial = readJSON('analog-meter:dials') as Partial<AppStateValue> | null
     const mm = dial?.focalLength35mm
     const gear = restoreGear(stored?.gear)
@@ -188,7 +190,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return {
       ...initial,
       iso: iso ?? initial.iso,
-      expiry,
+      ...rating,
       portrait: readJSON(PHOTO_KEY) === true,
       device,
       ec: EC_VALUES.find(v => v === dial?.ec) ?? 0,
@@ -206,14 +208,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useSaveOnChange('analog-meter:dials', JSON.stringify({
     ec: state.ec, zoneSysEnabled: state.zoneSysEnabled, focalLength35mm: state.focalLength35mm,
   }))
-  useSaveOnChange(FILM_ISO_KEY, JSON.stringify({ iso: state.iso, expiry: state.expiry }))
+  useSaveOnChange(FILM_ISO_KEY, JSON.stringify({ iso: state.iso, expiry: state.expiry, manualEI: state.manualEI }))
   useSaveOnChange(PRIORITY_KEY, JSON.stringify({ f: state.priorityF, ss: state.prioritySS, gear: state.gear }))
   useSaveOnChange(LAST_ZONE_KEY, String(state.selectedZone))
   useSaveOnChange(PHOTO_KEY, JSON.stringify(state.portrait))
   useSaveOnChange(THEME_KEY, state.theme)
 
   // 3) 액션 디스패처 — 안정 참조.
-  const setISO = useCallback((v: ISO, expiry?: string) => dispatch({ type: 'set-iso', iso: v, expiry }), [])
+  const setFilm = useCallback((film: Film) => dispatch({ type: 'set-film', film }), [])
   const setEC = useCallback((v: EC) => dispatch({ type: 'set-ec', ec: v }), [])
   const setFocalLength35mm = useCallback(
     (v: FocalLength35mm) => dispatch({ type: 'set-focal-length', focalLength35mm: v }),
@@ -250,6 +252,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         selectedZone: state.selectedZone,
         iso: state.iso,
         expiry: state.expiry,
+        manualEI: state.manualEI,
         ec: state.ec,
         focalLength35mm: state.focalLength35mm,
         priorityF: state.priorityF,
@@ -259,7 +262,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const updated = [...state.presets, preset].slice(-MAX_PRESETS)
       return updatePresets(updated, preset.id)
     },
-    [state.zoneSysEnabled, state.selectedZone, state.gear, state.iso, state.expiry, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets, updatePresets],
+    [state.zoneSysEnabled, state.selectedZone, state.gear, state.iso, state.expiry, state.manualEI, state.ec, state.focalLength35mm, state.priorityF, state.prioritySS, state.presets, updatePresets],
   )
 
   const loadPreset = useCallback(
@@ -282,9 +285,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       leftHand, setLeftHand,
-      ei: filmRating(state.iso, state.expiry).ei,
+      ei: meteringSpeed(state),
       togglePhoto: () => dispatch({ type: 'toggle-photo' }),
-      setISO,
+      setFilm,
       setEC,
       setFocalLength35mm,
       setPriority,
@@ -297,7 +300,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }),
     [
       state, leftHand,
-      setISO,
+      setFilm,
       setEC,
       setFocalLength35mm,
       setPriority,

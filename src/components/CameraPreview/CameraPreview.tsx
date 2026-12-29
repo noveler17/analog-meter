@@ -648,6 +648,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           </div> : null}
           <MeterSettings key={settingsVersion} clearSelection={clearSelection} close={finishSetup} inline={{
             onDirty: setDirty,
+            spot: zone,
             editing: editor === 'settings',
             ready: current?.ev != null,
             finish: finishSetup,

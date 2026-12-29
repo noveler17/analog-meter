@@ -1,3 +1,4 @@
+import { signedStops } from '../lib/film.ts'
 import type { Messages } from './en'
 
 export const ko: Messages = {
@@ -40,9 +41,14 @@ export const ko: Messages = {
   month: '월',
   expiryScope: '상온에서 보관한 컬러 네거티브 필름용입니다. 냉장 또는 냉동 보관한 필름과 흑백, 슬라이드 필름에는 적용하지 마세요.',
   expiryRule: '유효기간이 지난 후 10년에 약 1스톱씩, 최대 3스톱까지 노출을 늘립니다. 보관 상태에 따라 결과가 달라지니 먼저 시험 촬영해 보세요.',
+  filmHelp: '상자에 표시된 ISO',
   meterAt: '측광 감도',
-  boxSpeed: (iso) => `원래 감도로 되돌리기 (ISO ${iso})`,
-  filmHelp: '필름 상자에 표시된 ISO 감도를 선택하세요.',
+  sameSpeed: '필름 감도와 동일',
+  otherEI: '다른 EI 선택',
+  filmDifference: '필름 감도 대비 노출량',
+  withEC: '평균 보정 포함 총 노출량',
+  sameExposure: '기준과 동일',
+  exposureStops: (value) => `${signedStops(value)}스톱`,
   lockAperture: '조리개 고정',
   lockShutter: '셔터 속도 고정',
   manualHelp: '눈금을 누르거나 드래그해 ISO 100 기준 EV를 맞추세요.',

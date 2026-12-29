@@ -1,3 +1,4 @@
+import { signedStops } from '../lib/film.ts'
 import type { Messages } from './en'
 
 export const ja: Messages = {
@@ -40,9 +41,14 @@ export const ja: Messages = {
   month: '月',
   expiryScope: '常温で保管したカラーネガフィルム専用です。冷蔵または冷凍したフィルムや、白黒フィルム、リバーサルフィルムには使わないでください。',
   expiryRule: '使用期限を過ぎてから10年につき1段を目安に、最大3段まで露出を増やします。保管状態によって結果が変わるため、まずは試し撮りをおすすめします。',
-  meterAt: '測光時の感度',
-  boxSpeed: (iso) => `ISO ${iso}に戻す`,
-  filmHelp: '箱に記載されているISO感度を選んでください。',
+  filmHelp: 'フィルムの表示感度（ISO）',
+  meterAt: '測光感度',
+  sameSpeed: 'フィルム感度と同じ',
+  otherEI: 'その他のEI',
+  filmDifference: '表示感度との露光量の差',
+  withEC: '露出補正を含む合計',
+  sameExposure: '基準と同じ',
+  exposureStops: (value) => `${signedStops(value)}段`,
   lockAperture: '絞り固定',
   lockShutter: 'シャッター速度固定',
   manualHelp: '目盛りをタップまたはドラッグしてISO 100でのEVを合わせます。',

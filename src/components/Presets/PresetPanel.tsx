@@ -15,7 +15,7 @@ interface PresetPanelProps {
   onClose: () => void
 }
 
-type Settings = Pick<Preset, 'expiry' | 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' | 'zoneSysEnabled' | 'selectedZone'>
+type Settings = Pick<Preset, 'manualEI' | 'expiry' | 'gear' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' | 'zoneSysEnabled' | 'selectedZone'>
 
 function Summary({ settings }: { settings: Settings }) {
   const { t } = useLocale()
@@ -27,6 +27,7 @@ function Summary({ settings }: { settings: Settings }) {
   return (
     <span className={styles.slotMeta}>
       ISO {iso}, EC {ec >= 0 ? '+' : ''}{ec.toFixed(1)}, {Math.round(focalLength35mm)}mm
+      {settings.manualEI && <span>EI {settings.manualEI}</span>}
       {settings.expiry && <span>{t.expiryDate} {settings.expiry}, EI {filmRating(iso, settings.expiry).ei}</span>}
       {settings.zoneSysEnabled !== undefined && (
         <span>

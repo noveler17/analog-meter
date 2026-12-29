@@ -1,7 +1,7 @@
 import { languages, preference, type Preference } from '../../i18n/language'
 import { useLocale } from '../../i18n/context'
-import { filmRating } from '../../lib/film'
-import { FilmButton, type Film } from '../FilmSpeed'
+import { meteringSpeed, type Film } from '../../lib/film'
+import { FilmButton } from '../FilmSpeed'
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { restoreGear, scales, type Gear } from '../../lib/gear'
 import { sameGear, sameRange } from '../../state/presets'
@@ -18,6 +18,7 @@ const GITHUB_ISSUES_URL = 'https://github.com/noveler17/analog-meter/issues'
 export interface InlineSetup {
   render: (apply: () => Conditions, changed: boolean) => ReactNode
   onDirty: (dirty: boolean) => void
+  spot?: boolean
   editing: boolean
   ready: boolean
   finish: () => void
@@ -83,7 +84,7 @@ function SettingsForm({
   const { t, changeLanguage, choice } = useLocale()
   const state = useAppState()
   const [film, setFilm] = useState<Film>()
-  const { iso, expiry } = film ?? state
+  const { iso, expiry, manualEI } = film ?? state
   const [gear, setGear] = useState(state.gear)
   const [fEnabled, setFEnabled] = useState(priorityF !== null)
   const [fDraft, setFDraft] = useState<FRange>(priorityF ?? [1.8, 4])
@@ -106,7 +107,7 @@ function SettingsForm({
   const ssRange = ssChanged || !sameRange(prioritySS, ssDraft) ? ssFit : ssDraft
   const f = fEnabled ? fRange : null
   const ss = ssEnabled ? ssRange : null
-  const dirty = iso !== state.iso || expiry !== state.expiry ||
+  const dirty = iso !== state.iso || expiry !== state.expiry || manualEI !== state.manualEI ||
     !sameRange(f, priorityF) || !sameRange(ss, prioritySS) ||
     !sameGear({ ...gear, hold: state.gear.hold }, state.gear)
 
@@ -124,11 +125,11 @@ function SettingsForm({
     state.setLeftHand(draftHand)
     const applied = restoreGear({ ...gear, hold: state.gear.hold })
     if (film) {
-      state.setISO(iso, expiry)
+      state.setFilm(film)
       setFilm(undefined)
     }
     onApply(f, ss, applied)
-    return { gear: applied, priorityF: f, prioritySS: ss, iso, ei: filmRating(iso, expiry).ei, expiry }
+    return { gear: applied, priorityF: f, prioritySS: ss, iso, ei: meteringSpeed(film ?? state), expiry }
   }
 
   const changed = dirty || draftHand !== state.leftHand || draftTheme !== state.theme || language !== choice
@@ -174,7 +175,7 @@ function SettingsForm({
   return (
     <>
       <div className={styles.quick}>
-        <FilmButton film={film} onSelect={setFilm} />
+        <FilmButton ec={inline.spot ? 0 : state.ec} film={film} onSelect={setFilm} />
         {ndControl}
       </div>
       {!inline.editing && <div className={styles.equipment}>{equipment}</div>}

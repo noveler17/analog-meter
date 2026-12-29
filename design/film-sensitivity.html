@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AnalogMeter | 필름 감도 설정 UX 기획과 비교 시안</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162d27;--green:#006548;--line:#ccd6d1;--sub:#4a6158}
+body{margin:0;background:#f5f6f2;color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+main{max-width:1120px;margin:auto;padding:24px 28px 72px}
+header,.row,.rail,.summary,.label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}
+.brand{font:700 20px monospace;letter-spacing:-1px}
+.brand:before{content:"";display:inline-block;width:30px;height:16px;background:repeating-linear-gradient(90deg,var(--green) 0 2px,transparent 2px 5px);margin-right:10px}
+small,.muted{color:var(--sub);font-size:14px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,36px);line-height:1.25;letter-spacing:-1.3px;margin:24px 0 8px}
+h2{font-size:23px;letter-spacing:-.6px}h3{font-size:17px}
+strong,.accent{color:var(--green)}
+button,select{color:inherit;font:inherit;font-weight:600;min-width:44px;min-height:44px;padding:6px 11px;cursor:pointer;background:#edf0eb;border:0;border-radius:10px}
+button:focus-visible,select:focus-visible{outline:3px solid #be541b;outline-offset:1px}
+button:hover{filter:brightness(.97)}
+.tools{display:flex;align-items:center;gap:8px;margin:22px 0 16px;flex-wrap:wrap}
+.tools select,.tools button{border:1px solid var(--line);background:white;font-size:14px}
+.tools label{font-weight:600;font-size:14px}
+#condition{margin-left:auto;font:600 14px monospace;color:var(--sub)}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 242px;gap:20px;align-items:start}
+.label{font-weight:700;font-size:15px;padding:0 2px 9px}
+.label small{font-size:12px;font-weight:500}
+.stage{display:flex;align-items:center;justify-content:center;min-height:494px;padding:12px 8px;background:#31433e;border-radius:20px;color:#1b2d28;font-size:14px;line-height:1.5}
+.card{padding:14px;display:grid;gap:12px;width:min(359px,100%);background:white;border-radius:18px;box-shadow:0 8px 32px #0d1b1733}
+.card h2{font-size:19px}
+.rail{gap:6px}.rail>*{flex:1;min-width:0;text-align:center}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.options button{padding:5px}
+.summary{width:100%}
+.old .card [aria-pressed=true],.go{background:var(--green);color:white}
+.old .message{padding:11px 13px;background:#e1efe8;color:#075b43;border-radius:10px}
+.new .card{padding:18px;gap:16px}
+.new h2{font-size:21px}
+.new .pick{display:grid;gap:8px}
+.new .pick button{position:relative;border:1px solid #d4ddd7;background:#fafbf9;font-size:16px;font-weight:600;padding:6px 3px;min-height:48px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.new .pick button[aria-pressed=true]{background:#e6f3ec;border-color:#007656;box-shadow:inset 0 0 0 1px #007656;color:#00523b}
+.new .pick button[aria-pressed=true]:before{content:"";display:inline-block;width:8px;height:4px;border-left:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(-45deg);margin-right:6px}
+.new .options button:first-child{font-size:14px}
+.new .summary{border-radius:0;background:white;border-top:1px solid #dce4df;padding:7px 0 1px}
+.new .summary span{font-weight:500;color:var(--sub)}
+.new .summary span:after{content:"";display:inline-block;width:7px;height:7px;margin:0 5px 3px 11px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+.new .summary[aria-expanded=true] span:after{transform:rotate(225deg);margin-bottom:0}
+.new .measure{display:grid;gap:6px}
+.new .message{font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:32px;color:#425950}
+.new .message b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.new .actions{display:grid;grid-template-columns:1fr 1.5fr;gap:8px}
+.new .actions button{font-size:16px;min-height:48px}
+aside{padding-top:32px;font-size:15px}
+aside h3{margin-bottom:8px}
+aside p{margin:6px 0 16px}
+.readout{padding:16px 0;margin-bottom:18px;border-block:1px solid var(--line)}
+.readout .row{font-size:14px;margin:5px 0}
+#numbers{font:700 23px/1.6 monospace;color:var(--green);letter-spacing:-1px}
+#status{font-size:14px;color:var(--sub);margin:0}
+.note{margin-top:12px;color:var(--sub);font-size:14px}
+.spec{border-top:1px solid #bdcbc4;margin-top:36px;padding-top:20px}
+.spec h2{margin-bottom:14px}
+.spec h2 span{color:var(--green);font:600 15px monospace;margin-right:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:12px;vertical-align:top;border-bottom:1px solid #d6dfda}
+th{background:#e8eee9}td:first-child{font-weight:600;width:19%}
+ul,ol{margin:8px 0;padding-left:22px}li{padding:4px 0}
+#mobile{display:none}
+@media(max-width:1000px){.compare{grid-template-columns:1fr 1fr}aside{grid-column:1/-1;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:20px}.readout{margin:0}#condition{margin:0}}
+@media(max-width:735px){
+main{padding:14px 10px 42px}.compare{display:block}.compare section{max-width:420px;margin:auto}.old{display:none}.compare.earlier .old{display:block}.earlier .new{display:none}
+#mobile{display:flex;margin:8px auto;max-width:420px;gap:4px}#mobile button{flex:1;font-size:14px}#mobile [aria-pressed=true]{background:var(--ink);color:white}
+header{padding-bottom:10px}.brand{font-size:17px}header small{font-size:12px}.stage{min-height:468px;padding:10px 6px}.new .card{padding:14px;gap:12px}.new .pick button{font-size:15px}
+.tools{margin:12px 0}.tools select{flex:1;max-width:100%;padding:6px}.tools label,#condition{display:none}
+aside{display:block;margin-top:16px}.readout{margin-bottom:12px}.label{display:none}table{font-size:14px}th,td{padding:8px 4px}
+}
+@media(max-width:359px){.new .pick button{font-size:14px}.new .options button:first-child{font-size:13px}.new .pick button[aria-pressed=true]:before{margin-right:4px}.new .message{font-size:13px}.new .message b{font-size:14px}.tools button{font-size:13px;padding:4px}.stage{font-size:13px}}
+#scenario{appearance:none;min-height:44px;padding-right:36px;background:linear-gradient(45deg,transparent 50%,#34594b 50%) right 18px center / 6px 6px no-repeat,linear-gradient(135deg,#34594b 50%,transparent 50%) right 12px center / 6px 6px no-repeat,white}
+@media(max-width:735px){
+ main{padding:8px 8px 32px}
+ header{border:0;padding-bottom:0}
+ h1{font-size:22px;margin:6px 0 0}h1+p{display:none}
+ .tools{margin:8px auto;max-width:420px}#scenario{min-width:0}
+ .stage{min-height:436px}
+}
+@media(max-width:735px) and (max-height:620px){
+ header,h1{display:none}
+ .tools{margin:0 auto 6px}#mobile{margin:6px auto}
+ .stage{min-height:425px}
+}
+@media print{body{background:white;font-size:11pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0}.compare{display:grid;grid-template-columns:1fr 1fr}.compare .old,.compare .new,.label{display:block}.tools,#mobile{display:none}.stage{margin-top:12px}.spec,tr,.compare{break-inside:avoid}aside{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:20px}}
+</style>
+</head>
+<body><main>
+<header><div class="brand">AnalogMeter</div><small>UX 기획　/　03</small></header>
+<h1>필름 감도 설정</h1>
+<p>상자에 적힌 ISO를 유지하면서 측광 감도만 바꾼다. 적용하기 전에 필름에 닿는 빛의 양이 얼마나 달라질지 확인한다.</p>
+<div class="tools">
+<label for="scenario">촬영 조건</label>
+<select id="scenario" aria-label="비교할 촬영 조건">
+<option>기본 감도</option><option>측광 감도 선택</option><option selected>EI 200 선택</option>
+<option>EI 200과 평균 보정 +1</option><option>EI 800과 평균 보정 +1</option><option>스팟 V와 평균 보정 대기</option>
+</select><button id="reset">초기화 ↻</button><span id="condition"></span>
+</div>
+<div id="mobile"><button aria-pressed="false">기존 시안</button><button aria-pressed="true">개선 시안</button></div>
+<div class="compare">
+<section class="old"><div class="label">02　기존 시안 <small>선택에 따라 이동</small></div><div class="stage" id="old"></div></section>
+<section class="new"><div class="label accent">03　개선 시안 <small>하단 조작 위치 유지</small></div><div class="stage" id="next"></div><span class="sr" role="status" id="spoken"></span></section>
+<aside>
+<div><h3>적용 결과 미리보기</h3><small>EV100 10　f/8 고정　ND 없음</small><div class="readout">
+<div class="row"><span>기준 노출</span><b id="reference"></b></div>
+<div class="row"><span>선택한 조건</span><b id="rating"></b></div>
+<div id="numbers"></div><p id="status" role="status"></p></div></div>
+<div><h3>비교해 보기</h3><p id="task"></p><small>두 시안은 같은 편집값을 사용합니다. 적용하면 예제에만 저장되고 취소하면 마지막 적용값으로 돌아갑니다.</small></div>
+</aside></div>
+<p class="note">감도 창 밖의 촬영 조건과 미리보기는 검토용이다. 조건을 바꾸면 해당 예제의 초기 상태로 돌아간다. 기존 2차 시안의 감도 창을 같은 구도로 재현했다. 실제 앱에서는 ISO 다이얼과 다른 EI 선택으로 중간 감도도 사용할 수 있다.</p>
+<section class="spec">
+<h2><span>01</span>기존 시안과 달라진 점</h2>
+<table><thead><tr><th>판단할 정보</th><th>기존 2차안</th><th>개선 3차안</th></tr></thead><tbody>
+<tr><td>선택과 실행</td><td>선택한 ISO, EI와 적용 버튼이 모두 진한 녹색이다.</td><td>선택은 체크, 테두리와 연한 배경으로 표시한다. 진한 녹색은 적용에만 쓴다.</td></tr>
+<tr><td>노출 차이</td><td>‘1스톱 더 노출’이 추가 조작 요청처럼 읽힐 수 있다.</td><td>‘필름 감도 대비 노출량’과 부호가 있는 스톱 수로 계산 결과임을 밝힌다.</td></tr>
+<tr><td>평균 보정 중첩</td><td>감도 효과와 합계를 서로 다른 단위로 나열한다.</td><td>평균 보정이 켜진 상태에서는 총 노출량 한 줄만 표시한다. 합계가 0이면 ‘기준과 동일’로 표시한다.</td></tr>
+<tr><td>손가락 위치</td><td>펼친 뒤 EI를 바꾸면 문구 높이에 따라 선택지와 적용 버튼이 위아래로 움직인다.</td><td>펼친 목록 아래에 한 줄을 확보한다. 감도 선택, 변경, 원복 사이에 적용과 취소 위치가 유지된다.</td></tr>
+<tr><td>원래 감도</td><td>첫 항목 ‘필름 감도와 동일’로 복귀한다.</td><td>기존 동선을 유지한다. 상자 ISO와 같은 숫자는 EI 목록에 다시 넣지 않는다.</td></tr>
+</tbody></table>
+<p class="note"><strong>실측 비교</strong>　WebKit 375 × 667 화면에서 ISO 400, 평균 보정 0으로 측광 감도를 펼치고 ‘필름 감도와 동일’에서 EI 200으로 바꿨다. 원본 2차안은 적용 버튼이 24.5px 내려갔고 3차안의 이동은 0px였다. EI 800으로 바꾸고 원복한 뒤에도 3차안의 위치는 같았다. 처음 목록을 펼치거나 접을 때의 높이 변화는 제외했다.</p>
+</section>
+<section class="spec">
+<h2><span>02</span>촬영자의 조작 흐름</h2>
+<ol>
+<li><b>기본 촬영</b>　촬영 화면이나 설정에서 필름 감도를 열고 상자 ISO를 선택해 적용한다. 같은 감도를 쓰는 경우 EI 선택을 요구하지 않는다.</li>
+<li><b>기본 노출 변경</b>　측광 감도를 펼쳐 원하는 EI를 고른다. 선택 결과가 조리개와 셔터 계산에 반영되므로 같은 목적의 EC를 한 번 더 입력할 필요가 없다. 펼친 동안은 선택지, 접은 뒤에는 요약 행에서 EI를 읽는다.</li>
+<li><b>되돌리기</b>　‘필름 감도와 동일’을 선택하고 적용한다. 별도로 설정한 노출 보정은 유지한다. 취소 또는 Esc는 편집 전 감도로 돌아간다. ISO를 다른 값으로 바꾸면 이번 편집에서 EI를 새 ISO에 맞춘다. 같은 ISO를 다시 눌러도 직접 고른 EI는 유지한다.</li>
+<li><b>촬영으로 복귀</b>　앱에서는 창을 닫고 열었던 곳에 포커스를 돌린다. 새 EI와 ISO가 다르면 두 값을 함께 표시한다. 같은 장면의 노출 조합을 다시 계산하고 수동 EV 기록은 기존 저장 규칙을 따른다. 감도 변경만으로 실제 촬영을 판정하거나 현상 지시를 생성하지 않는다.</li>
+</ol>
+</section>
+<section class="spec">
+<h2><span>03</span>어느 값을 기준으로 보여 줄까?</h2>
+<p>기준은 같은 장면, 같은 측광 방식과 목표 존에서 표기 ISO로 측광하고 평균 보정을 0으로 둔 노출량이다. <strong>양수는 필름에 더 많은 빛, 음수는 더 적은 빛</strong>을 뜻한다. 셔터 예시는 장면 EV100 10, ISO 400, f/8, ND 없음 기준이다.</p>
+<table><thead><tr><th>상태</th><th>표시 예시</th><th>셔터</th></tr></thead><tbody>
+<tr><td>기본 감도</td><td>차이 표시 생략</td><td>1/60초</td></tr>
+<tr><td>EI 200</td><td>필름 감도 대비 노출량　+1스톱</td><td>1/30초</td></tr>
+<tr><td>EI 800</td><td>필름 감도 대비 노출량　−1스톱</td><td>1/125초</td></tr>
+<tr><td>EI 200, 평균 +1</td><td>평균 보정 포함 총 노출량　+2스톱</td><td>1/15초</td></tr>
+<tr><td>EI 800, 평균 +1</td><td>평균 보정 포함 총 노출량　기준과 동일</td><td>1/60초</td></tr>
+<tr><td>EI 800, 스팟 V</td><td>필름 감도 대비 노출량　−1스톱. 대기 중인 평균 +1은 제외한다.</td><td>1/125초</td></tr>
+</tbody></table>
+<p class="note">감도에 따른 노출량 차이는 log₂(ISO ÷ EI) 스톱이다. 평균 측광 또는 수동 EV에서는 활성 EC를 더한다. 스팟에서는 같은 목표 존을 기준으로 감도 차이만 보여 준다. 실제 제품은 기존 감도 눈금에 맞춰 차이를 1/3스톱 단위로 반올림해 표시하고 계산값은 유지한다. 선택을 원복해도 평균 보정이 남아 있으면 총 노출량을 계속 표시한다.</p>
+</section>
+<section class="spec">
+<h2><span>04</span>제품 적용과 검증 기준</h2>
+<ul>
+<li>시안은 대표 ISO와 EI 네 값으로 동선을 검토한다. 실제 제품에서는 기존 전체 감도 범위와 미세 조정, 만료 필름 보정을 유지한다. 만료 추정과 직접 선택은 서로 다른 EI 결정 방식이다. 전환할 때 이전 방식의 보정을 중첩하지 않고 추정 출처와 해제 경로를 제공한다.</li>
+<li>노출량 변화로 현상 방식을 추정하지 않는다. 표준 현상 여부와 증감 지시는 촬영자가 실제 필름과 현상 조건에 맞춰 별도로 결정한다.</li>
+<li>프리셋과 재실행은 감도 결정 방식과 값을 복원한다. 과거 측광 기록은 당시 감도를 유지하고 조회 중 시험한 값은 현재 필름으로 넘기지 않는다.</li>
+<li>선택 상태는 색과 체크, 보조 기술의 선택 상태로 전달한다. 펼침 상태와 제어 대상을 연결한다. 키보드로 선택하면 포커스를 유지한다. 최소 터치 영역은 44 × 44 CSS px이다. 글자를 크게 설정한 경우에는 고정 높이보다 줄바꿈과 읽기 가능성을 우선한다.</li>
+<li>회귀 확인은 펼침 → EI 200 → EI 800 → 필름 감도와 동일 순서로 한다. 적용 위치가 그대로인지, EI 800과 평균 +1이 서로 상쇄되는지, 스팟 V 전환 시 −1스톱인지 확인한다. 취소와 적용의 결과도 각각 확인한다.</li>
+</ul>
+<p class="note">이 파일은 화면 설계와 조작 검토를 위한 독립 문서다. 카메라 연결, 만료 계산, 전체 감도 눈금, 기록과 영구 저장을 구현하지 않는다. 실제 사용자에게는 안내 없이 필름 감도를 바꾸도록 요청하고 추가 보정이나 현상 지시로 오해하는지 관찰한다.</p>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const speeds=[100,200,400,800]
+const samples=[
+ [400,0,false,false,'일반 촬영은 상자 ISO를 고르고 적용하면 됩니다. 측광 감도는 필요할 때만 펼치세요.'],
+ [400,0,false,true,'EI 200과 필름 감도와 동일을 번갈아 누르며 적용 버튼 위치를 비교하세요.'],
+ [200,0,false,true,'EI 200을 선택하면 이미 한 스톱 더 노출하도록 계산합니다. 별도 보정은 필요하지 않습니다.'],
+ [200,1,false,true,'EI 200과 평균 +1이 함께 작동합니다. 한 스톱만 더 노출하려면 필름 감도와 동일을 선택해 보세요.'],
+ [800,1,false,true,'EI 800의 −1스톱과 평균 보정 +1스톱이 상쇄됩니다. 두 설정은 그대로 남습니다.'],
+ [800,1,true,true,'같은 조건에서 스팟 V로 전환한 경우입니다. 평균 보정은 대기하고 감도 차이만 반영됩니다.']
+]
+let d,saved,ec,spot,task
+const signed=v=>v>0?'+'+v:v<0?'−'+Math.abs(v):'0'
+function reset(){
+ const [ei,comp,isSpot,open,help]=samples[$('#scenario').selectedIndex]
+ saved={iso:400,ei:400};d={iso:400,ei,open};ec=comp;spot=isSpot;task=help
+ render()
+}
+function choice(label,key,value,active){
+ return '<button data-key="'+key+'" data-value="'+value+'" aria-pressed="'+active+'">'+label+'</button>'
+}
+function drawPanel(root,modern,delta,total){
+ const level=modern?'개선안':'기존안'
+ const hasEC=ec!==0&&!spot
+ const name=delta?'EI '+d.ei:'필름 감도와 동일'
+ const iso=speeds.map(v=>choice(v,'iso',v,v===d.iso)).join('')
+ const options=[d.iso,...speeds.filter(v=>v!==d.iso)].map(v=>choice(v===d.iso?'필름 감도와 동일':'EI '+v,'ei',v,v===d.ei)).join('')
+ const oldMsg=delta?Math.abs(delta)+'스톱 '+(delta>0?'더':'덜')+' 노출'+(hasEC?'<br>평균 보정 포함 '+signed(total)+' EV':''):''
+ const newMsg=(delta||hasEC)?'<span>'+(hasEC?'평균 보정 포함 총 노출량':'필름 감도 대비 노출량')+'</span><b>'+(total?signed(total)+'스톱':'기준과 동일')+'</b>':''
+ const msg=modern?newMsg:oldMsg
+ const line=msg||(modern&&d.open)?'<div class="message">'+msg+'</div>':''
+ const key=root.id+'-ei'
+ const toggle='<button class="summary" data-key="toggle" aria-expanded="'+d.open+'" aria-controls="'+key+'">측광 감도<span>'+(d.open?'':name)+(modern?'':d.open?' ▴':' ▾')+'</span></button>'
+ const grid='<div id="'+key+'" role="group" aria-label="측광 감도" '+(d.open?'class="pick options"':'hidden')+'>'+options+'</div>'
+ const isoRow='<b>상자에 표시된 ISO</b><div role="group" aria-label="필름 ISO" class="rail">'+iso+'</div>'
+ root.innerHTML='<div class="card" role="group" aria-label="'+level+' 필름 감도"><h2>필름 감도</h2>'+
+  (modern?'<div class="pick">'+isoRow+'</div><div class="measure">'+toggle+grid+line+'</div>':isoRow+toggle+grid+line)+
+  '<div class="rail actions"><button data-key="cancel">취소</button><button class="go" data-key="apply">적용</button></div></div>'
+}
+function render(result=''){
+ const delta=Math.log2(d.iso/d.ei),total=delta+(spot?0:ec)
+ drawPanel($('#old'),false,delta,total)
+ drawPanel($('#next'),true,delta,total)
+ const summary=$('#next .message')?.textContent||'필름 감도와 동일'
+ if($('#spoken').textContent!==summary)$('#spoken').textContent=summary
+ $('#condition').textContent=spot?'스팟 V　평균 +1 대기':'평균 측광　EC '+signed(ec)
+ $('#task').textContent=(d.iso===400&&d.ei===samples[$('#scenario').selectedIndex][0])?task:
+  (delta===0?'필름 감도와 같은 값으로 측광합니다.':('측광 감도를 바꿔 필름 감도보다 '+Math.abs(delta)+'스톱 '+(delta>0?'더':'덜')+' 노출합니다.'))+
+  (ec&&!spot?' 평균 보정 +1도 함께 계산합니다.':spot?' 스팟에서는 평균 보정이 대기합니다.':'')
+ const t=[8,15,30,60,125]
+ const time=(ei,comp)=>'1/'+t[Math.log2(ei/100)-comp+1]+'초'
+ $('#reference').textContent='ISO '+d.iso+'　'+time(d.iso,0)
+ $('#rating').textContent='EI '+d.ei+'　'+(spot?'존 V':'EC '+signed(ec))
+ $('#numbers').textContent='f/8　'+time(d.ei,spot?0:ec)
+ const dirty=d.iso!==saved.iso||d.ei!==saved.ei
+ $('#status').textContent=result||(dirty?'적용 전 미리보기':'현재 적용값')
+}
+function action(key,value){
+ let result=''
+ if(key==='toggle')d.open=!d.open
+ if(key==='iso'&&d.iso!==value)d={iso:value,ei:value,open:false}
+ if(key==='ei')d.ei=value
+ if(key==='apply'){saved={iso:d.iso,ei:d.ei};d.open=false;result='적용했습니다'}
+ if(key==='cancel'){d={...saved,open:false};result='마지막 적용값으로 돌아왔습니다'}
+ render(result)
+}
+for(const panel of [$('#old'),$('#next')]){
+ panel.addEventListener('click',e=>{
+  const button=e.target.closest('button')
+  if(!button)return
+  const {key,value}=button.dataset
+  action(key,Number(value))
+  panel.querySelector('[data-key="'+key+'"]'+(value?'[data-value="'+value+'"]':'')).focus({preventScroll:true})
+ })
+ panel.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){action('cancel');panel.querySelector('.summary').focus()}
+ })
+}
+$('#scenario').onchange=reset
+$('#reset').onclick=reset
+document.querySelectorAll('#mobile button').forEach((el,i)=>el.onclick=()=>{
+ $('.compare').classList.toggle('earlier',!i)
+ document.querySelectorAll('#mobile button').forEach((b,n)=>b.setAttribute('aria-pressed',i===n))
+})
+reset()
+</script>
+</body></html>

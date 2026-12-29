@@ -49,10 +49,13 @@ export function MeterControls({ review, zone, header }: {
   header?: ReactNode
 }) {
   const { t } = useLocale()
+  const state = useAppState()
+  const area = review?.capture.area
+  const ec = zone !== undefined ? 0 : area && 'ec' in area ? area.ec : state.ec
   return (
     <footer className={panel.actions}>
       {header ?? (zone ? <small>{t.zone} {ZONE_ROMAN[zone]} ({zone - 5} EV)<br/>{t.pausedEC}</small> : <Compensation review={review} />)}
-      <FilmButton film={review?.film ?? review?.capture} capturedEI={review?.capture.ei} onSelect={review?.setFilm} />
+      <FilmButton ec={ec} film={review?.film ?? review?.capture} capturedEI={review?.capture.ei} onSelect={review?.setFilm} />
     </footer>
   )
 }

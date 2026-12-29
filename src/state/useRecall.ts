@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react'
 import { useLocale } from '../i18n/context'
-import { filmRating } from '../lib/film'
+import { meteringSpeed, type Film } from '../lib/film'
 import { savedCapture, savedExposure } from '../lib/saved-exposure'
 import { useAppState } from './context'
 import type { Choice, useMeterLog } from './useMeterLog'
 
 interface Draft {
   id: number
-  film?: { iso: number; expiry?: string }
+  film?: Film
   ev?: number
   ec?: number
   choice?: Choice
@@ -27,7 +27,7 @@ export function useRecall(log: ReturnType<typeof useMeterLog>) {
     ...original,
     ev: ev ?? original.ev,
     area: ec !== undefined && 'ec' in original.area ? { ...original.area, ec } : original.area,
-    ...(film && { iso: film.iso, ei: film.expiry ? filmRating(film.iso, film.expiry).ei : undefined }),
+    ...(film && { iso: film.iso, expiry: film.expiry, ei: film.expiry || film.manualEI ? meteringSpeed(film) : undefined }),
   }
   const choice = draft.choice ?? entry.choice
   const result = savedExposure({ ...entry, choice }, capture)

@@ -92,7 +92,7 @@ function AppShell() {
       const capture: Snapshot = {
         gear,
         id, stops, ev: value, source: origin, pair,
-        iso, expiry, ei: expiry ? ei : undefined, nd: gear.nd,
+        iso, expiry, ei: expiry || ei !== iso ? ei : undefined, nd: gear.nd,
         area: zone === undefined ? { mm, ec: state.ec, portrait: state.portrait } : { zone },
       }
       log.update({ ...logEntry(capture), capture }, replaceOnly)
@@ -133,7 +133,8 @@ function AppShell() {
     const entry = log.rows.find(row => row.id === reading.heldId)
     const capture = entry?.capture
     // Selecting a combination is separate from changing the film or the metering conditions.
-    if (!entry || !capture || capture.iso !== state.iso || !sameGear({ ...capture.gear, hold: state.gear.hold }, state.gear)) return
+    if (!entry || !capture || capture.iso !== state.iso || (capture.ei ?? capture.iso) !== state.ei ||
+        !sameGear({ ...capture.gear, hold: state.gear.hold }, state.gear)) return
     const choice = { hold, value }
     if (savedExposure({ ...entry, choice }, capture)?.ev === ev) log.choose(entry.id, choice)
   }
@@ -159,7 +160,7 @@ function AppShell() {
   )
 
   const capture: Omit<Snapshot, 'id'> & { ev: number } = {
-    iso: state.iso, expiry: state.expiry, ei: state.expiry ? state.ei : undefined, ev: manual, source: 'manual',
+    iso: state.iso, expiry: state.expiry, ei: state.expiry || state.manualEI ? state.ei : undefined, ev: manual, source: 'manual',
     gear: state.gear, nd: state.gear.nd, area: { ec: state.ec }, stops: 0,
     pair: activePair(pairs, selection, state.gear.hold),
   }

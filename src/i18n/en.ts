@@ -1,3 +1,4 @@
+import { signedStops } from '../lib/film.ts'
 import type { Gear } from '../lib/gear'
 
 export const en = {
@@ -40,9 +41,14 @@ export const en = {
   month: 'Month',
   expiryScope: 'Use only for color negative film stored at room temperature. Skip this for cold-stored film, black and white film or slides.',
   expiryRule: 'The meter adds about one stop per decade past the expiration date, up to 3 stops. Results vary with storage. Try a test shot first.',
-  meterAt: 'Meter at',
-  boxSpeed: (iso: number) => `Use box speed (ISO ${iso})`,
-  filmHelp: 'Choose the ISO printed on the film box.',
+  filmHelp: 'ISO on the film box',
+  meterAt: 'Metering speed',
+  sameSpeed: 'Same as film speed',
+  otherEI: 'Other EI',
+  filmDifference: 'Exposure vs. box speed',
+  withEC: 'Total including EC',
+  sameExposure: 'Same as baseline',
+  exposureStops: (value: number) => `${signedStops(value)} ${Math.abs(value) === 1 ? 'stop' : 'stops'}`,
   lockAperture: 'Lock aperture',
   lockShutter: 'Lock shutter speed',
   manualHelp: 'Tap or drag the scale to set EV at ISO 100.',

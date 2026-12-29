@@ -16,3 +16,31 @@ export function filmRating(iso: number, expiry?: string, now = new Date()) {
   const ei = ISO_VALUES[index - Math.round(stops * 3)] ?? Math.round(iso / 2 ** stops)
   return { ei, stops }
 }
+
+export interface Film {
+  iso: number
+  expiry?: string
+  manualEI?: number
+}
+
+// Only the source of the rating is persisted. Old rolls used expiry alone.
+export function restoreRating(iso: number, expiry: unknown, manualEI: unknown): Omit<Film, 'iso'> {
+  if (validExpiry(expiry)) return { expiry }
+  if (manualEI !== iso && ISO_VALUES.some(value => value === manualEI)) {
+    return { manualEI: Number(manualEI) }
+  }
+  return {}
+}
+
+export function meteringSpeed({ iso, expiry, manualEI }: Film) {
+  return manualEI ?? filmRating(iso, expiry).ei
+}
+
+// The exposure engine uses the full EI. Round only the displayed difference.
+export function exposureChange(iso: number, ei: number, ec: number) {
+  return (Math.round(3 * Math.log2(iso / ei)) + Math.round(3 * ec)) / 3
+}
+
+export function signedStops(value: number) {
+  return (value > 0 ? '+' : '−') + Number(Math.abs(value).toFixed(1))
+}

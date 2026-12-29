@@ -104,3 +104,16 @@ test('zone chips stay neutral and increase in brightness regardless of theme', (
     previous = red
   }
 })
+
+test('film ratings restore only supported EI and never stack expiry and direct correction', async () => {
+  const { restoreRating, meteringSpeed, exposureChange } = await import('../src/lib/film.ts')
+  assert.deepEqual(restoreRating(400, undefined, 200), { manualEI: 200 })
+  assert.deepEqual(restoreRating(400, '2016-12', 200), { expiry: '2016-12' })
+  for (const speed of [400, 401, 0, '200', null, undefined]) {
+    assert.deepEqual(restoreRating(400, undefined, speed), {})
+  }
+  assert.equal(meteringSpeed({ iso: 400, manualEI: 200 }), 200)
+  assert.equal(exposureChange(400, 200, 1), 2)
+  assert.equal(exposureChange(400, 800, 1), 0)
+  assert.equal(exposureChange(400, 320, -0.3), 0)
+})

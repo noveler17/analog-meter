@@ -1,4 +1,4 @@
-import { validExpiry } from '../lib/film.ts'
+import { restoreRating } from '../lib/film.ts'
 import { restoreGear, scales, standardGear, type Gear } from '../lib/gear.ts'
 import { snapEC, snapISO } from '../lib/exposure-engine.ts'
 import { F_STOP_VALUES, SHUTTER_VALUES, FOCAL_ZOOM_MAX } from '../tokens.ts'
@@ -25,6 +25,7 @@ export function restorePresets(data: unknown, mainMm: number): Preset[] {
     if (!p || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string' ||
         !Number.isFinite(p.iso) || p.iso <= 0 || !Number.isFinite(p.ec)) continue
 
+    const iso = snapISO(p.iso)
     const gear = p.gear ? restoreGear(p.gear) : undefined
     const { f, ss } = priorities(p.priorityF, p.prioritySS, gear)
     const mm = Number.isFinite(p.focalLength35mm) && p.focalLength35mm > 0
@@ -37,8 +38,8 @@ export function restorePresets(data: unknown, mainMm: number): Preset[] {
       ...(Number.isInteger(p.selectedZone) && p.selectedZone >= 3 && p.selectedZone <= 7
         ? { selectedZone: p.selectedZone } : {}),
       name: p.name.trim() || 'Untitled',
-      iso: snapISO(p.iso),
-      ...(validExpiry(p.expiry) ? { expiry: p.expiry } : {}),
+      iso,
+      ...restoreRating(iso, p.expiry, p.manualEI),
       ec: snapEC(p.ec),
       focalLength35mm: Math.max(mainMm, Math.min(Math.round(mm), mainMm * FOCAL_ZOOM_MAX)),
       priorityF: f,
@@ -63,12 +64,12 @@ export function sameGear(a: Gear, b: Gear) {
   return (Object.keys(standardGear) as (keyof Gear)[]).every(key => a[key] === b[key])
 }
 
-type ShootingSettings = Pick<Preset, 'expiry' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' |
+type ShootingSettings = Pick<Preset, 'manualEI' | 'expiry' | 'iso' | 'ec' | 'focalLength35mm' | 'priorityF' | 'prioritySS' |
   'zoneSysEnabled' | 'selectedZone'> & { gear: Gear }
 
 export function presetLabel(preset: Preset | undefined, state: ShootingSettings, edited = '(edited)') {
   if (!preset) return undefined
-  const current = preset.iso === state.iso && preset.expiry === state.expiry && preset.ec === state.ec &&
+  const current = preset.iso === state.iso && preset.manualEI === state.manualEI && preset.expiry === state.expiry && preset.ec === state.ec &&
     preset.focalLength35mm === state.focalLength35mm &&
     (preset.zoneSysEnabled === undefined || preset.zoneSysEnabled === state.zoneSysEnabled) &&
     (preset.selectedZone === undefined || preset.selectedZone === state.selectedZone) &&

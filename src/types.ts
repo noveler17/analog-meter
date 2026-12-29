@@ -123,6 +123,7 @@ export interface Preset {
   name: string
   iso: ISO
   expiry?: string
+  manualEI?: number
   ec: EC
   /** 35mm 환산 초점 거리. v2부터 정식 필드. */
   focalLength35mm: FocalLength35mm
