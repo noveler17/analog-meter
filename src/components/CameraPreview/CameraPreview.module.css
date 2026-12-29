@@ -34,36 +34,28 @@
   gap: 12px;
 }
 .status {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  background: rgb(0 0 0 / 80%);
-  color: white;
-  padding: 8px;
+  text-align: center;
+  font: 600 clamp(11px, 3.6cqw, 14px)/1.18 var(--font-sans);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  max-height: 100%;
+  overflow-y: auto;
   border-radius: 6px;
-  font: 13px var(--font-mono);
-  pointer-events: none;
 }
-.status[data-held=true],
-.compare[aria-pressed=true] {
-  color: #101a15;
-  background: var(--signal);
-  font-weight: 700;
-}
+.status[data-held=true] { color: var(--green); }
+[data-history] .status { background: var(--history); color: #211d10; }
 .tools {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: var(--dial-height);
 }
 .tools > :last-child { flex: 1; min-width: 0; }
 .pattern {
   display: flex;
   width: min(34%, 154px);
-  min-width: 94px;
-  padding: 3px;
+  min-width: 106px;
+  padding: 0;
   background: var(--gray-900);
   border-radius: 12px;
 }
@@ -74,58 +66,17 @@
   box-shadow: 0 1px 3px #0818101a;
   border-radius: 9px;
 }
-.direction {
-  position: absolute;
-  top: 6px;
-  left: 4px;
-  padding: 0 4px;
-  color: white;
-}
 .direction span {
   display: flex;
+  flex-direction: column-reverse;
   align-items: center;
-  gap: 5px;
-  background: #0c1c18eb;
-  border: 1px solid rgb(255 255 255 / 60%);
-  font: 600 13px var(--font-sans);
-  padding: 0 9px;
-  height: 38px;
-  border-radius: 7px;
+  gap: 4px;
 }
-.direction i { width: 18px; height: 12px; border: 2px solid; border-radius: 2px; }
-.direction [data-portrait=true] { width: 12px; height: 18px; }
-@media (max-height:700px) {
-  .pattern { padding-block: 0; }
-}
-@media (max-width:390px), (orientation:landscape) and (max-width:740px) {
-  .tools { gap: 4px; }
-  .pattern { width: 34%; }
-  .pattern button { font-size: 12px; }
-}
-@container (max-width:300px) {
-  .direction span { font-size: 11px; padding: 0 4px; gap: 3px; }
-  .direction i { display: none; }
-  .direction svg { width: 14px; }
-  .preview .resume { font-size: 11px; padding-inline: 4px; }
-}
-@media (max-height: 740px) {
-  .status { bottom: 4px; padding: 5px; font-size: 12px; }
-  .errorOverlay { padding: 4px; gap: 4px; }
-}
-.compare,
-.resume {
-  position: absolute;
-  top: 8px;
-  color: white;
-  background: rgb(0 0 0 / 80%);
-  border: 1px solid var(--signal);
-  padding: 0 12px;
-  border-radius: 6px;
-  font: 600 12px var(--font-mono);
-}
-.compare { left: 8px; }
 .compare[aria-pressed=true] { text-decoration: underline; text-underline-offset: 4px; }
-.resume { right: 8px; }
+@container (max-width: 335px) {
+  .pattern button { font-size: 12px; padding-inline: 0; }
+  .pattern button:lang(en):first-child { flex: 1.25; }
+}
 .frozen {
   position: absolute;
   inset: 0;
@@ -147,94 +98,7 @@
   height: 100%;
 }
 
-@media (orientation: landscape) and (min-width: 480px) and (max-width: 540px) {
-  .preview button { padding-inline: 5px; }
-}
-
-@media (max-width: 479px) and (max-height: 500px) {
-  .preview { min-height: 88px; }
-  .compare, .resume { top: 4px; }
-}
-/* Reserve 5 full touch targets for the zone scale. */
-@container (max-width: 354px) {
-  .tools { gap: 4px; }
-  .pattern { width: calc(100% - 224px); min-width: 88px; padding: 0; }
-  .pattern button { font-size: 12px; padding-inline: 0; }
-}
-@container (max-width: 335px) {
-  .pattern button { font-size: 11px; }
-  .pattern button:lang(en):first-child { flex: 1.25; letter-spacing: -.35px; }
-}
-@container (max-width: 311px) {
-  .tools { flex-direction: column; flex-shrink: 0; }
-  .tools > :last-child { width: 100%; flex: none; }
-  .pattern { width: 100%; }
-  .pattern button { font-size: 13px; }
-}
-
-.shooting {
-  order: 1;
-  display: flex;
-  align-items: stretch;
-  gap: var(--panel-gap);
-}
-.shooting > div { flex: 1; }
-.shooting > button {
-  width: 38%;
-  padding-inline: 4px;
-  font-size: 14px;
-  line-height: 1.15;
-}
-.preview[data-review=true] .status { background: var(--history); }
 .preview[data-review=true] .video { filter: brightness(.35); }
-@container (max-width: 300px) {
-  .shooting > button { font-size: 12px; }
-}
-/* Keep the capture action on the scene side, close to the thumb. */
-@media (orientation: portrait) and (max-width: 599px) and (min-height: 660px) {
-  .shooting { display: contents; }
-  .shooting > div { flex: none; }
-  .shooting > button { order: 1; width: 100%; min-height: 46px; }
-}
-
-.sourceMenu { position: relative; }
-.sourceMenu summary {
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  list-style: none;
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.sourceMenu summary::-webkit-details-marker { display: none; }
-.sourceMenu > div {
-  position: absolute;
-  z-index: 3;
-  top: 100%;
-  left: 0;
-  min-width: 216px;
-  border: 1px solid var(--gray-500);
-  background: var(--surface);
-  box-shadow: 0 6px 20px #0004;
-  border-radius: 12px;
-}
-[data-shooting] .guideBox {
-  box-shadow: 0 0 0 1px #000b, inset 0 0 0 1px #0009, 0 0 0 100vmax #0006;
-}
-[data-shooting] + main .status {
-  position: static;
-  transform: none;
-  text-align: center;
-  padding: 2px;
-  font: 600 14px/1.3 var(--font-sans);
-  white-space: normal;
-  text-wrap: balance;
-  color: var(--white);
-  background: transparent;
-}
-[data-shooting] + main .status[data-held=true] { background: var(--green-glow); color: var(--green); }
-[data-shooting][data-history] + main .status { background: var(--history); color: #211d10; }
 .stats {
   display: grid;
   grid-column: 1/-1;
@@ -257,7 +121,7 @@
 }
 .stats span:last-child::before { border-style: dashed; }
 .tone { font-weight: 550; font-size: 14px; padding: 4px; text-align: center; text-wrap: balance; }
-:is([data-shooting] + main, [data-split][data-shooting]) .tools > :last-child {
+.tools > :last-child {
   display: flex;
   align-items: center; justify-content: center;
   background: var(--surface);
@@ -265,13 +129,11 @@
   height: var(--dial-height);
   min-width: 0;
 }
-[data-shooting] + main .tools { gap: 8px; }
-[data-shooting] + main .pattern { width: 32%; min-width: 106px; }
-[data-shooting] + main .pattern button { font-size: 14px; }
 .dock {
-  --size: clamp(60px, 9.7dvh, 82px);
+  flex: none;
+  --size: clamp(48px, 9.7dvh, 82px);
   display: grid;
-  grid-template-columns: 1fr var(--size) 1fr;
+  grid-template-columns: minmax(0,1fr) var(--size) minmax(0,1fr);
   gap: clamp(10px, 5vw, 20px);
   align-items: center;
   padding: 5px 3px;
@@ -297,7 +159,6 @@
 .shutter:focus-visible { box-shadow: inset 0 0 0 3px var(--bg); }
 .shutter:active { background: var(--history); color: #132315; }
 .dock :is(.resume,.compare,.direction) {
-  position: static;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -312,21 +173,19 @@
   padding: 0 2px;
 }
 .dock svg { color: var(--green); }
-.dock .direction span { flex-direction: column-reverse; justify-content: center; background: none; border: none; padding: 0; font-size: 14px; }
-.dock .direction i, .dock button:disabled svg { display: none; }
+.dock button:disabled svg { display: none; }
 .dock button:disabled { color: var(--gray-300); background: transparent; }
 .dock .compare[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--green); color: var(--green); }
 @media(max-width:360px),(max-height:680px) {
   .dock { gap: 10px; }
   .dock .shutter { font-size: 12px; }
   .dock .direction span, .dock .resume, .dock .compare, .stats { font-size: 12px; }
-  [data-shooting] + main .pattern button { font-size: 12px; }
-  [data-shooting] + main .status { font-size: 12px; }
 }
 
-[data-split][data-shooting] .tools { flex-direction: row; gap: 8px; }
-[data-split][data-shooting] .tools > :last-child { flex: 1; width: auto; }
-[data-split][data-shooting] .pattern { width: 34%; min-width: 106px; }
-[data-split] + main .dock { margin-top: auto; flex: none; --size: clamp(70px, 12dvh, 82px); gap: 9px; }
-[data-split] + main .dock .shutter { font-size: 14px; }
-[data-split] + main .dock .shutter:lang(en) { font-size: 11px; }
+.reserved { flex: 0 0 calc(2 * var(--dial-height) + var(--panel-gap)); }
+
+@container work (width < 300px) {
+  .dock { gap: 5px; --size: clamp(60px, 9dvh, 74px); }
+  .dock :is(.direction span, .resume, .compare) { font-size: 12px; }
+  .dock svg { display: none; }
+}

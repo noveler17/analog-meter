@@ -11,7 +11,7 @@ export type MeterTab = typeof tabs[number]
 interface Props {
   tab: MeterTab
   latestId?: number
-  pending?: boolean
+  dock?: ReactNode
   keepMeter?: boolean
   setupRequest?: number
   error?: string
@@ -24,9 +24,7 @@ interface Props {
 
 export function MeterTabs(props: Props) {
   const { t } = useLocale()
-  // A preset dialog keeps the rest of the app inert until it unmounts.
-  // The camera uses settings as a placeholder while waiting for its first frame.
-  const visibleTab = props.pending ? undefined : props.tab
+  const visibleTab = props.tab
   const previous = useRef(visibleTab)
   useLayoutEffect(() => {
     if (previous.current === 'settings' && visibleTab === 'meterTab') {
@@ -47,19 +45,18 @@ export function MeterTabs(props: Props) {
     if (settings.current) settings.current.scrollTop = 0
   }, [props.error, props.setupRequest])
   return (
-    <main className={styles.panel} onKeyDown={event => {
+    <main className={styles.panel} data-dock={!!props.dock || undefined} onKeyDown={event => {
       if (event.key === 'Escape' && props.tab === 'settings' && event.target instanceof Element && !event.target.closest('dialog')) {
         props.cancelSettings?.()
       }
     }}>
-      {props.pending && <p className={styles.pending}>{t.liveWaiting}</p>}
-      {!props.pending && <div role="tablist" aria-label={t.tools} className={styles.tabs}>
+      <div role="tablist" aria-label={t.tools} className={styles.tabs}>
         {tabs.map((id, i) => (
           <button key={id} id={'tab-' + id} role="tab" aria-selected={id === props.tab}
             aria-label={id === 'log' ? t.log : undefined}
             aria-controls={'panel-' + id} tabIndex={id === props.tab ? 0 : -1}
             onClick={() => {
-              if (id === 'settings' && props.tab === id) settings.current?.scrollTo(0, 0)
+              if (id === 'settings' && props.tab === id && settings.current) settings.current.scrollTop = 0
               props.select(id)
             }}
             onKeyDown={event => {
@@ -71,20 +68,21 @@ export function MeterTabs(props: Props) {
             {t[id]}
           </button>
         ))}
-      </div>}
+      </div>
       {tabs.map(id => (
         <section key={id} id={'panel-' + id} role="tabpanel" aria-labelledby={'tab-' + id}
           ref={id === 'settings' ? settings : id === 'log' ? history : undefined}
           onScroll={id === 'log' ? event => {
             if (!event.currentTarget.hidden) logPosition.current = event.currentTarget.scrollTop
           } : undefined}
-          hidden={props.pending || props.tab !== id}
+          hidden={props.tab !== id}
           className={styles[id]}>
           {/* Keep drafts mounted. Recreate the results list when it has a measurable width. */}
-          {(id === 'settings' || (!props.pending && id === props.tab) ||
+          {(id === 'settings' || id === props.tab ||
             (id === 'meterTab' && props.keepMeter)) && props[id]}
         </section>
       ))}
+      {props.dock}
     </main>
   )
 }

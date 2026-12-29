@@ -83,4 +83,4 @@
   .dialItem span { transform: none; }
 }
 
-[data-shooting] + main .dialItem span { opacity: max(.72, calc(1 - .16 * var(--distance))); }
+[data-meter] .dialItem span { opacity: max(.72, calc(1 - .16 * var(--distance))); }

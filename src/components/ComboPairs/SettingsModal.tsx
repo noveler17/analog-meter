@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { languages, preference, type Preference } from '../../i18n/language'
 import { useLocale } from '../../i18n/context'
 import { meteringSpeed, type Film } from '../../lib/film'
@@ -16,6 +17,7 @@ import styles from './SettingsModal.module.css'
 const GITHUB_ISSUES_URL = 'https://github.com/noveler17/analog-meter/issues'
 
 export interface InlineSetup {
+  filmSlot: HTMLDivElement | null
   render: (apply: () => Conditions, changed: boolean) => ReactNode
   onDirty: (dirty: boolean) => void
   spot?: boolean
@@ -175,7 +177,9 @@ function SettingsForm({
   return (
     <>
       <div className={styles.quick}>
-        <FilmButton ec={inline.spot ? 0 : state.ec} film={film} onSelect={setFilm} />
+        {inline.filmSlot && createPortal(
+          <FilmButton ec={inline.spot ? 0 : state.ec} film={film} onSelect={setFilm} />, inline.filmSlot
+        )}
         {ndControl}
       </div>
       {!inline.editing && <div className={styles.equipment}>{equipment}</div>}

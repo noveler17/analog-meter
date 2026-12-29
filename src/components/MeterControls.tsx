@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
 import { useLocale } from '../i18n/context'
+import type { ReactNode } from 'react'
 import { useAppState } from '../state/context'
 import type { Review } from '../state/useRecall'
-import { ZONE_ROMAN, type ZoneIndex } from '../types'
+import type { ZoneIndex } from '../types'
 import { ComboPairsList } from './ComboPairs/ComboPairsList'
 import { ECDial } from './Dials/ECDial'
 import { FilmButton } from './FilmSpeed'
@@ -39,23 +39,28 @@ function Compensation({ review }: { review?: Review }) {
   return <ECDial value={area && 'ec' in area ? area.ec : state.ec} onChange={review?.setEC ?? state.setEC} />
 }
 
-export function CameraAdjustment({ review, zoneBar }: { review?: Review; zoneBar?: ReactNode }) {
+export function MeterAdjustment({ review, zoneBar }: { review?: Review; zoneBar?: ReactNode }) {
   return <div className={panel.lower}>{zoneBar ?? <Compensation review={review} />}</div>
 }
 
-export function MeterControls({ review, zone, header }: {
+export function MeterControls({ review, zone, source, status, settings, setFilmSlot }: {
   review?: Review
   zone?: ZoneIndex
-  header?: ReactNode
+  source: ReactNode
+  status?: ReactNode
+  settings: boolean
+  setFilmSlot: (slot: HTMLDivElement | null) => void
 }) {
-  const { t } = useLocale()
   const state = useAppState()
   const area = review?.capture.area
   const ec = zone !== undefined ? 0 : area && 'ec' in area ? area.ec : state.ec
   return (
-    <footer className={panel.actions}>
-      {header ?? (zone ? <small>{t.zone} {ZONE_ROMAN[zone]} ({zone - 5} EV)<br/>{t.pausedEC}</small> : <Compensation review={review} />)}
-      <FilmButton ec={ec} film={review?.film ?? review?.capture} capturedEI={review?.capture.ei} onSelect={review?.setFilm} />
-    </footer>
+    <header className={panel.actions}>
+      {source}
+      {status ?? <span />}
+      <div className={panel.film} ref={setFilmSlot}>
+        {!settings && <FilmButton ec={ec} film={review?.film ?? review?.capture} capturedEI={review?.capture.ei} onSelect={review?.setFilm} />}
+      </div>
+    </header>
   )
 }

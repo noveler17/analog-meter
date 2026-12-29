@@ -1,18 +1,32 @@
+/* The container's content box excludes the safe area in both input modes. */
+.viewport {
+  container: meter / size;
+  height: 100dvh;
+  padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
 .app {
-  --panel-gap: 8px;
-  --dial-height: 54px;
+  --panel-gap: clamp(4px, 1dvh - 2px, 10px);
+  --dial-height: clamp(44px, 6.4dvh, 54px);
+  --work: clamp(144px, (100cqh - 206px) * .4, 316px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(360px, 1fr) clamp(244px, 31dvh, 324px);
-  height: 100dvh;
-  max-width: 620px;
+  grid-template-rows: minmax(0, 1fr) min(62%, var(--work) + 46px + var(--panel-gap));
+  height: 100%;
+  max-width: 1260px;
   margin: auto;
   color: var(--white);
   font: 14px var(--font-sans);
-  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   gap: var(--panel-gap);
-  overflow: auto;
+}
+.leftPanel { container-type: size; overflow: auto; }
+@container meter (min-width: calc(max(440px, 27.5rem) + 16px)) {
+  .app {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    grid-template-rows: minmax(0,1fr);
+    column-gap: 16px;
+  }
+  .app[data-hand=left] .leftPanel { order: 1; }
 }
 .leftPanel,
 .manual {
@@ -25,17 +39,17 @@
 .modes {
   flex: 1;
   display: flex;
-  padding: 3px;
+  padding: 0;
   background: var(--gray-900);
   border-radius: 12px;
 }
 .modes button {
-  flex: 1;
+  flex: auto;
   color: var(--gray-300);
   font-weight: 600;
   border-radius: 9px;
   padding: 0;
-  font-size: clamp(12px, 3.6vw, 14px);
+  font-size: clamp(12px, 3.6cqw, 14px);
 }
 .modes [aria-pressed='true'] {
   background: var(--gray-800);
@@ -51,7 +65,9 @@
 .manual svg {
   font-family: var(--font-mono);
   width: 100%;
-  max-height: min(100% - 56px, 42dvh);
+  max-width: 340px;
+  min-height: 84px;
+  max-height: min(100% - 56px, 158px);
 }
 .adjust {
   display: flex;
@@ -87,69 +103,12 @@
   text-align: center;
   color: var(--gray-300);
 }
-@media (max-height: 830px) {
-  .app {
-    --panel-gap: 6px;
-    grid-template-rows: minmax(328px, 1fr) 244px;
-    padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
-  }
-}
-@media (max-height: 740px) {
-  .app {
-    --dial-height: var(--touch-target);
-    grid-template-rows: minmax(320px, 1fr) 232px;
-  }
-}
-@media (max-height: 640px) {
-  .app {
-    --panel-gap: 4px;
-    grid-template-rows: minmax(306px, 1fr) 228px;
-    padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom));
-  }
-
-  .modes { padding: 0; }
-  .leftPanel small { font-size: 11px; }
-}
-@media (min-width: 720px), (min-width: 600px) and (min-aspect-ratio: 3/4),
-  (orientation: landscape) and (min-width: 480px) {
-  .app {
-    max-width: 1260px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr);
-    padding-inline: max(12px, env(safe-area-inset-left), 3vw) max(12px, env(safe-area-inset-right), 3vw);
-    column-gap: clamp(12px, 4vw, 56px);
-  }
-  .leftPanel { overflow: auto; }
-}
-@media (orientation: landscape) and (max-height: 640px) {
-  .app {
-    column-gap: 12px;
-    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
-  }
-}
-
-/* Reserve both lines in the narrow landscape panel across metering modes. */
-@media (orientation: landscape) and (min-width: 480px) and (max-width: 700px) {
-  .leftPanel > small {
-    line-height: 1.25;
-    min-height: 2.5em;
-    display: grid;
-    place-items: center;
-  }
-}
-
 .source {
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
 }
-@media (orientation: landscape) and (min-width: 480px) and (max-width: 560px) {
-  .source { gap: 4px; }
-  .modes { padding: 0; }
-  .modes button { font-size: 11px; }
-}
-.manual svg { min-height: 0; }
 /* Reserve the same lines for either hint, even when only one wraps. */
 .manualHint { display: grid; }
 .manualHint span { grid-area: 1 / 1; }
@@ -160,72 +119,25 @@
   line-height: 1.5;
   font-size: 15px;
 }
-@media (max-height: 390px) and (orientation: landscape) {
+@container (height < 430px) {
   .manual { gap: 4px; }
-  .manual small { line-height: 1.2; font-size: 11px; }
-}
-
-@media (max-width: 479px) and (max-height: 500px) {
-  .app {
-    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
-    grid-template-rows: minmax(262px, calc(100dvh - 70px)) 230px;
-    scroll-padding-bottom: 10px;
-  }
-  .manual { gap: 4px; }
-  .manual small { font-size: 13px; }
-}
-
-.app[data-meter] {
-  grid-template-rows: minmax(198px, 1fr) clamp(302px, 38dvh, 348px);
-  --dial-height: 46px;
-  --panel-gap: 8px;
-  padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-}
-.app[data-meter] .leftPanel { container-type: size; }
-@media (min-width: 720px), (min-width: 600px) and (min-aspect-ratio: 3/4),
-  (orientation: landscape) and (min-width: 480px) {
-  .app[data-meter] { grid-template-rows: minmax(0, 1fr); }
-}
-@media (max-height:700px) {
-  .app[data-meter] { --panel-gap: 4px; --dial-height: 44px; padding: max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
-}
-@media (max-height:500px) and (max-width:479px) {
-  .app[data-meter] { grid-template-rows: 184px 302px; }
-}
-@media (max-width: 335px) {
-  .app[data-meter] {
-    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
-  }
-}
-
-/* Keep the arc usable when the controls share a short display. */
-@container (height < 360px) {
-  .manual { gap: 4px; }
-  .manual small { font-size: 12px; line-height: 1.25; }
-  .manual small:last-child { display: none; }
-}
-@container (height < 275px) {
-  .manual svg { max-height: calc(100% - 48px); }
   .manual small { display: none; }
 }
+.manual { min-height: 136px; }
 
-/* The single-column camera sizes the preview from the space above the controls. */
-.app[data-meter]:has([data-phone]) {
-  --dial-height: clamp(44px, 6.4dvh, 54px);
-  --panel-gap: clamp(4px, 1dvh, 8px);
-  padding-block: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
+/* Subtract the physical gap from the space tested by the meter query.
+   Equal inner widths keep input and output on opposite sides of the fold. */
+@media (horizontal-viewport-segments: 2) {
+  .viewport {
+    --hinge: max(0px, env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px));
+    --inset: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+    padding-inline: calc(var(--inset) + var(--hinge) / 2);
+  }
+  @container meter (min-width: calc(max(440px, 27.5rem) + 16px)) {
+    .app {
+      margin-inline: calc(-.5 * var(--hinge));
+      max-width: none;
+      column-gap: calc(16px + var(--hinge));
+    }
+  }
 }
-@media(max-height:700px) {
-  .app[data-meter]:has([data-phone]) { --panel-gap: 4px; }
-}
-.app[data-meter]:has([data-shooting]) { grid-template-rows: minmax(110px, 1fr) auto; }
-
-.app[data-meter]:has([data-split]) {
-  --dial-height: clamp(46px, 7.4dvh, 54px);
-  --panel-gap: clamp(6px, 1.35dvh, 12px);
-  column-gap: 20px;
-  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-    max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-}
-.leftPanel[data-split=left] { order: 1; }

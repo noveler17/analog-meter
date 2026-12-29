@@ -233,30 +233,7 @@
 .groups .modalGroup { min-inline-size: 0; }
 [role=tabpanel] .presets button { padding-inline: 8px; }
 
-.quick {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: end;
-  gap: 10px;
-}
-.quick > button {
-  position: relative;
-  padding-inline: 8px;
-  border: 1px solid var(--gray-700);
-  background: var(--gray-800);
-  border-radius: 6px;
-}
-.quick > button span {
-  position: absolute;
-  bottom: calc(100% + 5px);
-  left: 0;
-  font-size: 13px;
-}
 .quick select { font-weight: 600; }
-@media (orientation: landscape) and (max-width: 600px) {
-  .quick { gap: 6px; }
-  .quick select, .quick > button { font-size: 13px; padding-left: 5px; }
-}
 .groups + footer[data-ready=true] {
   position: sticky;
   bottom: 0;

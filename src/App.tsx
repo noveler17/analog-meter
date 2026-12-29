@@ -1,5 +1,5 @@
 import type { Conditions } from './state/appState'
-import { MeterControls, RecalledPairs } from './components/MeterControls'
+import { MeterAdjustment, MeterControls, RecalledPairs } from './components/MeterControls'
 import { useRecall } from './state/useRecall'
 import { useManualHistory } from './state/useManualHistory'
 import type { Gear } from './lib/gear'
@@ -47,6 +47,9 @@ function AppShell() {
   const state = useAppState()
   const [session, setSession] = useState(restoreSession)
   const { mode, ev: manual, selections } = session
+  const [tab, setTab] = useState<MeterTab>('meterTab')
+  const [filmSlot, setFilmSlot] = useState<HTMLDivElement | null>(null)
+  const layout = { tab, setTab, filmSlot, setFilmSlot }
   const camera = mode === 'camera'
   const choice = selections[mode]
   const selection = choice?.hold === state.gear.hold ? choice.value : null
@@ -150,29 +153,29 @@ function AppShell() {
     />
   )
 
-  if (camera) return (
-    <div className={styles.app} data-meter>
-      <CameraPreview current={reading} onRead={receiveReading} record={record}
-        source={source} log={log} clearSelection={() => setSelection(null)}>
-        {combinationsPanel}
-      </CameraPreview>
-    </div>
-  )
-
   const capture: Omit<Snapshot, 'id'> & { ev: number } = {
     iso: state.iso, expiry: state.expiry, ei: state.expiry || state.manualEI ? state.ei : undefined, ev: manual, source: 'manual',
     gear: state.gear, nd: state.gear.nd, area: { ec: state.ec }, stops: 0,
     pair: activePair(pairs, selection, state.gear.hold),
   }
   return (
-    <div className={styles.app} data-meter>
-      <ManualPanel log={manualLog} capture={capture} source={source} clearSelection={() => setSelection(null)}
-        change={ev => setSession(prev => ({ ...prev, ev }))}>{combinationsPanel}</ManualPanel>
+    <div className={styles.viewport}>
+      <div className={styles.app} data-meter data-hand={state.leftHand ? 'left' : 'right'}>
+        {camera ? <CameraPreview {...layout} current={reading} onRead={receiveReading} record={record}
+          source={source} log={log} clearSelection={() => setSelection(null)}>
+          {combinationsPanel}
+        </CameraPreview> : <ManualPanel {...layout} log={manualLog} capture={capture} source={source} clearSelection={() => setSelection(null)}
+          change={ev => setSession(prev => ({ ...prev, ev }))}>{combinationsPanel}</ManualPanel>}
+      </div>
     </div>
   )
 }
 
-function ManualPanel({ log, source, capture, change, clearSelection, children }: {
+function ManualPanel({ tab, setTab, filmSlot, setFilmSlot, log, source, capture, change, clearSelection, children }: {
+  tab: MeterTab
+  setTab: (tab: MeterTab) => void
+  filmSlot: HTMLDivElement | null
+  setFilmSlot: (slot: HTMLDivElement | null) => void
   log: ReturnType<typeof useMeterLog>
   source: React.ReactNode
   capture: Omit<Snapshot, 'id'> & { ev: number }
@@ -181,7 +184,6 @@ function ManualPanel({ log, source, capture, change, clearSelection, children }:
   children: React.ReactNode
 }) {
   const { t } = useLocale()
-  const [tab, setTab] = useState<MeterTab>('meterTab')
   const { flush, setDragging } = useManualHistory(capture, log.update)
   const { review, recall } = useRecall(log)
   const restore = useRef<number>()
@@ -204,14 +206,15 @@ function ManualPanel({ log, source, capture, change, clearSelection, children }:
   return (
     <>
       <section className={styles.leftPanel}>
-        {source}
+        <MeterControls review={review} source={source} settings={tab === 'settings'} setFilmSlot={setFilmSlot} />
         <ManualMeter value={review?.capture.ev ?? capture.ev} change={review?.setEV ?? change} setDragging={setDragging}
           summary={review?.label} dismiss={() => recall()} />
+        <MeterAdjustment review={review} />
       </section>
       <MeterTabs tab={tab} select={select} latestId={log.rows[0]?.id}
         setupRequest={version} cancelSettings={finish}
         settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
-          inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
+          inline={{ filmSlot: tab === 'settings' ? filmSlot : null, onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
         log={<MeterLog manual log={log} restore={restore} open={id => {
           recall(id)
           select('meterTab')
@@ -223,7 +226,6 @@ function ManualPanel({ log, source, capture, change, clearSelection, children }:
           </div>
         ) : <>
           {review ? <RecalledPairs review={review} /> : children}
-          <MeterControls review={review} />
         </>} />
     </>
   )

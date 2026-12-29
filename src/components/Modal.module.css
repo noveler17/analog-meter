@@ -159,13 +159,10 @@
 }
 
 /* Put the whole dialog beside the central gutter when two panes fit. */
-@media (min-width: 600px) and (min-aspect-ratio: 3/4) and (max-aspect-ratio: 3/2) {
+@container meter (min-width: calc(35rem + 20px)) {
   .modal {
     width: min(360px, 50vw - 32px);
     margin-left: max(50vw + 16px, 75vw - 180px);
   }
-}
-
-body:has([data-split=left]) .modal {
-  margin-left: max(16px, 25vw - 180px);
+  [data-hand=left] .modal { margin-left: max(16px, 25vw - 180px); }
 }

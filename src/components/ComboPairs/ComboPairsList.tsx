@@ -1,4 +1,3 @@
-import { useCameraLayout } from '../CameraPreview/useCameraLayout'
 import { ControlIcon } from '../ControlIcon'
 import { useLocale } from '../../i18n/context'
 import { ExposureTimer } from '../ExposureTimer'
@@ -34,8 +33,18 @@ export function ComboPairsList({
 }: ComboPairsListProps) {
   const { t } = useLocale()
   const state = useAppState()
-  const portrait = useCameraLayout() === 'portrait'
-  const compact = camera && portrait
+  const section = useRef<HTMLElement>(null)
+  const [compact, setCompact] = useState(false)
+  useLayoutEffect(() => {
+    const area = section.current!.parentElement!
+    // Observe the allocated result area, never the list whose expansion we control.
+    // Reserve a 48px readout, up to 44px of metadata and one 44px pair.
+    const measure = () => setCompact(area.clientHeight < 136)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [])
   const [open, setOpen] = useState(false)
   const expanded = !compact || open
   const toggle = useRef<HTMLButtonElement>(null)
@@ -55,16 +64,19 @@ export function ComboPairsList({
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list || !expanded) return
-    const item = list.children[activeIndex] as HTMLLIElement
     const reveal = () => {
-      list.scrollLeft = item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2
-      list.scrollTop = item.offsetTop - (list.clientHeight - item.offsetHeight) / 2
+      if (!list.clientHeight) return
+      // Allocate whole rows, including when an even number fits around the selection.
+      const rows = Math.max(1, Math.floor(list.clientHeight / 44))
+      list.style.setProperty('--rows', String(rows))
+      const first = list.children[Math.max(0, activeIndex - Math.floor(rows / 2))] as HTMLLIElement
+      list.scrollTop = first.offsetTop
     }
     reveal()
     const observer = new ResizeObserver(reveal)
     observer.observe(list)
     return () => observer.disconnect()
-  }, [activeIndex, active?.aperture, expanded])
+  }, [activeIndex, active?.aperture, expanded, compact])
 
   function hold(next: 'aperture' | 'shutter') {
     if (compact) setOpen(true)
@@ -75,13 +87,12 @@ export function ComboPairsList({
     state.setPriority(priorityF, prioritySS, { ...gear, hold: next })
   }
 
-  let caption = !compact && !saved && camera && state.ei !== 100
-    ? (state.ei === state.iso ? 'ISO ' : 'EI ') + state.ei : ''
+  let caption = ''
   if (!saved && (priorityF || prioritySS) && !hasMatch) caption = t.noPriority
   if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' ' + t.rangeError
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
-    <section className={styles.comboSection} data-compact={compact || undefined}
+    <section ref={section} className={styles.comboSection} data-compact={compact || undefined}
       onKeyDown={event => {
         if (compact && open && event.key === 'Escape') {
           setOpen(false)
@@ -95,8 +106,7 @@ export function ComboPairsList({
               onClick={() => hold('aperture')}>
               <small>
                 {!byTime && <ControlIcon name="lock" size={14} />}
-                <span>{byTime ? t.aperture : t.lockAperture}</span>
-                <span>{t.aperture}</span>
+                {t.aperture}
               </small>
               {active.apertureLabel}
             </button>
@@ -106,8 +116,7 @@ export function ComboPairsList({
               onClick={() => hold('shutter')}>
               <small>
                 {byTime && <ControlIcon name="lock" size={14} />}
-                <span>{byTime ? t.lockShutter : t.shutterSeconds}</span>
-                <span>{t.shutter}</span>
+                {t.shutter}
               </small>
               {active.shutterLabel}
             </button>
