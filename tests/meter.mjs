@@ -3335,27 +3335,46 @@ test('browsing expands content without moving or activating the viewfinder or ma
   const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const tabs = page.getByRole('tablist')
   const panel = page.getByRole('tabpanel')
-  for (const mode of ['Manual EV', 'Camera']) {
-    const camera = mode === 'Camera'
+  const zone = page.getByRole('group', { name: 'Target zone' })
+  const steps = page.getByRole('button', { name: /^(Decrease|Increase) by a third/ })
+  for (const mode of ['Manual EV', 'Camera', 'Spot']) {
+    const camera = mode !== 'Manual EV'
     await click(new RegExp('^'+mode+'$'))
-    if (camera) await page.getByText(/^Live .*EV/).waitFor()
+    if (mode === 'Camera') await page.getByText(/^Live .*EV/).waitFor()
     const view = page.locator(camera ? 'video' : 'svg[aria-valuenow]')
     for (const [width,height] of [[402,716],[320,568],[480,320],[656,728]]) {
       await page.setViewportSize({ width,height })
       await settle()
+      const scenario = mode + ' ' + width + '×' + height
+      if (!camera) assert.equal(await steps.count(), 2, scenario)
+      assert.equal(await zone.isVisible(), mode === 'Spot', scenario)
       const box = await view.boundingBox()
       const original = await tabs.boundingBox()
       const exposure = await panel.boundingBox()
+      const firstTool = await (camera ? page.locator('[data-shutter]') : steps.first()).boundingBox()
+      const pairs = await panel.getByRole('radiogroup').boundingBox()
       const value = await view.getAttribute('aria-valuenow')
       for (const name of ['Settings','Log']) {
         await click(new RegExp('^'+name+'$'))
         await settle()
+        assert(await page.getByRole('tabpanel', { name, exact: true }).isVisible(), scenario + ' ' + name)
         assert.deepEqual(await tabs.boundingBox(),original)
         assert.deepEqual(await view.boundingBox(),box)
         assert.equal(await page.locator('[data-shutter]:visible, [role=slider]:visible, main output:visible').count(),0)
+        assert.equal(await steps.count(), 0, scenario)
+        assert.equal(await zone.isVisible(), false, scenario)
+        assert.equal(await page.getByRole('group', { name: 'Metering pattern' }).isVisible(), false, scenario)
+        if (!camera) {
+          assert.equal(await view.getAttribute('role'), 'meter', scenario)
+          assert(await view.evaluate(el => el.tabIndex < 0), scenario + ' read-only dial in tab order')
+        }
         const list = await panel.boundingBox()
         assert(list.y+list.height<=original.y)
-        if (width<480) assert(list.height>exposure.height+88)
+        assert.equal(list.y + list.height, exposure.y + exposure.height, scenario)
+        if (pairs) assert(list.height > pairs.height, scenario)
+        // Stacked panels reclaim the tool rows. Side-by-side panels retain their top edge.
+        if (box.y + box.height <= exposure.y) assert(list.y <= firstTool.y, scenario)
+        else assert.equal(list.y, exposure.y, scenario)
         await page.mouse.click(box.x+box.width*.2,box.y+box.height*.2)
         assert.equal(await view.getAttribute('aria-valuenow'),value)
         assert.deepEqual(await view.boundingBox(),box)
@@ -3365,6 +3384,8 @@ test('browsing expands content without moving or activating the viewfinder or ma
       await settle()
       assert.deepEqual(await view.boundingBox(),box)
       assert.deepEqual(await panel.boundingBox(),exposure)
+      assert.equal(await zone.isVisible(), mode === 'Spot', scenario)
+      if (!camera) assert.equal(await view.getAttribute('role'), 'slider', scenario)
     }
   }
   assert.equal(await page.evaluate(()=>window.cameraRequests),1)
