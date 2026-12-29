@@ -2952,14 +2952,16 @@ test('spot marker follows the live center, held tap, resume and pattern changes'
 
 test('portrait camera has a fixed lower shutter, collapsible exposure and a temporary hold', async t => {
   const { page, button, click } = await meter(t)
-  await page.setViewportSize({ width: 390, height: 700 })
+  await page.setViewportSize({ width: 390, height: 530 })
   await page.evaluate(() => { window.allowed = true; window.metadata = { iso: 100, exposureTime: 100, fNumber: 2 } })
   await click(/^Camera$/)
   await page.getByText(/^Live .*EV/).waitFor()
   const shutter = page.locator('[data-shutter]')
   assert.equal(await shutter.count(), 1)
   const box = await shutter.boundingBox()
-  assert(Math.abs(box.x + box.width / 2 - 195) <= 1 && box.y > 520)
+  const tabsBox = await page.getByRole('tablist').boundingBox()
+  assert(Math.abs(box.x + box.width / 2 - 195) <= 1)
+  assert(box.y + box.height <= tabsBox.y && box.y > tabsBox.y - 2 * box.height)
   const toggle = page.locator('button[data-pairs]')
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
   assert.equal(await page.locator('main ul[role=radiogroup]').isVisible(), false)
@@ -3045,7 +3047,7 @@ test('foldable camera keeps the same shutter, exposure and spot comparison acros
       assert(video.x + video.width < width / 2 && Math.abs(video.width / video.height - .75) < .01)
     } else {
       assert(Math.abs(box.x + box.width / 2 - width / 2) < 1)
-      assert.equal(await page.getByRole('radiogroup').isVisible(), height >= 800)
+      assert(await page.getByRole('radiogroup').isVisible())
     }
     return box
   }
@@ -3261,4 +3263,59 @@ test('delayed permission and mode changes respect the selected workspace', async
   assert.equal(await selected(), 'Log')
   await click(/^Exposure$/)
   await page.locator('main output').waitFor()
+})
+
+test('visible viewport keeps tabs anchored while the view and list share available height', async t => {
+  const { page, click } = await meter(t, 'ko-KR', [480, 640])
+  await page.setViewportSize({ width: 402, height: 874 })
+  // Desktop WebKit does not supply iOS system insets. Emulate only the reported geometry.
+  await page.addStyleTag({ content: '[class*="viewport"] { padding-block: 62px 34px !important; }' })
+  const tabs = page.getByRole('tablist')
+  const sizes = []
+  for (const height of [812, 874, 812]) {
+    await page.evaluate(h => {
+      Object.defineProperty(window.visualViewport, 'height', { configurable: true, value: h })
+      window.visualViewport.dispatchEvent(new Event('resize'))
+    }, height)
+    await page.waitForFunction(h => document.querySelector('[role=tablist]').getBoundingClientRect().bottom === h - 34, height)
+    // Allow ResizeObserver to align the selected pair after the new layout.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const rows = await page.getByRole('radiogroup').evaluate(list => {
+      const bounds = list.getBoundingClientRect()
+      return [...list.children].filter(row => {
+        const rect = row.getBoundingClientRect()
+        return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1
+      }).map(row => row.querySelector('input').checked)
+    })
+    const selected = rows.indexOf(true)
+    assert(selected > 0 && selected < rows.length - 1, 'show both neighbors of the selected pair')
+    sizes.push(await page.evaluate(() => [
+      document.querySelector('header:has(nav)').parentElement.clientHeight,
+      document.querySelector('main [role=radiogroup]').clientHeight,
+    ]))
+    assert(await page.locator('header:has(nav)').evaluate(el => el.parentElement.scrollHeight <= el.parentElement.clientHeight))
+  }
+  assert.deepEqual(sizes[0], sizes[2])
+  assert(sizes[1].every((size, i) => size > sizes[0][i]))
+  const before = await tabs.boundingBox()
+  const output = await page.locator('main output').first().boundingBox()
+  await page.getByRole('radiogroup').evaluate(el => { el.scrollTop = el.scrollHeight })
+  assert.deepEqual(await page.locator('main output').first().boundingBox(), output)
+  assert.deepEqual(await tabs.boundingBox(), before)
+  await page.evaluate(() => { window.allowed = true; window.metadata = { iso: 100, exposureTime: 40, fNumber: 2 } })
+  await click(/^카메라$/)
+  await page.getByText(/^실시간 .*EV/).waitFor()
+  assert.deepEqual(await tabs.boundingBox(), before)
+  const preview = await page.locator('video').boundingBox()
+  const shutter = await page.locator('[data-shutter]').boundingBox()
+  await click(/^설정$/)
+  assert(await page.getByRole('tabpanel').evaluate(panel => {
+    panel.scrollTop = panel.scrollHeight
+    return panel.scrollTop > 0
+  }))
+  assert.deepEqual(await page.locator('video').boundingBox(), preview)
+  assert.deepEqual(await tabs.boundingBox(), before)
+  await click(/^기록$/)
+  assert.deepEqual(await page.locator('[data-shutter]').boundingBox(), shutter)
+  assert.deepEqual(await tabs.boundingBox(), before)
 })

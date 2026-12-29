@@ -31,8 +31,9 @@ export function ManualMeter({ value, change, summary, dismiss, setDragging }: {
 
   return (
     <div className={styles.manual}>
-      <small>{t.manualHelp}</small>
+      <div className={styles.manualHint} aria-hidden="true"><small>{t.manualHelp}</small></div>
       <svg viewBox="0 0 340 158" role="slider" tabIndex={0} aria-label={t.manualValue}
+        aria-description={summary ? t.recallHint : t.manualHelp}
         aria-valuemin={-4} aria-valuemax={20} aria-valuenow={value} aria-valuetext={value.toFixed(1) + ' EV'}
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0) return
@@ -97,6 +98,7 @@ export function ManualMeter({ value, change, summary, dismiss, setDragging }: {
           {value.toFixed(1)}
         </text>
       </svg>
+      <div className={styles.manualHint}><small>{summary ? t.recallHint : t.holdHint}</small></div>
       <div className={styles.adjust}>
         <button
           aria-label={t.decrease}
@@ -115,10 +117,6 @@ export function ManualMeter({ value, change, summary, dismiss, setDragging }: {
           +
         </button>
       </div>
-      <small className={styles.manualHint}>
-        <span aria-hidden={!!summary}>{t.holdHint}</span>
-        <span aria-hidden={!summary}>{t.recallHint}</span>
-      </small>
     </div>
   )
 }

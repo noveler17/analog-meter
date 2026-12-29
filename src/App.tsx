@@ -5,7 +5,7 @@ import { useManualHistory } from './state/useManualHistory'
 import type { Gear } from './lib/gear'
 import { logEntry } from './i18n/log'
 import { useLocale } from './i18n/context'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CameraPreview } from './components/CameraPreview/CameraPreview'
 import { MeterTabs, MeterSettings, type MeterTab } from './components/CameraPreview/MeterTabs'
 import panel from './components/CameraPreview/CameraTabs.module.css'
@@ -42,7 +42,39 @@ function restoreSession(): Session {
   }
 }
 
+// The visible viewport can be shorter than the CSS layout viewport.
+// Never infer drawable space from screen.height or count the insets here.
+function useVisibleViewport() {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const resize = () => {
+      if (viewport.scale !== 1 || viewport.offsetTop !== 0) return
+      const height = Math.min(window.innerHeight, viewport.height)
+      // Keep CSS in charge of synchronous layout during normal window resizes.
+      const root = element.parentElement
+      if (height > 0 && root) {
+        element.style.height = root.clientHeight === Math.round(height) ? '' : height + 'px'
+      }
+    }
+    resize()
+    window.addEventListener('resize', resize)
+    window.addEventListener('pageshow', resize)
+    viewport.addEventListener('resize', resize)
+    return () => {
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('pageshow', resize)
+      viewport.removeEventListener('resize', resize)
+    }
+  }, [])
+  return ref
+}
+
 function AppShell() {
+  const viewport = useVisibleViewport()
   const { t } = useLocale()
   const state = useAppState()
   const [session, setSession] = useState(restoreSession)
@@ -159,7 +191,7 @@ function AppShell() {
     pair: activePair(pairs, selection, state.gear.hold),
   }
   return (
-    <div className={styles.viewport}>
+    <div ref={viewport} className={styles.viewport}>
       <div className={styles.app} data-meter data-hand={state.leftHand ? 'left' : 'right'}>
         {camera ? <CameraPreview {...layout} current={reading} onRead={receiveReading} record={record}
           source={source} log={log} clearSelection={() => setSelection(null)}>

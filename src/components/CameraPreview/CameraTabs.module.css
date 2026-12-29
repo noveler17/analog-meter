@@ -3,7 +3,7 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) 46px;
+  grid-template-rows: minmax(0, 1fr) var(--tab-height);
   container: work / size;
   gap: var(--panel-gap);
   overflow: hidden;
@@ -80,7 +80,7 @@
   flex: none;
   grid-template-columns: clamp(118px, 36cqw, 168px) minmax(0,1fr) clamp(86px, 26cqw, 112px);
   gap: 3px;
-  height: max(48px, 3rem);
+  height: var(--header-height);
   align-items: center;
 }
 .film > button {
@@ -167,7 +167,7 @@
   .film { grid-column: 2; grid-row: 1; }
 }
 
-.panel[data-dock] { grid-template-rows: minmax(0, 1fr) auto 46px; }
+.panel[data-dock] { grid-template-rows: minmax(0, 1fr) auto var(--tab-height); }
 .panel[data-dock] .tabs { grid-row: 3; }
 
 @container work (width < 280px) {

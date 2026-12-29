@@ -9,11 +9,11 @@
 .row{display:flex;align-items:center;justify-content:space-around}
 #model #view{background:#14332d;display:grid;place-items:center;position:relative}
 #frame{border:1px solid #78dfb0;display:grid;place-items:center;color:#9aeac7}
-#tools{display:grid;grid-template-rows:44px 44px}
+#input{display:grid;overflow:auto;gap:6px}#tools{display:grid;grid-template-rows:44px 44px}
 #work{display:flex;flex-direction:column;overflow:auto}
 #result{flex:none;height:84px;font-size:22px;background:#24322e}
 #list{flex:1;overflow:auto;min-height:0}.item{height:44px;border-bottom:1px solid #33443e;display:grid;place-items:center}
-#actions{height:56px;flex:none;background:#263832}
+#actions{position:sticky;bottom:0;height:56px;flex:none;background:#263832}
 #tabs{position:relative;z-index:1}#tabs span{width:33%;text-align:center}#tabs b{display:block;border-top:3px solid}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;vertical-align:top;padding:12px 8px;border-bottom:1px solid #364440}th{color:#80ebba}td:first-child{width:20%;font-weight:600}#stats{display:block;margin-top:10px;font-size:14px} @media(max-width:540px){td,th{padding:8px 3px;font-size:13px}main{padding-inline:14px}}
 </style>
@@ -30,9 +30,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;v
 <button>설정</button><button aria-pressed="true">노출</button><button>기록</button>
 <select id="state" aria-label="측광 상태"><option>정상</option><option>준비 중</option><option>너무 어두움</option></select></div>
 <div id="stage"><div id="wrap"><div style="transform-origin:top left"><div id="model" aria-hidden="true">
-<div id="head" class="row"></div>
+<div id="input"><div id="head" class="row"></div>
 <div id="view"><div id="frame"></div></div>
-<div id="tools"></div>
+<div id="tools"></div></div>
 <div id="work"></div>
 <div id="tabs" class="row"></div>
 </div></div></div></div>
@@ -40,11 +40,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;v
 <p>녹색 영역은 입력 공간이다. 내부 사각형은 3:4 영상이 들어가는 예시이며 실제 측광 범위를 뜻하지 않는다. EV 다이얼은 지름 340px에서 성장을 멈춘다.</p>
 <h2>02 / 공간 배분 순서</h2>
 <ol>
-<li>가용 크기를 한 번 계산해 모든 모드가 공유한다. 안전 여백, 확인 가능한 힌지 영역을 먼저 제외한다. 힌지로 나뉘면 양쪽을 각각 검사한다.</li>
+<li>브라우저와 설치형 PWA 모두 지금 보이는 창을 기준으로 모든 모드가 가용 크기를 공유한다. 안전 여백, 확인 가능한 힌지 영역을 먼저 제외한다. 힌지로 나뉘면 양쪽을 각각 검사한다.</li>
 <li>입력과 작업에 각각 220px, 사이에 16px가 들어가면 2열로 나눈다. 기본은 균등 분할이다. 왼손 모드는 두 열을 맞바꾼다. 폭이 부족하면 1열로 쌓는다. 한 열의 최소 폭은 존 선택 버튼 5개가 들어가는 220px과 13.75rem 중 큰 값이다. 기본 글자 크기에서 가용 폭 456px이 경계다. 입력 폭 280px 미만에서는 상태를 다음 줄로 옮긴다. 탭마다 열 수를 다시 계산하지 않는다.</li>
-<li>1열에서는 상단 48px, 도구 88px, 탭 46px, 간격 24px를 먼저 예약한다. 남은 높이 중 작업 영역은 40%를 기본으로 144~316px 안에서 늘린다. 입력 영역은 나머지를 받는다. 결과에 136px을 확보하면 수치, 부가 정보와 조합 한 행을 함께 표시한다.</li>
+<li>1열에서는 상단, 도구 두 행, 하단 탭과 간격을 먼저 예약한다. 남는 공간은 영상 또는 다이얼과 작업 본문이 반씩 나눠 쓴다. 짧은 창에서는 결과와 실행 공간을 우선 확보한다.</li>
 <li>2열에서는 입력 쪽의 추가 높이를 프리뷰가 받고 작업 쪽은 목록이 받는다. 가로로 넓어지면 두 열이 함께 커지고 숫자 열과 조작 그룹은 각 열 중심을 따른다. 텍스트와 터치 영역은 화면 비율에 맞춰 확대하지 않는다.</li>
-<li>여백을 최소화하고 보조 설명을 축약한 뒤 주변 눈금을 줄인다. 그다음 목록의 행 수와 입력 영역 크기를 조절한다. 조합 한 행도 들어가지 않으면 결과를 우선하고 기존 숫자나 화살표로 목록을 연다. 모형은 간격을 6px로 단순화하고 목록을 펼쳐 둔다. 높이가 부족하면 앱은 입력과 작업 영역을 각각 스크롤한다. 탭은 가용 화면 하단에 남긴다. 글자가 커지면 위 최소 높이도 함께 늘어난다.</li>
+<li>여백을 최소화하고 보조 설명을 축약한 뒤 주변 눈금을 줄인다. 그다음 목록의 행 수와 입력 영역 크기를 조절한다. 조합 한 행도 들어가지 않으면 결과를 우선하고 기존 숫자나 화살표로 목록을 연다. 모형은 도구 행과 간격을 단순화했다. 높이가 부족하면 앱은 입력과 작업 영역을 각각 스크롤한다. 탭은 가용 화면 하단에 남긴다. 글자가 커지면 위 최소 높이도 함께 늘어난다.</li>
 </ol>
 <h2>03 / 요소별 이동과 크기</h2>
 <table><thead><tr><th>요소</th><th>공간이 변할 때</th><th>작업이 변할 때</th></tr></thead><tbody>
@@ -52,9 +52,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;v
 <tr><td>영상과 가이드</td><td>중심을 따라 이동한다. 비율을 유지해 영상 전체를 맞춘다. 남는 공간은 여백으로 둔다.</td><td>탭이나 오류로 크기를 바꾸지 않는다. 초점거리와 사진 방향에 맞춰 가이드와 평균 측광 범위를 함께 계산한다. 스폿은 영상 내 상대 좌표로 보존한다. 실제 영상 비율이 바뀌면 기존 평균 고정을 해제한다.</td></tr>
 <tr><td>수동 다이얼</td><td>입력 영역 중앙에서 확대와 축소를 멈출 한계를 둔다. 조작점은 최소 44px를 확보한다.</td><td>카메라와 같은 입력 영역을 쓴다. 이전 수동값을 복원한다.</td></tr>
 <tr><td>도구와 보정</td><td>입력 영역 아래에 붙인다. 폭이 줄면 주변 눈금을 줄이고 선택값은 중심에 둔다.</td><td>첫 행만 평균과 스팟, 초점거리 또는 수동 미세 조정으로 교체한다. 보정 위치는 유지한다.</td></tr>
-<tr><td>결과와 실행</td><td>노출 작업의 위와 아래에 각각 붙인다. 숫자는 열 중심에 맞춘다.</td><td>오류는 이전 숫자를 같은 자리에서 대체한다. 수동 EV에서는 실행 공간을 목록에 돌려준다.</td></tr>
+<tr><td>결과와 실행</td><td>노출 결과는 작업 상단에 둔다. 카메라 실행 행은 노출과 기록에서 하단 탭 바로 위에 고정한다. 숫자는 열 중심에 맞춘다.</td><td>오류는 이전 숫자를 같은 자리에서 대체한다. 수동 EV에서는 실행 공간을 목록에 돌려준다.</td></tr>
 <tr><td>목록</td><td>남은 높이를 모두 사용한다. 행 높이 대신 보이는 행 수를 바꾼다.</td><td>설정은 작업 영역 전체를 쓴다. 카메라 기록은 바로 재측광할 수 있도록 실행 행을 유지한다. 스크롤 위치는 탭별로 보존한다.</td></tr>
-<tr><td>탭</td><td>1열 화면 하단 또는 2열 작업 하단을 따른다. 폭은 세 등분한다.</td><td>초기화, 권한 거부, 입력 전환 중에도 위치와 크기를 유지한다.</td></tr>
+<tr><td>탭</td><td>스크롤 영역 밖에 전용 행을 두고 1열 화면 하단 또는 2열 작업 하단에 고정한다. 폭은 세 등분한다.</td><td>초기화, 권한 거부, 입력 전환 중에도 위치와 크기를 유지한다.</td></tr>
 </tbody></table>
 <h2>04 / 전환 시 유지할 상태</h2>
 <ul>
@@ -72,17 +72,18 @@ let tab=1
 function draw(){
  const W=+el('w').value,H=+el('h').value,two=W>=456,P=two?(W-16)/2:W,
  cam=!el('mode').selectedIndex,status=cam?el('state').selectedIndex:0,
- head=P<280?75:48,inner=Math.max(two?head+234:474,H),rest=inner-206,A=Math.max(144,Math.min(316,rest*.4)),V=two?inner-head-100:rest-A,
+ head=P<280?75:48,tools=88,gap=6,tabs=46,free=H-head-tools-tabs-4*gap,
+ A=two?H-tabs-gap:Math.max(free/2,Math.min(H/2-tabs-gap,3*44)),
+ V=Math.max(88,two?H-head-tools-2*gap:free-A),
  m=el('model'), scale=Math.min(1,(el('stage').clientWidth-8)/W,710/H)
  el('wo').value=W+'px';el('ho').value=H+'px'
  Object.assign(el('wrap').style,{width:W*scale+'px',height:H*scale+'px'})
- m.onscroll=()=>el('tabs').style.top=(H-inner+m.scrollTop)+'px'
- m.onscroll()
+ el('input').style.gridTemplateRows=head+'px '+V+'px '+tools+'px'
  m.parentElement.style.transform="scale("+scale+")"
  Object.assign(m.style,{width:W+'px',height:H+'px',columnGap:'16px',
- gridTemplateColumns:two?'1fr 1fr':'1fr',gridTemplateRows:two?head+'px '+V+'px 36px 46px':'48px '+V+'px 88px '+A+'px 46px'})
- const areas=two?['1/1','2/1','3/1/5/2','1/2/4/3','4/2']:['1/1','2/1','3/1','4/1','5/1']
- ;['head','view','tools','work','tabs'].forEach((id,i)=>el(id).style.gridArea=areas[i])
+ gridTemplateColumns:two?'1fr 1fr':'1fr',gridTemplateRows:two?'1fr 46px':'1fr '+A+'px 46px'})
+ const areas=two?['1/1/3/2','1/2','2/2']:['1/1','2/1','3/1']
+ ;['input','work','tabs'].forEach((id,i)=>el(id).style.gridArea=areas[i])
  el('head').style.flexWrap='wrap'
  el('head').innerHTML='<span>'+(cam?'수동 EV　<b>카메라</b>':'<b>수동 EV</b>　카메라')+'</span><span style="'+(P<280?'order:1;width:100%;text-align:center':'')+'">'+(cam&&!status?'EV₁₀₀ 6.0':'')+'</span><b>ISO 400 ▾</b>'
  const size=cam?Math.min(P,V*.75):Math.min(P,V,340)
@@ -91,7 +92,7 @@ function draw(){
  el('tools').innerHTML='<div class="row">'+(cam?'평균　스팟　　 ≈33mm':'−　　 ⅓ EV　　 +')+'</div><div class="row">±　　 −0.3　 0　 +0.3</div>'
  const rows=tab===0?['ND 필터','장비 범위','측광 보정','필름 관용도','프리셋','앱 설정']:tab===2?['기록 3','기록 2','기록 1']:status?[]:cam?['f/2　　 1/60','f/2.8　　 1/30','f/4　　 1/15','f/5.6　　 1/8']:['f/8　　 1/250','f/11　　 1/125','f/16　　 1/60']
  el('work').innerHTML=(tab===1?'<div class="row" id="result">'+(status?el('state').value:rows[0])+'</div>':'')+'<div id="list">'+rows.map(r=>'<div class="item">'+r+'</div>').join('')+'</div>'+(tab!==0&&cam?'<div class="row" id="actions">실시간　　 측광　　 가로 3:2</div>':'')
- el('list').style.minHeight=tab===1&&A<184&&!two&&cam&&rows.length?'44px':'0'
+ el('list').hidden=tab===1&&A<84+44+(cam?56:0)
  el('tabs').innerHTML=buttons.map((b,i)=>{b.setAttribute('aria-pressed',i===tab);return '<span>'+(i===tab?'<b>'+b.textContent+'</b>':b.textContent)+'</span>'}).join('')
  el('stats').value=(two?'2열':'1열')+' / 입력 폭 '+P+' / 영상 또는 다이얼 영역 높이 '+Math.round(V)+' / 탭 상단 Y '+(H-46)+' / CSS px'
 }
