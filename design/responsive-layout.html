@@ -42,14 +42,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;v
 <ol>
 <li>브라우저와 설치형 PWA 모두 지금 보이는 창을 기준으로 모든 모드가 가용 크기를 공유한다. 안전 여백, 확인 가능한 힌지 영역을 먼저 제외한다. 힌지로 나뉘면 양쪽을 각각 검사한다.</li>
 <li>입력과 작업에 각각 220px, 사이에 16px가 들어가면 2열로 나눈다. 기본은 균등 분할이다. 왼손 모드는 두 열을 맞바꾼다. 폭이 부족하면 1열로 쌓는다. 한 열의 최소 폭은 존 선택 버튼 5개가 들어가는 220px과 13.75rem 중 큰 값이다. 기본 글자 크기에서 가용 폭 456px이 경계다. 입력 폭 280px 미만에서는 상태를 다음 줄로 옮긴다. 탭마다 열 수를 다시 계산하지 않는다.</li>
-<li>1열에서는 상단, 도구 두 행, 하단 탭과 간격을 먼저 예약한다. 남는 공간은 영상 또는 다이얼과 작업 본문이 반씩 나눠 쓴다. 짧은 창에서는 결과와 실행 공간을 우선 확보한다.</li>
-<li>2열에서는 입력 쪽의 추가 높이를 프리뷰가 받고 작업 쪽은 목록이 받는다. 가로로 넓어지면 두 열이 함께 커지고 숫자 열과 조작 그룹은 각 열 중심을 따른다. 텍스트와 터치 영역은 화면 비율에 맞춰 확대하지 않는다.</li>
+<li>노출 탭의 1열에서는 상단, 도구 두 행, 하단 탭과 간격을 먼저 예약한다. 남는 공간은 영상 또는 다이얼과 작업 본문이 반씩 나눠 쓴다. 짧은 창에서는 결과와 실행 공간을 우선 확보한다.</li>
+<li>노출 탭의 2열에서는 입력 쪽의 추가 높이를 프리뷰가 받고 작업 쪽은 목록이 받는다. 가로로 넓어지면 두 열이 함께 커지고 숫자 열과 조작 그룹은 각 열 중심을 따른다. 텍스트와 터치 영역은 화면 비율에 맞춰 확대하지 않는다.</li>
 <li>여백을 최소화하고 보조 설명을 축약한 뒤 주변 눈금을 줄인다. 그다음 목록의 행 수와 입력 영역 크기를 조절한다. 조합 한 행도 들어가지 않으면 결과를 우선하고 기존 숫자나 화살표로 목록을 연다. 모형은 도구 행과 간격을 단순화했다. 높이가 부족하면 앱은 입력과 작업 영역을 각각 스크롤한다. 탭은 가용 화면 하단에 남긴다. 글자가 커지면 위 최소 높이도 함께 늘어난다.</li>
 </ol>
 <h2>03 / 요소별 이동과 크기</h2>
 <table><thead><tr><th>요소</th><th>공간이 변할 때</th><th>작업이 변할 때</th></tr></thead><tbody>
 <tr><td>입력 방식과 감도</td><td>입력 상단 양 끝에 붙인다. 중간 상태 문구가 먼저 짧아진다.</td><td>선택값만 갱신한다. 대기 중에도 수동 EV로 복귀할 수 있다.</td></tr>
-<tr><td>영상과 가이드</td><td>중심을 따라 이동한다. 비율을 유지해 영상 전체를 맞춘다. 남는 공간은 여백으로 둔다.</td><td>탭이나 오류로 크기를 바꾸지 않는다. 초점거리와 사진 방향에 맞춰 가이드와 평균 측광 범위를 함께 계산한다. 스폿은 영상 내 상대 좌표로 보존한다. 실제 영상 비율이 바뀌면 기존 평균 고정을 해제한다.</td></tr>
+<tr><td>영상과 가이드</td><td>중심을 따라 이동한다. 비율을 유지해 영상 전체를 맞춘다. 남는 공간은 여백으로 둔다.</td><td>노출 복귀 시 구도를 복원한다. 초점거리와 사진 방향에 맞춰 가이드와 평균 측광 범위를 함께 계산한다. 스폿은 영상 내 상대 좌표로 보존한다. 실제 영상 비율이 바뀌면 기존 평균 고정을 해제한다.</td></tr>
 <tr><td>수동 다이얼</td><td>입력 영역 중앙에서 확대와 축소를 멈출 한계를 둔다. 조작점은 최소 44px를 확보한다.</td><td>카메라와 같은 입력 영역을 쓴다. 이전 수동값을 복원한다.</td></tr>
 <tr><td>도구와 보정</td><td>입력 영역 아래에 붙인다. 폭이 줄면 주변 눈금을 줄이고 선택값은 중심에 둔다.</td><td>첫 행만 평균과 스팟, 초점거리 또는 수동 미세 조정으로 교체한다. 보정 위치는 유지한다.</td></tr>
 <tr><td>결과와 실행</td><td>노출 결과는 작업 상단에 둔다. 노출 탭에서만 영상 아래에 측광 버튼을 둔다. 숫자는 열 중심에 맞춘다.</td><td>오류는 이전 숫자를 같은 자리에서 대체한다. 수동 EV는 같은 위치에서 미세 조정한다.</td></tr>
@@ -58,7 +58,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;v
 </tbody></table>
 <h2>04 / 전환 시 유지할 상태</h2>
 <ul>
-<li>탭을 바꿔도 영상과 수동 다이얼은 같은 자리에 남는다. 설정과 기록에서는 보기 전용이다. 최신 기록이 추가되면 기록 목록은 맨 위로 돌아간다. 설정 초안, 고정값과 비교점은 탭을 오가도 유지한다.</li>
+<li>설정과 기록에서는 촬영 화면을 숨기고 노출로 돌아오면 구도와 수동값을 복원한다. 최신 기록이 추가되면 기록 목록은 맨 위로 돌아간다. 설정 초안, 고정값과 비교점은 탭을 오가도 유지한다.</li>
 <li>입력 방식을 바꿔도 선택 탭과 필름 설정은 유지한다. 수동값과 카메라의 현재 결과를 구분하고 준비 중에는 이전 수치를 지운다. 권한 거부 시 설정에서 재시도하거나 상단에서 수동 EV로 돌아간다. 첫 프레임이 도착해도 사용자가 선택한 탭을 바꾸지 않는다.</li>
 <li>왼손 배치는 두 열과 실행 행의 좌우 기능을 교환한다. 노출 결과의 고정 축, 선택 표시와 조작 순서는 양손 모드에서 같다. 원래 창의 크기만 바뀌면 스트림을 다시 요청하거나 기록을 만들지 않는다.</li>
 </ul>
@@ -80,14 +80,15 @@ function draw(){
  Object.assign(el('wrap').style,{width:W*scale+'px',height:H*scale+'px'})
  const expand=!two&&tab!==1
  el('tools').hidden=expand
- el('input').style.gridTemplateRows=head+'px '+V+'px'+(expand?'':' '+tools+'px')
+ el('view').style.display=tab===1?'grid':'none'
+ el('input').style.gridTemplateRows=head+'px '+(tab===1?V+'px '+tools+'px':expand?'':'1fr')
  m.parentElement.style.transform="scale("+scale+")"
  Object.assign(m.style,{width:W+'px',height:H+'px',columnGap:'16px',
- gridTemplateColumns:two?'1fr 1fr':'1fr',gridTemplateRows:two?'1fr 46px':'1fr '+(expand?Math.min(H-tabs-2*gap,A+tools+gap):A)+'px 46px'})
+ gridTemplateColumns:two?'1fr 1fr':'1fr',gridTemplateRows:two?'1fr 46px':'1fr '+(expand?H-tabs-2*gap-head:A)+'px 46px'})
  const areas=two?['1/1/3/2','1/2','2/2']:['1/1','2/1','3/1']
  ;['input','work','tabs'].forEach((id,i)=>el(id).style.gridArea=areas[i])
  el('head').style.flexWrap='wrap'
- el('head').innerHTML='<span>'+(cam?'수동　<b>카메라</b>':'<b>수동</b>　카메라')+'</span><span style="'+(P<280?'order:1;width:100%;text-align:center':'')+'">'+(cam&&!status?'EV₁₀₀ 6.0':'')+'</span><b>ISO 400 ▾</b>'
+ el('head').innerHTML='<span>'+(cam?'수동　<b>카메라</b>':'<b>수동</b>　카메라')+'</span><span style="'+(P<280?'order:1;width:100%;text-align:center':'')+'">'+(tab===1&&cam&&!status?'EV₁₀₀ 6.0':'')+'</span><b>ISO 400 ▾</b>'
  const size=cam?Math.min(P,V*.75):Math.min(P,V,340)
  Object.assign(el('frame').style,{width:size+'px',height:(cam?size*4/3:size)+'px',borderRadius:cam?'0':'50%'})
  el('frame').textContent=cam?'영상':'EV₁₀₀ 12.0'
@@ -96,7 +97,7 @@ function draw(){
  el('work').innerHTML=(tab===1?'<div class="row" id="result">'+(status?el('state').value:rows[0])+'</div>':'')+'<div id="list">'+rows.map(r=>'<div class="item">'+r+'</div>').join('')+'</div>'
  el('list').hidden=tab===1&&A<84+44
  el('tabs').innerHTML=buttons.map((b,i)=>{b.setAttribute('aria-pressed',i===tab);return '<span>'+(i===tab?'<b>'+b.textContent+'</b>':b.textContent)+'</span>'}).join('')
- el('stats').value=(two?'2열':'1열')+' / 입력 폭 '+P+' / 영상 또는 다이얼 영역 높이 '+Math.round(V)+' / 탭 상단 Y '+(H-46)+' / CSS px'
+ el('stats').value=(two?'2열':'1열')+' / 입력 폭 '+P+' / 영상 또는 다이얼 영역 높이 '+Math.round(tab===1?V:0)+' / 탭 상단 Y '+(H-46)+' / CSS px'
 }
 buttons.forEach((b,i)=>b.onclick=()=>{tab=i;draw()})
 document.addEventListener('input',draw);window.onresize=draw;draw()

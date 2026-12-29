@@ -12,7 +12,7 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' 시안의 전환
   const issues = await page.evaluate(async () => {
     const problems = []
     const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
-    const ids = ['mode','status','iso','view','tabs']
+    const ids = ['mode','status','iso','tabs']
     const box = id => document.getElementById(id).getBoundingClientRect()
     const shape = id => ['x','y','width','height'].map(k => box(id)[k])
     const click = s => document.querySelector(s).click()
@@ -29,6 +29,7 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' 시안의 전환
         for (const id of ['controls','adjust','result']) {
           if (!!box(id).height !== exposure) check(id+' 표시 규칙')
         }
+        if (!exposure && (box('view').height || document.getElementById('status').textContent)) check('촬영 화면 잔류')
         if (!exposure && box('body').height <= bodyHeight) check('목록 확장 실패')
         if (box('arc').height) {
           arc ??= JSON.stringify(shape('arc'))
@@ -37,7 +38,7 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' 시안의 전환
         if (JSON.stringify(ids.map(shape))!==fixed) check('공통 영역 이동')
         if (box('image').height && JSON.stringify(['image','frame'].map(shape))!==image) check('영상 이동')
         if (box('tabs').bottom > box('stage').bottom || box('body').bottom > box('tabs').top) check('탭 가림')
-        if (box('view').height<84) check('입력 창 부족')
+        if (exposure && box('view').height<84) check('입력 창 부족')
         if (box('body').height<44) check('본문 부족')
         for (const b of document.querySelectorAll('#meter button:not(:disabled),#meter input')) {
           const r=b.getBoundingClientRect()
@@ -141,6 +142,7 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' 시안의 전환
   await page.locator('#shade').waitFor({state:'hidden'})
   assert.notEqual(await value('#ss span'),'—')
   await click('[data-tab=settings]')
+  await page.evaluate(()=>size(402,400))
   const anchors=()=>page.locator('#view,#result,#tabs').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()))
   const beforeScroll=await anchors()
   assert(await page.locator('#settings').evaluate(el=>{el.scrollTop=el.scrollHeight;return el.scrollTop>0}))
@@ -163,12 +165,8 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' 시안의 전환
     const before=await page.evaluate(()=>[log.length,manual,ec,zone,held])
     for(const id of ['settings','log']){
       await click('[data-tab='+id+']')
-      assert.deepEqual(await page.locator(target).boundingBox(),box)
-      await page.mouse.move(box.x+box.width*.3,box.y+box.height*.2)
-      await page.mouse.down()
-      await page.mouse.move(box.x+box.width*.7,box.y+box.height*.2)
-      await page.mouse.up()
-      await page.mouse.click(box.x+box.width*.25,box.y+box.height*.25)
+      assert.equal(await page.locator(target).boundingBox(),null)
+      assert.equal(await page.locator('#manual').evaluate(el=>el.tabIndex),-1)
       assert.deepEqual(await page.evaluate(()=>[log.length,manual,ec,zone,held]),before)
       assert(await page.locator('#'+id).evaluate(el=>{
         el.scrollTop=el.scrollHeight

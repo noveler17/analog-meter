@@ -17,7 +17,8 @@ header{flex:none;height:46px}
 #meter.browse #output{grid-template-rows:minmax(0,1fr);min-height:0}
 #tabs{flex:none;height:48px}
 #context{display:none}
-#meter.browse #manual{cursor:default;touch-action:auto}
+#meter.browse #view{display:none}
+#log:empty::before{content:"아직 기록이 없습니다";display:grid;place-items:center;height:100%;color:var(--muted)}
 @container stage (width >= calc(max(440px,27.5rem) + 36px)){
  #meter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:46px minmax(92px,1fr) var(--row) 48px;column-gap:calc(16px + var(--hinge,0px));--input:1;--out:2}
  #meter.left{--input:2;--out:1}
@@ -29,7 +30,8 @@ header{flex:none;height:46px}
  #adjust{grid-row:4;align-self:end}
  #output{grid-column:var(--out);grid-row:1/4}
  #tabs{grid-column:var(--out);grid-row:4}
- #meter.browse #context{grid-row:3/5;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:12px;background:var(--s);border-radius:12px}
+ #meter.browse #context{grid-row:2/5;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:12px;background:var(--s);border-radius:12px}
+ #meter.browse #context:empty{display:none}
  #context strong{font-size:16px}
  #context small{font-size:13px}
 }
@@ -157,14 +159,14 @@ dialog::backdrop{background:#000a}dialog label{display:grid;gap:5px;margin-top:1
 <div class="tag">ANALOGMETER / 03</div>
 <h1>구도는 그대로<br>목록은 더 넓게</h1>
 <p>앱 동작을 비교하는 시안입니다. 영상과 측광값은 예시입니다. 설정에서는 ND 필터를 조작할 수 있고 나머지 행은 위치만 표시합니다. 휴대폰에서는 화면 아래로 내려 검토 도구를 열 수 있습니다.</p>
-<section><h2>전환 비교</h2><p>카메라와 수동 EV를 바꾸고 설정, 노출, 기록을 왕복해 보세요. 점선은 움직이면 안 되는 공통 영역입니다.</p>
+<section><h2>전환 비교</h2><p>카메라와 수동 EV를 바꾸고 설정, 노출, 기록을 왕복해 보세요. 점선으로 표시한 영역을 노출 복귀 전후에 비교하세요.</p>
 <button id="guide" aria-pressed="false">영역 경계 표시</button><button id="hand" aria-pressed="false">왼손 배치</button><button id="error">카메라 오류 재현</button></section>
 <section><h2>가용 공간</h2><div class="sizes"><button data-size="344,650">좁게</button><button data-size="656,700">두 열</button><button data-size="390,760">기본</button></div>
 <label>폭 <input id="width" type="range" min="300" max="880" value="390"><output></output></label>
 <label>높이 <input id="height" type="range" min="360" max="960" value="760"><output></output></label><button id="auto">현재 창에 맞추기</button></section>
 <section><h2>조작 비교</h2>
 <details open><summary>감도와 고정 축</summary><p>어느 탭에서든 우측 상단의 감도를 누르면 같은 창이 열립니다. 노출 탭에서 조리개나 셔터 속도를 눌러 고정 축을 바꿉니다.</p></details>
-<details><summary>이번에 바뀐 점</summary><p>설정과 기록에서 영상과 다이얼은 보기 전용입니다. 측광, 미세 조정, 보정과 결과를 숨긴 공간에 목록이 펼쳐집니다. 기록을 누르면 노출 탭에서 당시 조합을 확인할 수 있습니다.</p></details>
+<details><summary>이번에 바뀐 점</summary><p>설정과 기록에서는 영상과 다이얼을 숨기고 목록을 펼칩니다. 기록을 누르면 노출 탭에서 당시 조합을 확인할 수 있습니다.</p></details>
 </section>
 </aside>
 <dialog id="sheet"><form method="dialog"><h2 id="title"></h2><div id="fields"></div><footer><button value="cancel">취소</button><button value="apply">적용</button></footer></form></dialog>
@@ -260,7 +262,7 @@ function render(){
   const rows=log.filter(row=>row.cam===cam)
   $('context').innerHTML=tab==='settings'
     ? '<small>현재 필름</small><strong>ISO '+film+'</strong><small>측광 감도　'+(ei?'EI '+ei:'필름 감도와 동일')+'</small>'
-    : '<small>'+(cam?'카메라':'수동 EV')+' 기록</small><strong>'+rows.length+'건</strong><small>'+(rows.length?'최근 기록　'+rows[0].time:'저장된 기록 없음')+'</small>'
+    : !rows.length?'':'<small>'+(cam?'카메라':'수동 EV')+' 기록</small><strong>'+rows.length+'건</strong><small>'+(rows.length?'최근 기록　'+rows[0].time:'저장된 기록 없음')+'</small>'
  }
  const d=data(),valid=!!review||!cam||(!failed&&!pending)
  $('scene').classList.toggle('review',!!review)
@@ -270,7 +272,7 @@ function render(){
  pressed('m',!cam);pressed('c',cam)
  $('iso').setAttribute('aria-label','필름 감도 ISO '+d.film+(d.ei?', 측광 감도 EI '+d.ei:''))
  text('iso',(d.ei?'EI '+d.ei:'ISO '+d.film)+' ▾')
- text('status',browse?(cam?'미리보기':'보기 전용'):review?'기록 닫기':!valid?(failed?'연결 끊김':'준비 중'):cam&&held?'고정 해제':cam?'실시간 '+d.ev.toFixed(1)+' EV':'')
+ text('status',browse?'':review?'기록 닫기':!valid?(failed?'연결 끊김':'준비 중'):cam&&held?'고정 해제':cam?'실시간 '+d.ev.toFixed(1)+' EV':'')
  $('status').disabled=browse||(!review&&(!cam||!held))
  hide('scene pattern read framing',!cam);hide('manual minus plus',cam)
  hide('shade',valid);hide('retry',!failed||browse);text('message',failed?'카메라 연결 끊김':'측광 준비 중')
