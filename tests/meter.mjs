@@ -1722,6 +1722,25 @@ test('live sampling reuses a thumbnail while brightness changes', async t => {
   assert.equal(await page.evaluate(() => [...window.thumbnails].filter(c => c.width <= 64).length), 1)
 })
 
+async function assertFilmChoice(button, label) {
+  assert.equal(await button.innerText(), label)
+  assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  const result = await button.evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const text = range.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    const other = el.parentElement.querySelector('[aria-pressed=false]')
+    return {
+      centered: Math.abs(text.left + text.right - box.left - box.right) < 2,
+      icons: el.querySelectorAll('svg, img').length,
+      marks: ['::before', '::after'].map(side => getComputedStyle(el, side).content),
+      highlighted: getComputedStyle(el).backgroundColor !== getComputedStyle(other).backgroundColor,
+    }
+  })
+  assert.deepEqual(result, { centered: true, icons: 0, marks: ['none', 'none'], highlighted: true }, label)
+}
+
 test('film setup fits small screens in each language with a saved roll', async t => {
   for (const locale of ['ko-KR', 'ja-JP', 'en-US']) {
     const { page } = await meter(t, locale)
@@ -1740,15 +1759,7 @@ test('film setup fits small screens in each language with a saved roll', async t
       assert.deepEqual(clipped, [], locale + ' ' + width)
       await film.click()
       const selected = page.getByRole('group').getByRole('button', { pressed: true })
-      assert.equal(await selected.innerText(), '1600')
-      assert(await selected.evaluate(button => {
-        const digits = document.createRange()
-        digits.selectNodeContents(button)
-        const text = digits.getBoundingClientRect()
-        const box = button.getBoundingClientRect()
-        return Math.abs(text.left + text.right - box.left - box.right) < 2 &&
-          getComputedStyle(button, '::after').content === 'none'
-      }), 'Keep all four ISO digits centered without a superimposed mark')
+      await assertFilmChoice(selected, '1600')
       await page.keyboard.press('Escape')
     }
   }
@@ -3116,12 +3127,15 @@ test('direct EI preserves box ISO, holds Apply still, and survives reload and pr
   const { page, click, ev, iso, preset } = await meter(t)
   await iso(400)
   const dialog = page.getByRole('dialog')
-  const choose = name => dialog.getByRole('button', { name, exact: true }).click()
+  const choice = name => dialog.getByRole('button', { name, exact: true })
+  const choose = name => choice(name).click()
   await click(/^Film speed/)
   await dialog.getByRole('button', { name: /Metering speed/ }).click()
   const apply = dialog.getByRole('button', { name: /Apply/ })
   const top = (await apply.boundingBox()).y
+  await assertFilmChoice(choice('Same as film speed'), 'Same as film speed')
   await choose('EI 200')
+  await assertFilmChoice(choice('EI 200'), 'EI 200')
   assert.equal((await apply.boundingBox()).y, top)
   await dialog.getByText('+1 stop', { exact: true }).waitFor()
   await apply.click()

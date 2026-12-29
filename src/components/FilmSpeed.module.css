@@ -86,7 +86,6 @@
   gap: 6px;
 }
 .speeds button, .options button {
-  position: relative;
   padding: 0 4px;
   border-radius: 10px;
   border: 1px solid var(--gray-700);
@@ -99,21 +98,6 @@
   border-color: var(--green);
   background: var(--green-glow);
   box-shadow: inset 0 0 0 1px var(--green);
-}
-.speeds [aria-pressed=true]::before, .options [aria-pressed=true]::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 4px;
-  border: solid currentColor;
-  border-width: 0 0 2px 2px;
-  transform: translateY(-3px) rotate(-45deg);
-  margin-right: 6px;
-}
-.speeds [aria-pressed=true]::before {
-  position: absolute;
-  left: 6px;
-  top: 50%;
 }
 .effect {
   display: flex;
