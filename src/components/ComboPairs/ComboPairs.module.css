@@ -232,12 +232,12 @@
   font-size: clamp(25px, 9.6cqw, 36px);
   background: var(--surface);
 }
-.comboSection[data-compact] .axis small { font-size: 14px; color: var(--gray-300); }
-.comboSection[data-compact] .axis small span:first-of-type { display: none; }
-.comboSection[data-compact] .axis small span:last-child { display: inline; }
-.comboSection[data-compact] .axis[aria-pressed=false] { color: var(--white); }
-.comboSection[data-compact] .feature > div + div { border-color: var(--gray-700); }
-.comboSection[data-compact] .axis { white-space: nowrap; }
+[data-shooting] + main .comboSection .axis small { font-size: 14px; color: var(--gray-300); }
+[data-shooting] + main .comboSection .axis small span:first-of-type { display: none; }
+[data-shooting] + main .comboSection .axis small span:last-child { display: inline; }
+[data-shooting] + main .comboSection .axis[aria-pressed=false] { color: var(--white); }
+[data-shooting] + main .comboSection .feature > div + div { border-color: var(--gray-700); }
+[data-shooting] + main .comboSection .axis { white-space: nowrap; }
 .comboSection[data-compact] .caption { min-height: 28px; padding-inline: 8px; }
 .comboSection[data-compact] .pairList:not([hidden]) {
   display: flex;
@@ -260,3 +260,37 @@
 .comboSection[data-compact] .pairList label:has(:checked) { box-shadow: inset 0 0 0 2px var(--green); }
 .expand { display: grid; place-items: center; }
 .expand[aria-expanded=true] svg { transform: rotate(180deg); }
+
+[data-split][data-shooting] + main .comboSection {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 8px;
+}
+[data-split] + main .feature {
+  background: var(--surface);
+  font-size: clamp(26px, 10cqw, 40px);
+  flex-basis: clamp(68px, 21cqh, 86px);
+}
+[data-split] + main .caption { font-size: 14px; }
+[data-split] + main .caption:has(> span:empty):not(:has(button)) { justify-content: center; }
+[data-split] + main .pairList label {
+  height: 100%;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface), var(--gray-700) 22%);
+  box-shadow: none;
+}
+/* Keep whole, centered rows visible when the selection changes. */
+@container (height > 262px) {
+  [data-split] + main .pairList li { height: calc((100% - 8px) / 3); }
+  [data-split] + main .pairList li + li { margin-top: 4px; }
+}
+@container (min-height: 358px) {
+  [data-split] + main .pairList li { height: calc((100% - 16px) / 5); }
+}
+@container (min-height: 500px) {
+  [data-split] + main .pairList li { height: calc((100% - 24px) / 7); }
+}
+[data-split] + main .pairList label:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--green);
+  background: var(--green-glow);
+}

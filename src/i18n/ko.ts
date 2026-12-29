@@ -1,7 +1,7 @@
 import type { Messages } from './en'
 
 export const ko: Messages = {
-  leftHand: '왼손 배치 (세로 촬영)',
+  leftHand: '왼손 배치',
   transient: '임시 고정',
   longPress: '길게 누르면 손을 뗄 때까지 고정합니다.',
   basePoint: '기준점',

@@ -1,7 +1,7 @@
 import type { Messages } from './en'
 
 export const ja: Messages = {
-  leftHand: '左手用配置（縦画面）',
+  leftHand: '左手用配置',
   transient: '一時固定',
   longPress: '長押ししている間だけ固定します。',
   basePoint: '基準点',

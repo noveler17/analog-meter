@@ -257,7 +257,7 @@
 }
 .stats span:last-child::before { border-style: dashed; }
 .tone { font-weight: 550; font-size: 14px; padding: 4px; text-align: center; text-wrap: balance; }
-[data-shooting] + main .tools > :last-child {
+:is([data-shooting] + main, [data-split][data-shooting]) .tools > :last-child {
   display: flex;
   align-items: center; justify-content: center;
   background: var(--surface);
@@ -323,3 +323,10 @@
   [data-shooting] + main .pattern button { font-size: 12px; }
   [data-shooting] + main .status { font-size: 12px; }
 }
+
+[data-split][data-shooting] .tools { flex-direction: row; gap: 8px; }
+[data-split][data-shooting] .tools > :last-child { flex: 1; width: auto; }
+[data-split][data-shooting] .pattern { width: 34%; min-width: 106px; }
+[data-split] + main .dock { margin-top: auto; flex: none; --size: clamp(70px, 12dvh, 82px); gap: 9px; }
+[data-split] + main .dock .shutter { font-size: 14px; }
+[data-split] + main .dock .shutter:lang(en) { font-size: 11px; }

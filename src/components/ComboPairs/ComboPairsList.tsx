@@ -1,4 +1,4 @@
-import { usePortrait } from '../CameraPreview/usePortrait'
+import { useCameraLayout } from '../CameraPreview/useCameraLayout'
 import { ControlIcon } from '../ControlIcon'
 import { useLocale } from '../../i18n/context'
 import { ExposureTimer } from '../ExposureTimer'
@@ -34,7 +34,7 @@ export function ComboPairsList({
 }: ComboPairsListProps) {
   const { t } = useLocale()
   const state = useAppState()
-  const portrait = usePortrait()
+  const portrait = useCameraLayout() === 'portrait'
   const compact = camera && portrait
   const [open, setOpen] = useState(false)
   const expanded = !compact || open

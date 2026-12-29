@@ -1,7 +1,7 @@
 import type { Gear } from '../lib/gear'
 
 export const en = {
-  leftHand: 'Left-handed controls in portrait',
+  leftHand: 'Left-handed controls',
   transient: 'Temporary hold',
   longPress: 'Press and hold until you release to meter without saving.',
   basePoint: 'Base',

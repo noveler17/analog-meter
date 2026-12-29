@@ -142,14 +142,14 @@
 
 .hint strong { color: var(--green); }
 
-[data-phone] + .panel {
+:is([data-phone], [data-split]) + .panel {
   border: 0;
   grid-template-rows: minmax(0,1fr) 46px;
   --list-inset: 0px;
 }
-[data-phone] + .panel .tabs { grid-row: 2; border-radius: 12px; overflow: hidden; }
-[data-phone] + .panel .log:not([hidden]) { margin-inline: 0; }
-[data-phone] + .panel .pending { grid-row: 1/-1; }
+:is([data-phone], [data-split]) + .panel .tabs { grid-row: 2; border-radius: 12px; overflow: hidden; }
+:is([data-phone], [data-split]) + .panel .log:not([hidden]) { margin-inline: 0; }
+:is([data-phone], [data-split]) + .panel .pending { grid-row: 1/-1; }
 [data-shooting] + .panel {
   background: transparent;
   border: 0;
@@ -200,3 +200,6 @@
 @media (max-height: 650px) {
   [data-shooting] + .panel .setup:has(button) p { display: none; }
 }
+
+[data-split][data-shooting] + .panel .meterTab:not([hidden]) { overflow: auto; }
+[data-split][data-shooting] + .panel .actions { flex: none; }
