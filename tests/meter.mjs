@@ -1823,6 +1823,13 @@ test('narrow split panel keeps lock labels on one line with wider system fonts',
     const { page } = await meter(t, locale)
     await page.setViewportSize({ width: 480, height: 320 })
     await page.addStyleTag({ content: ':root { --font-sans: monospace; }' })
+    await page.addStyleTag({ content: 'nav button { letter-spacing: .8px; }' })
+    for (const width of [320, 375, 480]) {
+      await page.setViewportSize({ width, height: 320 })
+      assert(await page.locator('nav button').evaluateAll(buttons => buttons.every(button =>
+        button.clientWidth >= 44 && button.scrollWidth <= button.clientWidth &&
+        button.clientHeight >= 44 && button.scrollHeight <= button.clientHeight)), locale + ' mode selector at ' + width)
+    }
     await page.locator('nav button').first().click()
     const axes = page.locator('main output button')
     for (const axis of [0, 1]) {
