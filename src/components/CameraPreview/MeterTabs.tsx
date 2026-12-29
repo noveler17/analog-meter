@@ -44,7 +44,7 @@ export function MeterTabs(props: Props) {
   }, [props.tab])
   const settings = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    settings.current?.scrollTo(0, 0)
+    if (settings.current) settings.current.scrollTop = 0
   }, [props.error, props.setupRequest])
   return (
     <main className={styles.panel} onKeyDown={event => {

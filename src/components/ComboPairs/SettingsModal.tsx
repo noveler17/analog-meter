@@ -49,21 +49,26 @@ type Panel = 'save' | 'load'
 export function SettingsModal(props: SettingsModalProps) {
   const { choice } = useLocale()
   const [language, setLanguage] = useState(choice)
+  const { leftHand } = useAppState()
+  const [draftHand, setDraftHand] = useState(leftHand)
   const [draftTheme, setDraftTheme] = useState(props.theme)
   const [panel, setPanel] = useState<Panel | null>(null)
-  const appChanged = language !== choice || draftTheme !== props.theme
+  const appChanged = language !== choice || draftTheme !== props.theme || leftHand !== draftHand
 
   if (panel) {
     return <PresetPanel mode={panel} onLoad={props.onLoad}
       onClose={appChanged ? () => setPanel(null) : props.onClose} />
   }
   return <SettingsForm {...props} language={language} setLanguage={setLanguage}
+    draftHand={draftHand} setDraftHand={setDraftHand}
     draftTheme={draftTheme} setDraftTheme={setDraftTheme} openPanel={setPanel} returnToApp={appChanged} />
 }
 
 interface FormProps extends SettingsModalProps {
   language: Preference
   setLanguage: (value: Preference) => void
+  draftHand: boolean
+  setDraftHand: (value: boolean) => void
   draftTheme: Theme
   setDraftTheme: (value: Theme) => void
   openPanel: (panel: Panel) => void
@@ -73,7 +78,7 @@ interface FormProps extends SettingsModalProps {
 function SettingsForm({
   priorityF, prioritySS, onApply, onThemeChange, onClose, activePresetName,
   inline,
-  language, setLanguage, draftTheme, setDraftTheme, openPanel, returnToApp,
+  language, setLanguage, draftHand, setDraftHand, draftTheme, setDraftTheme, openPanel, returnToApp,
 }: FormProps) {
   const { t, changeLanguage, choice } = useLocale()
   const state = useAppState()
@@ -116,6 +121,7 @@ function SettingsForm({
   const apply = () => {
     changeLanguage(language)
     onThemeChange(draftTheme)
+    state.setLeftHand(draftHand)
     const applied = restoreGear({ ...gear, hold: state.gear.hold })
     if (film) {
       state.setISO(iso, expiry)
@@ -125,7 +131,7 @@ function SettingsForm({
     return { gear: applied, priorityF: f, prioritySS: ss, iso, ei: filmRating(iso, expiry).ei, expiry }
   }
 
-  const changed = dirty || draftTheme !== state.theme || language !== choice
+  const changed = dirty || draftHand !== state.leftHand || draftTheme !== state.theme || language !== choice
   const onDirty = inline.onDirty
   useLayoutEffect(() => { onDirty(changed) }, [changed, onDirty])
   const ndControl = <SelectStop label={t.nd} options={stops} value={gear.nd}
@@ -212,6 +218,10 @@ function SettingsForm({
             </select>
           </label>
 
+          <label className={styles.hand}>
+            <input type="checkbox" checked={draftHand} onChange={e => setDraftHand(e.target.checked)} />
+            {t.leftHand}
+          </label>
           {/* Theme */}
           <fieldset className={styles.modalGroup}>
             <legend className={styles.modalLegend}>

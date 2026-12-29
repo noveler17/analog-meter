@@ -1,6 +1,13 @@
 import type { Messages } from './en'
 
 export const ko: Messages = {
+  leftHand: '왼손 배치 (세로 촬영)',
+  transient: '임시 고정',
+  longPress: '길게 누르면 손을 뗄 때까지 고정합니다.',
+  basePoint: '기준점',
+  probePoint: '비교점',
+  difference: '밝기 차이',
+  zoneTones: ['질감이 남는 짙은 그림자', '어두운 톤', '중간 회색', '밝은 톤', '질감이 남는 밝은 영역'],
   meterTab: '노출',
   applyPairs: '적용하고 노출 화면으로',
   pendingSetup: '설정 탭에서 변경 사항을 적용하세요.',

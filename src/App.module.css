@@ -209,3 +209,14 @@
   .manual svg { max-height: calc(100% - 48px); }
   .manual small { display: none; }
 }
+
+/* The single-column camera sizes the preview from the space above the controls. */
+.app[data-meter]:has([data-phone]) {
+  --dial-height: clamp(44px, 6.4dvh, 54px);
+  --panel-gap: clamp(4px, 1dvh, 8px);
+  padding-block: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
+}
+@media(max-height:700px) {
+  .app[data-meter]:has([data-phone]) { --panel-gap: 4px; }
+}
+.app[data-meter]:has([data-shooting]) { grid-template-rows: minmax(110px, 1fr) auto; }

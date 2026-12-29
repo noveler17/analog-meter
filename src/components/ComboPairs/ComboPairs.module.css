@@ -216,3 +216,47 @@
 [role=tabpanel] .feature { background: var(--green-glow); color: var(--green); }
 [role=tabpanel] .axis small { color: inherit; }
 [role=tabpanel] .caption { font-size: 12px; }
+
+[role=tabpanel] .comboSection[data-compact] {
+  container-type: inline-size;
+  min-height: 0;
+  flex: none;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.comboSection[data-compact] [hidden] { display: none; }
+.comboSection[data-compact] .feature {
+  order: 2;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px;
+  flex-basis: clamp(62px, 9.2dvh, 78px);
+  font-size: clamp(25px, 9.6cqw, 36px);
+  background: var(--surface);
+}
+.comboSection[data-compact] .axis small { font-size: 14px; color: var(--gray-300); }
+.comboSection[data-compact] .axis small span:first-of-type { display: none; }
+.comboSection[data-compact] .axis small span:last-child { display: inline; }
+.comboSection[data-compact] .axis[aria-pressed=false] { color: var(--white); }
+.comboSection[data-compact] .feature > div + div { border-color: var(--gray-700); }
+.comboSection[data-compact] .axis { white-space: nowrap; }
+.comboSection[data-compact] .caption { min-height: 28px; padding-inline: 8px; }
+.comboSection[data-compact] .pairList:not([hidden]) {
+  display: flex;
+  flex: none;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.comboSection[data-compact] .pairList li { flex: 0 0 20%; min-width: max-content; scroll-snap-align: center; }
+.comboSection[data-compact] .pairList label {
+  grid-template-columns: 1fr;
+  align-content: center;
+  gap: 2px;
+  font-size: 14px;
+  min-height: 50px;
+  border-radius: 8px;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.comboSection[data-compact] .pairList label:has(:checked) { box-shadow: inset 0 0 0 2px var(--green); }
+.expand { display: grid; place-items: center; }
+.expand[aria-expanded=true] svg { transform: rotate(180deg); }

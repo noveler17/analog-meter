@@ -12,6 +12,11 @@ after(async () => {
   await server.close()
 })
 
+async function showPairs(page) {
+  const toggle = page.locator('button[data-pairs][aria-expanded=false]')
+  if (await toggle.isVisible()) await toggle.click()
+}
+
 async function openGroup(page, title) {
   const heading = page.locator('dialog summary, #panel-settings:visible summary').getByText(title, { exact: true })
   await heading.click()
@@ -69,7 +74,13 @@ async function meter(t, locale = 'en-US', size = [640, 480]) {
   }, size)
   await page.goto(server.resolvedUrls.local[0])
   const button = name => page.getByRole('button', { name }).or(page.getByRole('tab', { name }))
-  const click = name => button(name).click()
+  const click = async name => {
+    if (/Manual EV|수동 EV|EV入力/.test(String(name))) {
+      const menu = page.locator('details:has(nav):not([open]) > summary')
+      if (await menu.isVisible()) await menu.click()
+    }
+    await button(name).click()
+  }
   const preset = async action => {
     await click(/^Settings$/)
     if (await page.locator('#panel-settings').isVisible()) await openGroup(page, 'Presets')
@@ -79,7 +90,7 @@ async function meter(t, locale = 'en-US', size = [640, 480]) {
     await click('Set reference')
     await page.getByRole('spinbutton').fill('12')
     await page.keyboard.press('Enter')
-    await page.locator('main li').first().waitFor()
+    await page.locator('main output').waitFor()
   }
   const retry = async (reference = false) => {
     await click(/^Camera$/)
@@ -93,7 +104,7 @@ async function meter(t, locale = 'en-US', size = [640, 480]) {
     await page.getByText(/^Held /).waitFor()
     if (reference) await calibrate()
   }
-  const ev = async () => Number((await page.locator('main').getByText(/^EV /).innerText()).slice(3))
+  const ev = async () => Number((await page.locator('main').getByText(/^EV /).textContent()).slice(3))
   const values = () => page.evaluate(() => [
     document.querySelector('button[aria-haspopup=dialog] strong')?.textContent,
     ...[...document.querySelectorAll('[role=slider]')].map(el => el.getAttribute('aria-valuenow')),
@@ -315,6 +326,7 @@ test('preset restore, modal focus and rotation across portrait and landscape siz
     await page.setViewportSize({ width, height })
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     assert.deepEqual(await values(), original, 'rotation changed dial values')
+    await showPairs(page)
     assert(await activePair.evaluate(input => {
       const list = input.closest('ul').getBoundingClientRect()
       const item = input.getBoundingClientRect()
@@ -648,15 +660,20 @@ test('mode switches keep shared controls in place', async t => {
     await button('Retry camera').waitFor()
     const tabs = page.getByRole('tablist')
     const bounds = await tabs.boundingBox()
-    assert.deepEqual([bounds.x, bounds.y, bounds.width, bounds.height], manual[1], 'tab position across modes')
+    const portrait = width < 600 && height >= 520 && height >= width
+    if (portrait) assert(bounds.y > height - 75)
+    else assert.deepEqual([bounds.x, bounds.y, bounds.width, bounds.height], manual[1], 'tab position across modes')
     await page.evaluate(() => { window.allowed = true })
     await click('Retry camera')
     await page.getByText(/^Live /).waitFor()
     for (const name of ['Log', 'Settings', 'Exposure']) {
       await page.getByRole('tab', { name, exact: true }).click()
-      assert.deepEqual(await tabs.boundingBox(), bounds)
+      const tabBox = await tabs.boundingBox()
+      if (portrait) assert(tabBox.y > height - 75)
+      else assert.deepEqual(tabBox, bounds)
       const content = await page.getByRole('tabpanel').boundingBox()
-      assert.equal(content.y, bounds.y + bounds.height)
+      if (portrait) assert(content.y + content.height <= tabBox.y + 1)
+      else assert.equal(content.y, bounds.y + bounds.height)
     }
     const video = page.locator('video')
     const preview = await video.boundingBox()
@@ -682,7 +699,7 @@ test('mode switches keep shared controls in place', async t => {
       const compare = await button(/^Compare$/).boundingBox()
       const resume = await button('Resume live').boundingBox()
       assert(compare.width >= 44 && compare.height >= 44 && resume.width >= 44 && resume.height >= 44)
-      assert(compare.x + compare.width <= resume.x)
+      assert(compare.x + compare.width <= resume.x || resume.x + resume.width <= compare.x)
       const outer = await video.locator('..').boundingBox()
       assert(resume.x + resume.width <= outer.x + outer.width)
       await click('Resume live')
@@ -811,10 +828,11 @@ test('compare a frozen highlight with Zone III without changing exposure', async
   const preview = page.locator('video').locator('..')
   const box = await preview.boundingBox()
   await preview.click({ position: { x: box.width * 0.85, y: box.height * 0.55 } })
-  await page.getByText(/^Zone V \(\+2/).waitFor()
+  await page.locator('[data-comparison]').filter({hasText:/Probe V/}).waitFor()
+  assert.match(await page.locator('[data-comparison]').innerText(), /\+2\./)
   assert.equal(await ev(), locked)
   await click('Select Zone IV')
-  await page.getByText(/^Zone VI \(\+2/).waitFor()
+  await page.locator('[data-comparison]').filter({hasText:/Probe VI/}).waitFor()
   assert.equal(await ev(), locked - 1)
   assert((await button('Resume live').boundingBox()).height >= 44)
   const compare = button(/^Compare$/)
@@ -824,7 +842,7 @@ test('compare a frozen highlight with Zone III without changing exposure', async
   assert.equal(await page.locator('canvas').count(), 0)
   assert.equal(await ev(), locked - 1)
   await compare.press('Enter')
-  await page.getByText(/^Zone VI \(\+2/).waitFor()
+  await page.locator('[data-comparison]').filter({hasText:/Probe VI/}).waitFor()
   await click('Resume live')
   await page.getByText(/^Live .*EV/).waitFor()
   assert.equal(await ev(), locked - 1)
@@ -1101,6 +1119,7 @@ test('log scrollbar aligns with the exposure pairs list across tab changes', asy
   await page.setViewportSize({ width: 390, height: 844 })
   await retry(true)
   const right = el => el.getBoundingClientRect().right
+  await showPairs(page)
   const edge = await page.locator('#panel-meterTab [role=radiogroup]').evaluate(right)
   await click(/^Log$/)
   const log = page.locator('#panel-log')
@@ -1174,6 +1193,8 @@ test('camera metadata drives live pairs without creating log entries or leaking 
   await metadata({ iso: 100, exposureTime: 100, fNumber: 2 })
   await page.getByRole('tab', { name: 'Exposure', selected: true }).waitFor()
   await click(/^Exposure$/)
+  await result.waitFor()
+  await showPairs(page)
   await page.locator('main').getByText(/^EV 8\.6/).waitFor()
   assert.equal(await ev(), 8.6)
   await metadata({ iso: 200, exposureTime: 100, fNumber: 2 })
@@ -1799,7 +1820,7 @@ test('fold and unfold retain the held reading, framing, camera session and pendi
     await page.setViewportSize({ width, height })
     const pair = await page.locator('main output').boundingBox()
     const hint = await page.locator('section > small').boundingBox()
-    assert(hint.y >= pair.y + pair.height || hint.x + hint.width <= pair.x)
+    if (hint) assert(hint.y >= pair.y + pair.height || hint.x + hint.width <= pair.x)
     assert.equal(await ev(), before + 2)
   }
 })
@@ -1951,9 +1972,11 @@ test('small portrait keeps a usable preview and explains the next photo orientat
   const orientation = page.getByRole('button', { name: /Photo orientation/ })
   for (const [width, height] of [[320, 568], [480, 320], [844, 390]]) {
     await page.setViewportSize({ width, height })
+    await page.waitForFunction(phone => !!document.querySelector('[data-shooting]') === phone,
+      width < 600 && height >= 520 && height >= width)
     const box = await orientation.boundingBox()
     const resume = await page.getByRole('button', { name: 'Resume live' }).boundingBox()
-    assert(box.height >= 44 && box.x + box.width <= resume.x)
+    assert(box.height >= 44 && (box.x + box.width <= resume.x || resume.x + resume.width <= box.x))
   }
   assert.match(await orientation.getAttribute('aria-label'), /Landscape 3:2.*Portrait 2:3/)
   await orientation.click()
@@ -2025,11 +2048,13 @@ test('camera keeps the shutter near the scene and the film controls with the pai
   await retry(true)
   for (const [width, height] of [[844, 390], [480, 320], [390, 844], [320, 568]]) {
     await page.setViewportSize({ width, height })
+    await page.waitForFunction(phone => !!document.querySelector('[data-shooting]') === phone,
+      width < 600 && height >= 520 && height >= width)
     const measure = await button(/^Remeasure$/).boundingBox()
     const film = await button(/^Film speed/).boundingBox()
     const pane = await page.locator('main').boundingBox()
     assert(measure.height >= 44 && measure.width >= 44)
-    assert(width > height ? measure.x + measure.width <= pane.x : measure.y + measure.height <= pane.y)
+    assert(width > height ? measure.x + measure.width <= pane.x : measure.y > film.y + film.height)
     assert(film.x >= pane.x && film.y >= pane.y && film.y + film.height <= height)
   }
 })
@@ -2045,9 +2070,10 @@ test('saved exposure pairs survive tab changes, use capture ISO and resume live 
   await click(/^Log$/)
   await page.locator('#panel-log li, dialog li').first().click()
   assert.deepEqual(await positions(), before)
-  assert.match(await page.locator('section > div > output').first().innerText(), /^Log .*12.0 EV/)
+  assert.match(await page.locator('[role=status]').filter({hasText:/^Log /}).first().innerText(), /^Log .*12.0 EV/)
   assert(await page.getByRole('button', { name: 'Remeasure' }).isVisible())
   assert.equal(await ev(), 12)
+  await showPairs(page)
   await page.locator('main li label').filter({ hasText: /^f\/5\.6/ }).first().click()
   assert.match(await result.innerText(), /f\/5\.6[\s\S]*1\/125/)
   await click(/^Settings$/)
@@ -2064,6 +2090,7 @@ test('saved exposure pairs survive tab changes, use capture ISO and resume live 
   await page.reload()
   await click(/^Log$/)
   await page.locator('#panel-log li, dialog li').first().click()
+  await showPairs(page)
   assert.match(await activePair.locator('..').innerText(), /f\/5\.6/)
   assert.equal(await page.evaluate(() => window.cameraRequests), 1)
 })
@@ -2081,7 +2108,7 @@ test('remeasuring a recalled spot uses the current pattern and film, leaving the
   await click(/^Log$/)
   await page.locator('#panel-log li button').first().click()
   assert.equal(await button(/^Spot$/).getAttribute('aria-pressed'), 'true')
-  assert.equal(await button(/^Compare$/).count(), 0)
+  assert(await button(/^Compare$/).isDisabled())
   await iso(200)
   await click(/^Remeasure$/)
   await page.getByText(/^Held /).waitFor()
@@ -2132,6 +2159,7 @@ test('an archived relative value needs its own EV and never calibrates the live 
 test('pair chosen after a hold is recalled without adding or changing the captured result', async t => {
   const { page, click, retry, result } = await meter(t)
   await retry(true)
+  await showPairs(page)
   await page.locator('main li label').filter({ hasText: /^f\/5\.6/ }).first().click()
   await click(/^Log$/)
   const entries = page.locator('#panel-log li')
@@ -2180,8 +2208,10 @@ test('saved pair feedback stays immediate while another tab holds the storage lo
     })
   })
   try {
+    await showPairs(page)
     await page.locator('main li label').filter({ hasText: /^f\/5\.6/ }).first().click()
     assert.match(await result.innerText(), /f\/5\.6/)
+    await showPairs(page)
     await page.locator('main li label').filter({ has: page.getByText('f/4', { exact: true }) }).click()
     assert.match(await result.innerText(), /f\/4\s/)
   } finally {
@@ -2214,6 +2244,7 @@ test('camera setup applies ND with the reference and restores the selected pair 
     assert.match(await result.innerText(), /f\/8[\s\S]*1\/15/)
     assert.match(await page.getByRole('tabpanel').innerText(), /ND 2 EV/)
     assert.doesNotMatch(await page.getByRole('tabpanel').innerText(), /조합 [0-9]+개/)
+    await showPairs(page)
     await page.locator('main li label').filter({ hasText: /^f\/5\.6/ }).first().click()
     await click(/^기록$/)
     const row = page.locator('#panel-log li')
@@ -2273,11 +2304,13 @@ test('setup commits the film, lens limits and ND together or discards the entire
   await click('Apply & view exposure')
   assert.equal(await ev(), 12)
   assert.match(await result.innerText(), /f\/8[\s\S]*1\/60/)
+  await showPairs(page)
   assert.match(await page.locator('main li').first().innerText(), /^f\/8/)
   await click(/^Log$/)
   await page.locator('#panel-log li').getByText(/ISO 400/).waitFor()
   await page.locator('#panel-log li, dialog li').first().click()
   assert.equal(await ev(), 12)
+  await showPairs(page)
   assert.match(await page.locator('main li').first().innerText(), /^f\/8/)
 })
 
@@ -2914,4 +2947,66 @@ test('spot marker follows the live center, held tap, resume and pattern changes'
   assert.equal(await page.locator('#panel-log li').count(), 3)
   await page.locator('#panel-log li button').first().click()
   assert.equal(await marker.count(), 0)
+})
+
+test('portrait camera has a fixed lower shutter, collapsible exposure and a temporary hold', async t => {
+  const { page, button, click } = await meter(t)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => { window.allowed = true; window.metadata = { iso: 100, exposureTime: 100, fNumber: 2 } })
+  await click(/^Camera$/)
+  await page.getByText(/^Live .*EV/).waitFor()
+  const shutter = page.locator('[data-shutter]')
+  assert.equal(await shutter.count(), 1)
+  const box = await shutter.boundingBox()
+  assert(Math.abs(box.x + box.width / 2 - 195) <= 1 && box.y > 630)
+  const toggle = page.locator('button[data-pairs]')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  assert.equal(await page.locator('main ul[role=radiogroup]').isVisible(), false)
+  await toggle.click()
+  await page.getByRole('radiogroup').waitFor()
+  assert.deepEqual(await shutter.boundingBox(), box)
+  await showPairs(page)
+  await page.locator('main li label').filter({ hasText: /^f\/5\.6/ }).first().click()
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  await shutter.hover()
+  await page.mouse.down()
+  await page.locator('[role=status]').filter({hasText:/Temporary hold.*EV/}).waitFor()
+  await page.mouse.up()
+  await page.getByText(/^Live .*EV/).waitFor()
+  // Hold the next frame until after the finger lifts.
+  await page.evaluate(() => {
+    window.Worker = class {
+      postMessage() { window.finishFrame = () => this.onmessage({ data: 0.6 }) }
+      terminate() { window.finished = true }
+    }
+  })
+  await shutter.hover()
+  await page.mouse.down()
+  await page.waitForFunction(() => !!window.finishFrame)
+  await page.mouse.up()
+  await page.evaluate(() => window.finishFrame())
+  await page.waitForFunction(() => window.finished)
+  await page.getByText(/^Live .*EV/).waitFor()
+  await click(/^Log$/)
+  assert.equal(await page.locator('#panel-log li').count(), 0)
+  await click(/^Exposure$/)
+  await click(/^Spot$/)
+  await click(/^Meter$/)
+  await page.getByText(/^Held /).waitFor()
+  assert.deepEqual(await shutter.boundingBox(), box)
+  const compare = button(/^Compare$/)
+  assert((await compare.boundingBox()).x > box.x)
+  await click(/^Settings$/)
+  await openGroup(page, 'App settings')
+  await page.getByRole('checkbox', { name: /Left-handed/ }).check()
+  await click('Apply & view exposure')
+  assert((await compare.boundingBox()).x < box.x)
+  assert.equal(await page.evaluate(() => localStorage['analog-meter:left-hand']), 'true')
+  await compare.click()
+  const frame = await page.locator('canvas').boundingBox()
+  await page.mouse.click(frame.x + 40, frame.y + 40)
+  await page.locator('[data-comparison]').waitFor()
+  assert.deepEqual(await shutter.boundingBox(), box)
+  await click(/^Log$/)
+  assert.equal(await page.locator('#panel-log li').count(), 1)
 })

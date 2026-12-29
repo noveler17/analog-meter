@@ -47,3 +47,23 @@
   background: white;
   box-shadow: 0 0 0 1px black;
 }
+
+.spotMarker[data-probe=true] { border-style: dashed; filter: drop-shadow(0 0 1px black); }
+.spotMarker b {
+  white-space: nowrap;
+  position: absolute;
+  left: calc(100% + 7px);
+  top: 50%;
+  transform: translateY(-50%);
+  font: 700 14px/24px var(--font-mono);
+  background: #071510eb;
+  color: white;
+  padding: 0 5px;
+  border-radius: 6px;
+}
+.spotMarker b[data-left=true] { left: auto; right: calc(100% + 7px); }
+.zoneBar button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 4px; }
+
+@container (max-width: 160px) {
+  .spotMarker b { display: none; }
+}

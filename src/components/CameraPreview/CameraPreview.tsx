@@ -18,6 +18,9 @@ import { getMainFocalMm } from '../../lib/devices'
 import { ReferenceForm } from './ReferenceForm'
 import { MeterTabs, MeterSettings, type MeterTab } from './MeterTabs'
 import { usePhoneLens } from './usePhoneLens'
+import { usePortrait } from './usePortrait'
+import { Shutter } from './Shutter'
+import { ControlIcon } from '../ControlIcon'
 import { CameraSetup } from './CameraSetup'
 import { MeterControls, RecalledPairs } from '../MeterControls'
 import { MeterLog } from '../MeterLog'
@@ -114,6 +117,8 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const { recall, review } = useRecall(log)
   const shown = activeTab === 'meterTab' ? review : undefined
   const reviewing = !!shown
+  const portraitLayout = usePortrait()
+  const [transient, setTransient] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<ReturnType<typeof clipping> | 'waiting'>('')
   const [spot, setSpot] = useState<Point>()
@@ -129,6 +134,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
 
   const clearMeasurement = useCallback(() => {
     pending.current = undefined
+    setTransient(false)
     setCompare(false)
     setProbes([])
     setBusy(false)
@@ -240,11 +246,12 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
     canvas.getContext('2d')?.drawImage(reading.image, 0, 0)
   }, [compare, reading, reviewing, suspended])
 
-  async function measure(target?: Point, forReference = false) {
+  async function measure(target?: Point, forReference = false, brief = false) {
     if (!ready || suspended || !video.current) return
     // A manual hold can be the first usable sample after clipping.
     recall()
     if (!forReference) setTab('meterTab')
+    setTransient(brief)
     const id = Symbol()
     pending.current = id
     setCompare(false)
@@ -265,7 +272,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       }
       // Start the fallback synchronously to preserve the tap, even if the
       // camera is temporarily interrupted while producing the still.
-      const usePhoto = preview instanceof HTMLVideoElement && !forReference && (!reference || stale)
+      const usePhoto = preview instanceof HTMLVideoElement && !brief && !forReference && (!reference || stale)
         && !(sensor.iso && sensor.seconds && sensor.aperture)
       const [fallback, shot] = await Promise.all([
         sampleFrame(preview, zoom, target, false, settings, aspect),
@@ -285,10 +292,10 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
       }
       const measured = shot?.settings ?? settings
       const next = readingFor(raw, estimate, stale ? null : offset, false, measured, !!shot)
-      const revise = record(timestamp, raw, next.ev, next.source, mm)
+      const revise = brief ? () => {} : record(timestamp, raw, next.ev, next.source, mm)
       setReading({ id: timestamp, raw, image, photo: !!shot, sensor: shot?.settings ?? sensor, light, average, settings: measured, estimate, revise })
       if (forReference) setEditor('settings')
-      onRead({ ...next, heldId: timestamp })
+      onRead(brief ? next : { ...next, heldId: timestamp })
     } catch {
       if (pending.current === id) {
         endSession('frameError')
@@ -419,6 +426,8 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
   const pendingFrame = !tab && !notice
   const showShutter = ready && !suspended && !pendingFrame && (!editor || reviewing) && !dirty &&
     (activeTab === 'meterTab' || activeTab === 'log')
+  const compact = portraitLayout && activeTab === 'meterTab' && (ready || reviewing) &&
+    (reviewing || (!dirty && editor !== 'meterTab')) && !pendingFrame
   const landscape = t.landscape + ' 3:2'
   const portrait = t.portrait + ' 2:3'
   const area = shown?.capture.area
@@ -441,10 +450,97 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
     if (reviewing) resume()
     state.setZoneSysEnabled(enabled)
   }
+  const directionButton = (
+    <button className={styles.direction} title={switchTo}
+      aria-label={t.photoOrientation + ', ' + direction + '. ' + switchTo}
+      onClick={() => {
+        if (reviewing) pattern(false)
+        if (state.portrait === vertical) state.togglePhoto()
+      }}>
+      <span>
+        <i data-portrait={vertical} />{direction}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6" />
+        </svg>
+      </span>
+    </button>
+  )
+  const compareButton = (
+    <button className={styles.compare} disabled={!reading?.image || reviewing || transient} aria-pressed={compare && !reviewing} onClick={() => {
+      setNotice('')
+      setCompare(!compare)
+    }}>{compact && <ControlIcon name="compare" size={22} />}{t.compare}</button>
+  )
+  const resumeButton = (
+    <button className={styles.resume} onClick={resume} disabled={!reviewing && !reading}>
+      {compact && <ControlIcon name="resume" size={22} />}{error ? t.settings : t.resume}
+    </button>
+  )
+  const zoneBar = (
+    <ZoneBar selectedZone={zoneValue} onSelectZone={value => {
+      if (reviewing) pattern(true)
+      state.setSelectedZone(value)
+    }} />
+  )
+  const tools = (
+    <div className={styles.tools}>
+      <div className={styles.pattern} role="group" aria-label={t.pattern}>
+        <button aria-pressed={!displayedZone} onClick={() => pattern(false)}>{t.average}</button>
+        <button aria-pressed={displayedZone} onClick={() => pattern(true)}>{t.zoneSpot}</button>
+      </div>
+      {displayedZone ? (compact ? <span className={styles.tone}>{t.zoneTones[zoneValue - 3]}</span> : zoneBar) : <FocalDial minimum={displayFrame.minimum} mm={displayFrame.mm} onChange={value => {
+        if (reviewing) pattern(false)
+        state.setFocalLength35mm(value)
+      }} />}
+    </div>
+  )
+  const statusLabel = (
+    <div role="status" className={styles.status} data-held={reviewing || (!!reading && !compare && !notice)}
+      aria-live={reviewing || reading || notice ? 'polite' : 'off'}>
+      {shown ? shown.label + (savedEV == null ? '' : ' ' + savedEV.toFixed(1) + ' EV₁₀₀') : transient && !notice ? t.transient + (current ? ' ' + describe(t, current) : '') : status}
+    </div>
+  )
+  const comparing = compact && !reviewing && compare && delta !== undefined && !notice
+  const adjustable = current?.source === 'reference' && offset !== null && !!reading
+  const showHint = review
+    ? review.legacy || review.referenceEV != null || error || review.capture.ev == null || adjustable
+    : temporary || recovery || expired || (compare ? probes.length > 1 || state.gear.latitude : current?.source === 'reference')
+  const pointValue = (diff: number) => current?.ev == null ? t.relative : (current.ev + diff).toFixed(1) + ' EV'
+  const header = comparing ? (
+    <div className={styles.stats} data-comparison role="status">
+      <span>{t.basePoint} {ZONE_ROMAN[state.selectedZone]}<b>{pointValue(0)}</b></span>
+      <span>{t.difference}<b>{delta > 0 ? '+' : ''}{delta.toFixed(1)} EV</b></span>
+      <span>{t.probePoint} {ZONE_ROMAN[zoneAt(delta)]}<b>{pointValue(delta)}</b></span>
+    </div>
+  ) : <>
+    <details className={styles.sourceMenu} onBlur={e => {
+      if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
+    }} onKeyDown={e => {
+      if (e.key === 'Escape') {
+        e.currentTarget.open = false
+        e.currentTarget.querySelector('summary')?.focus()
+      }
+    }}>
+      <summary>{t.camera} ▾</summary>
+      {source}
+    </details>
+    {statusLabel}
+  </>
+  const dock = (
+    <div className={styles.dock} data-left={state.leftHand}>
+      {resumeButton}
+      <Shutter disabled={busy || suspended || !ready || dirty || transient}
+        measure={() => void measure(target)} hold={() => void measure(target, false, true)} release={clearMeasurement}>
+        {transient ? t.transient : busy ? t.reading : reviewing || reading || spot ? t.remeter : t.holdReading}
+      </Shutter>
+      {displayedZone ? compareButton : directionButton}
+    </div>
+  )
   return (
     <>
-      <section className={app.leftPanel}>
-        <div className={styles.shooting}>
+      <section className={app.leftPanel} data-phone={portraitLayout || undefined} data-history={reviewing || undefined} data-shooting={compact || undefined}>
+        {!compact && <div className={styles.shooting}>
           {source}
           {showShutter && (
             <button className={panel.primary} disabled={busy}
@@ -452,7 +548,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
               {busy ? t.reading : reviewing || reading || spot ? t.remeter : t.holdReading}
             </button>
           )}
-        </div>
+        </div>}
         <div
           className={styles.preview} data-review={reviewing}
           onClick={(e) => {
@@ -492,50 +588,27 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
                   style={frameSize(ratio, displayFrame.zoom, displayAspect)}
                 />
               )}
-              {!displayedZone && (
-                <button className={styles.direction} title={switchTo}
-                  aria-label={t.photoOrientation + ', ' + direction + '. ' + switchTo}
-                  onClick={() => {
-                    if (reviewing) pattern(false)
-                    if (state.portrait === vertical) state.togglePhoto()
-                  }}>
-                  <span>
-                    <i data-portrait={vertical} />{direction}
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6" />
-                    </svg>
-                  </span>
-                </button>
-              )}
+              {!compact && !displayedZone && directionButton}
               {!reviewing && compare && reading?.image ? (
                 <div className={styles.frozen}>
                   <div className={styles.image} style={frameSize(reading.image.width / reading.image.height)}>
                     <canvas ref={frozen} />
-                    {spot && <SpotMeter {...spot} zone={state.selectedZone} />}
+                    {spot && <SpotMeter label={compact} {...spot} zone={state.selectedZone} />}
                     {probes.map(p => (
-                      <SpotMeter key={p.point.x + ',' + p.point.y} {...p.point} zone={zoneAt(p.delta)} />
+                      <SpotMeter probe label={compact} key={p.point.x + ',' + p.point.y} {...p.point} zone={zoneAt(p.delta)} />
                     ))}
                   </div>
                 </div>
               ) : !reviewing && target && (
                 <div className={styles.overlay} style={frameSize(ratio)}>
-                  <SpotMeter {...target} zone={reading ? state.selectedZone : undefined} />
+                  <SpotMeter label={compact} {...target} zone={reading ? state.selectedZone : undefined} />
                 </div>
               )}
-              {!reviewing && reading && zone && (
-                <button className={styles.compare} aria-pressed={compare} onClick={() => {
-                  setNotice('')
-                  setCompare(!compare)
-                }}>{t.compare}</button>
-              )}
-              {(reviewing || reading) && (
-                <button className={styles.resume} onClick={resume}>{error ? t.settings : t.resume}</button>
-              )}
-              <output className={styles.status} data-held={reviewing || (!!reading && !compare && !notice)}
-                aria-live={reviewing || reading || notice ? 'polite' : 'off'}>
-                {shown ? shown.label + (savedEV == null ? '' : ' ' + savedEV.toFixed(1) + ' EV₁₀₀') : status}
-              </output>
+              {!compact && <>
+                {!reviewing && reading && zone && compareButton}
+                {(reviewing || reading) && resumeButton}
+                {statusLabel}
+              </>}
             </>
           ) : (
             <div className={styles.errorOverlay} role="status">
@@ -543,19 +616,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
             </div>
           )}
         </div>
-        {(ready || reviewing) && <div className={styles.tools}>
-          <div className={styles.pattern} role="group" aria-label={t.pattern}>
-            <button aria-pressed={!displayedZone} onClick={() => pattern(false)}>{t.average}</button>
-            <button aria-pressed={displayedZone} onClick={() => pattern(true)}>{t.zoneSpot}</button>
-          </div>
-          {displayedZone ? <ZoneBar selectedZone={zoneValue} onSelectZone={value => {
-            if (reviewing) pattern(true)
-            state.setSelectedZone(value)
-          }} /> : <FocalDial minimum={displayFrame.minimum} mm={displayFrame.mm} onChange={value => {
-            if (reviewing) pattern(false)
-            state.setFocalLength35mm(value)
-          }} />}
-        </div>}
+        {!compact && (ready || reviewing) && tools}
       </section>
       <MeterTabs latestId={latest?.id}
         cancelSettings={editor ? undefined : finishSetup} keepMeter={editor === 'meterTab' || !!review}
@@ -606,7 +667,8 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
               {canSetReference && <button className={panel.link} onClick={editReference}>{t.reference}</button>}
             </div>
           )}
-          <small className={panel.hint} aria-live={recovery || temporary ? 'polite' : 'off'}>
+          <small hidden={compact && !showHint} data-adjustable={adjustable}
+            className={panel.hint} aria-live={recovery || temporary ? 'polite' : 'off'}>
             {review ? <>
               {review.legacy && t.legacyGear}
               {review.referenceEV != null ? <button className={panel.link} onClick={() => review.setReference()}>
@@ -615,13 +677,16 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
             </> : <>
               {temporary && !compare && !recovery && <strong>{t.sessionLog} </strong>}
               {recovery ?? (compare ? describeSpan(t, probes, state.gear.latitude) :
-                expired ? t.expired : current?.source === 'reference' && offset !== null && reading ?
+                expired ? t.expired : adjustable ?
                   <button className={panel.link} onClick={editReference}>{t.adjustReference}</button> :
                 current?.source === 'reference' ? t.referenceEstimate :
                 reading ? (zone ? t.chooseZone : t.again) : zone ? t.tapSpot : t.tapFrame)}
             </>}
           </small>
-          <MeterControls review={review} zone={displayedZone ? zoneValue : undefined} />
+          {compact && tools}
+          <MeterControls review={review} zone={displayedZone ? zoneValue : undefined}
+            header={compact ? header : undefined} zoneBar={zoneBar} />
+          {compact && dock}
         </> : <div className={panel.setup}>
           <p>{t.manualAlternative}</p>
           {error && <button className={panel.link} onClick={openSetup}>{t.settings}</button>}

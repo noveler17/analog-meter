@@ -1,6 +1,13 @@
 import type { Messages } from './en'
 
 export const ja: Messages = {
+  leftHand: '左手用配置（縦画面）',
+  transient: '一時固定',
+  longPress: '長押ししている間だけ固定します。',
+  basePoint: '基準点',
+  probePoint: '比較点',
+  difference: '明暗差',
+  zoneTones: ['質感の残る暗い影', '暗部', '中間グレー', '明部', '質感の残る明部'],
   meterTab: '露出',
   applyPairs: '適用して露出画面へ',
   pendingSetup: '設定タブで変更を適用してください。',

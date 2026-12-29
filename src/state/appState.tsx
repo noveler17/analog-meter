@@ -4,7 +4,7 @@ import { EC_VALUES, FOCAL_ZOOM_MAX, ISO_VALUES } from '../tokens'
 import { restoreGear, standardGear, type Gear } from '../lib/gear'
 // AnalogMeter — Global App State (React Context).
 
-import { useCallback, useMemo, useReducer, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, useReducer, type ReactNode } from 'react'
 import type { EC, FRange, FocalLength35mm, ISO, Preset, SSRange, Device, ZoneIndex } from '../types'
 import { MAX_PRESETS, priorities, restorePresets } from './presets'
 import { AppStateContext } from './context'
@@ -154,6 +154,8 @@ const initialState: AppStateValue = {
 
 export interface AppStateAPI extends AppStateValue {
   ei: number
+  leftHand: boolean
+  setLeftHand: (value: boolean) => void
   setISO: (v: ISO, expiry?: string) => void
   togglePhoto: () => void
   setEC: (v: EC) => void
@@ -168,6 +170,8 @@ export interface AppStateAPI extends AppStateValue {
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
+  const [leftHand, setLeftHand] = useState(() => readJSON('analog-meter:left-hand') === true)
+  useSaveOnChange('analog-meter:left-hand', JSON.stringify(leftHand))
   const [state, dispatch] = useReducer(reducer, initialState, (initial) => {
     const device = detectDevice(navigator.userAgent)
     const mainMm = mainFocal(device)
@@ -277,6 +281,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const api = useMemo<AppStateAPI>(
     () => ({
       ...state,
+      leftHand, setLeftHand,
       ei: filmRating(state.iso, state.expiry).ei,
       togglePhoto: () => dispatch({ type: 'toggle-photo' }),
       setISO,
@@ -291,7 +296,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       deletePreset,
     }),
     [
-      state,
+      state, leftHand,
       setISO,
       setEC,
       setFocalLength35mm,

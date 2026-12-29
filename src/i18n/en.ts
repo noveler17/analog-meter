@@ -1,6 +1,13 @@
 import type { Gear } from '../lib/gear'
 
 export const en = {
+  leftHand: 'Left-handed controls in portrait',
+  transient: 'Temporary hold',
+  longPress: 'Press and hold until you release to meter without saving.',
+  basePoint: 'Base',
+  probePoint: 'Probe',
+  difference: 'Difference',
+  zoneTones: ['Detailed shadows', 'Dark tones', 'Middle gray', 'Light tones', 'Detailed highlights'],
   meterTab: 'Exposure',
   applyPairs: 'Apply & view exposure',
   pendingSetup: 'Apply your changes in Settings.',

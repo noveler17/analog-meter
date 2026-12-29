@@ -1,3 +1,4 @@
+import { usePortrait } from '../CameraPreview/usePortrait'
 import { ControlIcon } from '../ControlIcon'
 import { useLocale } from '../../i18n/context'
 import { ExposureTimer } from '../ExposureTimer'
@@ -33,6 +34,11 @@ export function ComboPairsList({
 }: ComboPairsListProps) {
   const { t } = useLocale()
   const state = useAppState()
+  const portrait = usePortrait()
+  const compact = camera && portrait
+  const [open, setOpen] = useState(false)
+  const expanded = !compact || open
+  const toggle = useRef<HTMLButtonElement>(null)
   const group = useId()
   const gear = saved?.gear ?? state.gear
   const { priorityF, prioritySS } = state
@@ -48,7 +54,7 @@ export function ComboPairsList({
 
   useLayoutEffect(() => {
     const list = listRef.current
-    if (!list) return
+    if (!list || !expanded) return
     const item = list.children[activeIndex] as HTMLLIElement
     const reveal = () => {
       list.scrollLeft = item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2
@@ -58,9 +64,10 @@ export function ComboPairsList({
     const observer = new ResizeObserver(reveal)
     observer.observe(list)
     return () => observer.disconnect()
-  }, [activeIndex, active?.aperture])
+  }, [activeIndex, active?.aperture, expanded])
 
   function hold(next: 'aperture' | 'shutter') {
+    if (compact) setOpen(true)
     if (!active || gear.hold === next) return
     const nextValue = next === 'shutter' ? active.shutterSpeed : active.aperture
     if (saved) return saved.changeAxis(next, nextValue)
@@ -68,13 +75,19 @@ export function ComboPairsList({
     state.setPriority(priorityF, prioritySS, { ...gear, hold: next })
   }
 
-  let caption = !saved && camera && state.ei !== 100
+  let caption = !compact && !saved && camera && state.ei !== 100
     ? (state.ei === state.iso ? 'ISO ' : 'EI ') + state.ei : ''
   if (!saved && (priorityF || prioritySS) && !hasMatch) caption = t.noPriority
   if (selection !== null && !preferred) caption = (byTime ? formatShutter : formatAperture)(selection) + ' ' + t.rangeError
   const limited = gear.wide !== 1.2 || gear.narrow !== 22 || gear.fastest !== 1/8000 || gear.slowest !== 30
   return (
-    <section className={styles.comboSection} aria-label={t.combinations}>
+    <section className={styles.comboSection} data-compact={compact || undefined}
+      onKeyDown={event => {
+        if (compact && open && event.key === 'Escape') {
+          setOpen(false)
+          toggle.current?.focus()
+        }
+      }} aria-label={t.combinations}>
       {active ? (
         <output className={styles.feature} aria-live={reading?.live ? 'off' : 'polite'}>
           <div>
@@ -99,6 +112,9 @@ export function ComboPairsList({
               {active.shutterLabel}
             </button>
           </div>
+          {compact && <button type="button" ref={toggle} className={styles.expand} data-pairs
+            aria-label={t.pairs} aria-expanded={expanded} aria-controls={group}
+            onClick={() => setOpen(!open)}><ControlIcon name="expand" size={22} /></button>}
         </output>
       ) : (
         <div className={styles.feature} data-empty>
@@ -118,7 +134,7 @@ export function ComboPairsList({
       )}
       {ev !== null && active && (
         <>
-          <div className={styles.caption}>
+          <div className={styles.caption} hidden={!expanded && !caption && !gear.nd && active.shutterSpeed < 1}>
             <span>
               {caption}
               {gear.nd > 0 && <span className={styles.filter}>{caption && ', '}ND {gear.nd} EV</span>}
@@ -129,9 +145,9 @@ export function ComboPairsList({
                 <span>{t.shutterTimer}</span>
               </button>
             )}
-            <span>{camera && t.shootingEV + ' '}<span>EV {ev.toFixed(1)}</span></span>
+            <span hidden={!expanded}>{camera && t.shootingEV + ' '}<span>EV {ev.toFixed(1)}</span></span>
           </div>
-          <ul ref={listRef} className={styles.pairList} role="radiogroup" aria-label={t.pairs}>
+          <ul id={group} hidden={!expanded} ref={listRef} className={styles.pairList} role="radiogroup" aria-label={t.pairs}>
             {pairs.map((p) => (
               <li key={axis(p)} role="none">
                 <label className={p.matchF && p.matchSS ? styles.both : undefined}>
@@ -141,7 +157,13 @@ export function ComboPairsList({
                     checked={p === active}
                     onChange={() => setSelection(axis(p))}
                     // A suggested fallback is already checked. Tapping it adopts it explicitly.
-                    onClick={p === active && !preferred ? () => setSelection(axis(p)) : undefined}
+                    onClick={event => {
+                      if (p === active && !preferred) setSelection(axis(p))
+                      if (compact && event.detail > 0) {
+                        setOpen(false)
+                        toggle.current?.focus({ preventScroll: true })
+                      }
+                    }}
                   />
                   <span className={p.matchF ? styles.matchHighlight : ''}>{p.apertureLabel}</span>
                   <span className={p.matchSS ? styles.matchHighlight : ''}>{p.shutterLabel}</span>

@@ -272,3 +272,5 @@
 .equipment summary::after { margin-left: auto; }
 .equipment .rangeRow { flex-wrap: wrap; }
 .equipment .selectLabel { min-width: 78px; }
+
+.hand { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; }

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useLocale } from '../i18n/context'
 import { useAppState } from '../state/context'
 import type { Review } from '../state/useRecall'
@@ -32,15 +33,21 @@ export function RecalledPairs({ review, camera = false }: { review: Review; came
   )
 }
 
-export function MeterControls({ review, zone }: { review?: Review; zone?: ZoneIndex }) {
+export function MeterControls({ review, zone, header, zoneBar }: {
+  review?: Review
+  zone?: ZoneIndex
+  header?: ReactNode
+  zoneBar?: ReactNode
+}) {
   const { t } = useLocale()
   const state = useAppState()
   const area = review?.capture.area
-  return (
+  const dial = <ECDial value={area && 'ec' in area ? area.ec : state.ec} onChange={review?.setEC ?? state.setEC} />
+  return <>
     <footer className={panel.actions}>
-      {zone ? <small>{t.zone} {ZONE_ROMAN[zone]} ({zone - 5} EV)<br/>{t.pausedEC}</small> :
-        <ECDial value={area && 'ec' in area ? area.ec : state.ec} onChange={review?.setEC ?? state.setEC} />}
+      {header ?? (zone ? <small>{t.zone} {ZONE_ROMAN[zone]} ({zone - 5} EV)<br/>{t.pausedEC}</small> : dial)}
       <FilmButton film={review?.film ?? review?.capture} capturedEI={review?.capture.ei} onSelect={review?.setFilm} />
     </footer>
-  )
+    {header && <div className={panel.lower}>{zone ? zoneBar : dial}</div>}
+  </>
 }
