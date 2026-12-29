@@ -448,7 +448,7 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
         if (state.portrait === vertical) state.togglePhoto()
       }}>
       <span>
-        <b className={styles.directionName}>{vertical ? t.portrait : t.landscape}</b>
+        <b className={styles.directionName}>{vertical ? t.portrait : t.landscape}</b>{' '}
         {vertical ? '2:3' : '3:2'}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

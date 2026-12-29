@@ -67,12 +67,6 @@
   box-shadow: 0 1px 3px #0818101a;
   border-radius: 9px;
 }
-.direction span {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
 .directionName { font-weight: inherit; }
 .compare[aria-pressed=true] { text-decoration: underline; text-underline-offset: 4px; }
 @container (max-width: 335px) {
@@ -154,6 +148,7 @@
 }
 .direction svg, .compare svg { display: none; }
 @container (max-width: 335px) {
+  .direction:lang(en) span { display: flex; flex-direction: column; align-items: center; }
   .direction:lang(en) .directionName { display: none; }
   .direction:lang(en) svg { display: block; order: -1; }
 }
