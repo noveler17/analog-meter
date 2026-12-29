@@ -136,6 +136,7 @@
   background: black;
   pointer-events: none;
 }
+.overlay, .image { container-type: size; }
 .image {
   position: relative;
 }

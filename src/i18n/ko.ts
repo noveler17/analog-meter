@@ -1,8 +1,8 @@
 import type { Messages } from './en'
 
 export const ko: Messages = {
-  meterTab: '측광',
-  applyPairs: '적용하고 측광 화면으로',
+  meterTab: '노출',
+  applyPairs: '적용하고 노출 화면으로',
   pendingSetup: '설정 탭에서 변경 사항을 적용하세요.',
   switchPhoto: (next) => `${next}로 전환`,
   remeter: '다시 측광',
@@ -21,9 +21,8 @@ export const ko: Messages = {
   useReference: '기준 EV로 보정',
   release: '해제',
   cameraOff: '카메라 꺼짐',
-  logged: '기록에 저장했습니다.',
   sessionLog: '기록에 임시 저장됨.',
-  holdReading: '측광하기',
+  holdReading: '측광',
   adjustReference: '기준 EV 변경',
   filmSpeed: '필름 감도',
   expiredFilm: '유효기간이 지난 필름',
@@ -40,7 +39,7 @@ export const ko: Messages = {
   lockAperture: '조리개 고정',
   lockShutter: '셔터 속도 고정',
   manualHelp: '눈금을 누르거나 드래그해 ISO 100 기준 EV를 맞추세요.',
-  viewPairs: '측광에서 열기',
+  viewPairs: '노출 탭에서 열기',
   legacyGear: '이전 기록이라 현재 장비의 조리개와 셔터 범위를 사용합니다.',
   recallHint: '감도와 노출 변경은 임시로 적용됩니다.',
   savedReading: '기록',
@@ -163,8 +162,6 @@ export const ko: Messages = {
   resume: '실시간 측광',
   access: '카메라 사용 허가를 기다리는 중…',
   retry: '카메라 다시 열기',
-  remeasure: '다시 측광',
-  center: '중앙 측광',
   reference: '기준 EV 입력',
   offset: '측광 기준 보정',
   referenceEstimate: '기준 EV로 보정했습니다.',
@@ -172,7 +169,7 @@ export const ko: Messages = {
   confirmPhone: '렌즈 정보를 확인할 수 없습니다. 설정에서 휴대폰의 F값을 입력하세요.',
   chooseZone: '목표 존을 선택하거나 다른 지점과 비교하세요',
   again: '다시 측광하려면 화면을 탭하세요',
-  tapSpot: '측광할 곳을 탭하거나 중앙 측광을 누르세요',
+  tapSpot: '화면을 탭하면 해당 지점을 측광합니다.',
 
   referenceTitle: '측광 기준 설정',
   source: '입력 방식',

@@ -1,3 +1,5 @@
+export const SPOT_FRACTION = 0.05
+
 export type Point = { x: number; y: number }
 
 // Coordinates are normalized to the full source frame, excluding display margins.
@@ -8,7 +10,7 @@ export function sampleRect(
   spot?: Point,
   aspect = w / h,
 ) {
-  const size = Math.min(w, h) * 0.05
+  const size = Math.min(w, h) * SPOT_FRACTION
   const width = spot ? size : Math.min(w, h * aspect) / zoom
   const height = spot ? size : Math.min(h, w / aspect) / zoom
   const cx = (spot?.x ?? 0.5) * w

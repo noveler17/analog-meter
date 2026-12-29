@@ -1,8 +1,8 @@
 import type { Messages } from './en'
 
 export const ja: Messages = {
-  meterTab: '測光',
-  applyPairs: '適用して測光画面へ',
+  meterTab: '露出',
+  applyPairs: '適用して露出画面へ',
   pendingSetup: '設定タブで変更を適用してください。',
   switchPhoto: (next) => `${next}に切り替える`,
   remeter: '再測光',
@@ -21,9 +21,8 @@ export const ja: Messages = {
   useReference: '既知のEVで補正',
   release: '解除',
   cameraOff: 'カメラ停止中',
-  logged: '履歴に保存しました。',
   sessionLog: '履歴に一時保存しました。',
-  holdReading: '測光して記録',
+  holdReading: '測光',
   adjustReference: '基準値を変更',
   filmSpeed: 'フィルム感度',
   expiredFilm: '期限切れフィルム',
@@ -40,7 +39,7 @@ export const ja: Messages = {
   lockAperture: '絞り固定',
   lockShutter: 'シャッター速度固定',
   manualHelp: '目盛りをタップまたはドラッグしてISO 100でのEVを合わせます。',
-  viewPairs: '測光で開く',
+  viewPairs: '露出タブで開く',
   legacyGear: '古い履歴のため、現在の機材の絞りとシャッター速度の範囲を使います。',
   recallHint: '感度と露出の変更は一時的です。',
   savedReading: '履歴',
@@ -163,8 +162,6 @@ export const ja: Messages = {
   resume: '測光を再開',
   access: 'カメラの使用許可を待っています…',
   retry: 'もう一度試す',
-  remeasure: '再測光',
-  center: '中央を測光',
   reference: '基準値を設定',
   offset: '測光の補正値',
   referenceEstimate: '基準値から推定した露出です。自動露出の影響で変わることがあります。',
@@ -172,7 +169,7 @@ export const ja: Messages = {
   confirmPhone: 'スマホのレンズのF値を設定するとEVを自動計算します。',
   chooseZone: '目標ゾーンを選ぶか、別の場所と比較してください',
   again: 'もう一度測光するには画面をタップしてください',
-  tapSpot: '測りたい場所をタップするか「中央を測光」を押してください',
+  tapSpot: '画面をタップするとその位置を測光します。',
 
   referenceTitle: '基準値の設定',
   source: '基準値の入力方法',

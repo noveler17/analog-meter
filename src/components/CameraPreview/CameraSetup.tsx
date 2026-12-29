@@ -19,11 +19,10 @@ interface Props {
   busy: boolean
   expired: boolean
   recovery: string | null
-  zone: boolean
 }
 
 export function CameraSetup({ current, aperture, automatic, reported, applyLens, freeze, relative, reset, offset,
-  reference, busy, expired, recovery, zone }: Props) {
+  reference, busy, expired, recovery }: Props) {
   const { t } = useLocale()
   const [draft, setDraft] = useState(aperture?.toString() ?? '')
   const [external, setExternal] = useState(false)
@@ -89,7 +88,7 @@ export function CameraSetup({ current, aperture, automatic, reported, applyLens,
           </p>
           <div className={styles.entry}>
             <button className={modal.primary} disabled={busy} onClick={freeze}>
-              {busy ? t.reading : !current?.live ? t.reference : zone ? t.center : t.freeze}
+              {busy ? t.reading : !current?.live ? t.reference : t.freeze}
             </button>
             {external ? <button className={styles.link} onClick={() => setExternal(false)}>{t.cancel}</button> :
               <button className={styles.link} disabled={busy} onClick={relative}>{t.relativeOnly}</button>}

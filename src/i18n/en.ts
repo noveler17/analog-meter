@@ -1,8 +1,8 @@
 import type { Gear } from '../lib/gear'
 
 export const en = {
-  meterTab: 'Meter',
-  applyPairs: 'Apply & open meter',
+  meterTab: 'Exposure',
+  applyPairs: 'Apply & view exposure',
   pendingSetup: 'Apply your changes in Settings.',
   switchPhoto: (next: string) => `Switch to ${next}`,
   remeter: 'Remeasure',
@@ -21,9 +21,8 @@ export const en = {
   useReference: 'Calibrate with known EV',
   release: 'Remove',
   cameraOff: 'Camera off',
-  logged: 'Saved to Log.',
   sessionLog: 'In Log for this session only.',
-  holdReading: 'Meter and save',
+  holdReading: 'Meter',
   adjustReference: 'Edit reference',
   filmSpeed: 'Film speed',
   expiredFilm: 'Expired film',
@@ -40,7 +39,7 @@ export const en = {
   lockAperture: 'Lock aperture',
   lockShutter: 'Lock shutter speed',
   manualHelp: 'Tap or drag the scale to set EV at ISO 100.',
-  viewPairs: 'Open in meter',
+  viewPairs: 'Open in Exposure',
   legacyGear: 'Using current equipment limits for this older reading.',
   recallHint: 'ISO and exposure edits are temporary.',
   savedReading: 'Log',
@@ -72,7 +71,7 @@ export const en = {
   logHint: 'The last 30 readings stay on this device. Photos are never saved.',
   clearConfirm: 'Clear all readings in this mode?',
   clearLog: 'Delete all readings',
-  emptyLog: 'In Camera mode, tap Measure or tap the preview to save a reading here.',
+  emptyLog: 'In Camera mode, tap Meter or tap the preview to save a reading here.',
 
   noPriority: 'No pairs in preferred range',
   combinations: 'Exposure combinations',
@@ -163,8 +162,6 @@ export const en = {
   resume: 'Resume live',
   access: 'Waiting for camera access…',
   retry: 'Retry camera',
-  remeasure: 'Remeasure spot',
-  center: 'Meter center',
   reference: 'Set reference',
   offset: 'Meter offset',
   referenceEstimate: 'Based on your reference. Auto exposure may affect the result.',
@@ -172,7 +169,7 @@ export const en = {
   confirmPhone: 'Set the phone lens aperture in Settings to calculate EV automatically.',
   chooseZone: 'Choose a target zone or compare spots',
   again: 'Tap the preview to take another reading',
-  tapSpot: 'Tap a spot or meter the center',
+  tapSpot: 'Tap the preview to meter that spot.',
 
   referenceTitle: 'Set a reference',
   source: 'Reference source',

@@ -413,7 +413,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
     }} onApply={value => applyReference(value, value !== null && changed ? apply?.() : undefined)} />
   )
   const latest = log.rows[0]?.capture
-  const logged = latest && latest.id === current?.heldId && latest.ev === current.ev
+  const temporary = log.temporary && latest && latest.id === current?.heldId && latest.ev === current.ev
   const offerPhoto = !nativeCamera && current?.live && supportsPhoto()
   const canSetReference = reading && current && !current.needsAperture
   const pendingFrame = !tab && !notice
@@ -449,7 +449,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
           {showShutter && (
             <button className={panel.primary} disabled={busy}
               onClick={() => void measure(target)}>
-              {busy ? t.reading : reviewing ? t.remeter : zone ? (spot ? t.remeasure : t.center) : reading ? t.remeter : t.holdReading}
+              {busy ? t.reading : reviewing || reading || spot ? t.remeter : t.holdReading}
             </button>
           )}
         </div>
@@ -518,9 +518,9 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
                     ))}
                   </div>
                 </div>
-              ) : !reviewing && spot && (
+              ) : !reviewing && target && (
                 <div className={styles.overlay} style={frameSize(ratio)}>
-                  <SpotMeter {...spot} zone={state.selectedZone} />
+                  <SpotMeter {...target} zone={reading ? state.selectedZone : undefined} />
                 </div>
               )}
               {!reviewing && reading && zone && (
@@ -582,7 +582,7 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
             finish: finishSetup,
             render: (apply, changed) => ready && (
               <CameraSetup key={JSON.stringify([offset === null, lens.key, lens.aperture])}
-                current={current} aperture={lens.aperture} automatic={lens.automatic} reported={lens.reported} zone={zone} busy={busy || suspended}
+                current={current} aperture={lens.aperture} automatic={lens.automatic} reported={lens.reported} busy={busy || suspended}
                 recovery={recovery} expired={expired} offset={offset}
                 applyLens={value => applyLens(value, value !== undefined && changed ? apply() : undefined)}
                 freeze={editReference} relative={() => { apply(); returnToMeter() }} reset={() => applyReference(null)}
@@ -606,14 +606,14 @@ export function CameraPreview({ current, onRead, record, source, children, log, 
               {canSetReference && <button className={panel.link} onClick={editReference}>{t.reference}</button>}
             </div>
           )}
-          <small className={panel.hint} aria-live={recovery || logged ? 'polite' : 'off'}>
+          <small className={panel.hint} aria-live={recovery || temporary ? 'polite' : 'off'}>
             {review ? <>
               {review.legacy && t.legacyGear}
               {review.referenceEV != null ? <button className={panel.link} onClick={() => review.setReference()}>
                 {t.release} EV {review.referenceEV}
               </button> : !review.legacy && (error ? t.cameraOff : review.capture.ev == null ? t.relative : t.recallHint)}
             </> : <>
-              {logged && !compare && !recovery && <strong>{log.temporary ? t.sessionLog : t.logged} </strong>}
+              {temporary && !compare && !recovery && <strong>{t.sessionLog} </strong>}
               {recovery ?? (compare ? describeSpan(t, probes, state.gear.latitude) :
                 expired ? t.expired : current?.source === 'reference' && offset !== null && reading ?
                   <button className={panel.link} onClick={editReference}>{t.adjustReference}</button> :

@@ -41,7 +41,7 @@ test('Pages build opens offline with the current assets and interactive manual c
   await page.getByRole('button', { name: 'Save', exact: true }).waitFor()
   await page.locator('summary').getByText('App settings').click()
   await page.getByRole('combobox', { name: 'Language' }).selectOption('ja')
-  await page.getByRole('button', { name: 'Apply & open meter' }).click()
+  await page.getByRole('button', { name: 'Apply & view exposure' }).click()
   await page.getByRole('tab', { name: '設定', exact: true }).click()
   await page.locator('summary').getByText('アプリ設定').click()
   await page.getByRole('combobox', { name: '言語' }).selectOption('ko')
