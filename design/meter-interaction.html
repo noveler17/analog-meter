@@ -38,6 +38,8 @@ header{flex:none;height:46px}
 /* If even one combination cannot fit, keep the readout first inside the scroll area. */
 @container stage (width < calc(max(440px,27.5rem) + 36px)){
  #task{container:task / size}
+ #meter.camera #controls{order:2}
+ #meter.camera #adjust{order:1}
  @container task (height < 230px){
   #output{order:-1}
  }
@@ -251,7 +253,11 @@ function dial(ev){
  $('arc').innerHTML='<g text-anchor="middle" fill="#edf5f1" font-family="monospace" font-size="13">'+parts+'<path fill="#ffac69" d="M170 18l-5 28h10z" transform="rotate('+((ev-8)*6.15)+' 170 176)"/><text x="170" y="103" fill="#b7c6bd">EV₁₀₀</text><text x="170" y="150" font-size="45" font-weight="600" fill="#80efb7">'+ev.toFixed(1)+'</text></g>'
  $('manual').setAttribute('aria-valuenow',ev)
 }
+let filter=false
 function render(){
+ const selected=tab==='log'?filter:cam
+ $('meter').classList.toggle('camera',cam)
+ $('iso').style.visibility=tab==='log'?'hidden':''
  const browse=tab!=='pairs'
  $('meter').classList.toggle('browse',browse)
  hide('controls adjust result',browse)
@@ -259,17 +265,17 @@ function render(){
  $('manual').inert=browse
  $('manual').tabIndex=browse?-1:0
  if(browse){
-  const rows=log.filter(row=>row.cam===cam)
+  const rows=log.filter(row=>row.cam===selected)
   $('context').innerHTML=tab==='settings'
     ? '<small>현재 필름</small><strong>ISO '+film+'</strong><small>측광 감도　'+(ei?'EI '+ei:'필름 감도와 동일')+'</small>'
-    : !rows.length?'':'<small>'+(cam?'카메라':'수동 EV')+' 기록</small><strong>'+rows.length+'건</strong><small>'+(rows.length?'최근 기록　'+rows[0].time:'저장된 기록 없음')+'</small>'
+    : !rows.length?'':'<small>'+(selected?'카메라':'수동 EV')+' 기록</small><strong>'+rows.length+'건</strong><small>'+(rows.length?'최근 기록　'+rows[0].time:'저장된 기록 없음')+'</small>'
  }
  const d=data(),valid=!!review||!cam||(!failed&&!pending)
  $('scene').classList.toggle('review',!!review)
  $('probe').hidden=!compare||!probe||!cam||!!review
  const notes=[review?'기록 미리보기':'',d.nd?'ND '+d.nd+' EV':'',brief?'임시 측광':'',cam&&!review&&compare?(probe?'예시 Δ +1 EV':'비교할 지점을 누르세요'):''].filter(Boolean)
  text('annotation',notes.join(' / '));$('annotation').hidden=browse||!notes.length
- pressed('m',!cam);pressed('c',cam)
+ pressed('m',!selected);pressed('c',selected)
  $('iso').setAttribute('aria-label','필름 감도 ISO '+d.film+(d.ei?', 측광 감도 EI '+d.ei:''))
  text('iso',(d.ei?'EI '+d.ei:'ISO '+d.film)+' ▾')
  text('status',browse?'':review?'기록 닫기':!valid?(failed?'연결 끊김':'준비 중'):cam&&held?'고정 해제':cam?'실시간 '+d.ev.toFixed(1)+' EV':'')
@@ -314,9 +320,11 @@ function switchTab(next){
   clearTimeout(holdTimer);brief=false;drag=false;gesture=null
  }
  $('task').scrollTop=0
+ if(next==='log')filter=cam
  tab=next;render()
 }
 function mode(next){
+ if(tab==='log'){filter=next;render();return}
  if(next===cam)return
  flush();clearTimeout(holdTimer);brief=false;compare=false;probe=null;cam=next;review=null;held=false;failed=false;pending=cam
  render()
@@ -438,10 +446,10 @@ on('retry',()=>{failed=false;pending=true;render();timer=setTimeout(()=>{pending
 function historyRows(){
  const pos=$('log').scrollTop
  $('log').replaceChildren()
- log.filter(d=>d.cam===cam).forEach(d=>{
+ log.filter(d=>d.cam===filter).forEach(d=>{
  const b=document.createElement('button')
  b.innerHTML='<span>'+label(d,choices(d).chosen)+'<small style="display:block;text-align:left">'+(d.cam?(d.spot?'스팟':'평균'):'수동 EV')+'　'+d.ev.toFixed(1)+' EV₁₀₀</small></span><span>'+d.time+'<small style="display:block;text-align:right">ISO '+d.film+(d.ei?'　EI '+d.ei:'')+'</small></span>'
- b.onclick=()=>{review={...d};tab='pairs';render()}
+ b.onclick=()=>{tab='pairs';mode(d.cam);review={...d};render()}
  $('log').append(b)
  })
  $('log').scrollTop=pos

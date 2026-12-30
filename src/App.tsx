@@ -84,8 +84,13 @@ function AppShell() {
   const state = useAppState()
   const [session, setSession] = useState(restoreSession)
   const { mode, ev: manual, selections } = session
-  const [tab, setTab] = useState<MeterTab>('meterTab')
-  const layout = { tab, setTab }
+  const [tab, selectTab] = useState<MeterTab>('meterTab')
+  const [filter, setFilter] = useState<Mode>(mode)
+  const selectedMode = tab === 'log' ? filter : mode
+  function setTab(next: MeterTab) {
+    if (next === 'log' && tab !== 'log') setFilter(mode)
+    selectTab(next)
+  }
   const camera = mode === 'camera'
   const choice = selections[mode]
   const selection = choice?.hold === state.gear.hold ? choice.value : null
@@ -114,6 +119,27 @@ function AppShell() {
   const ev = raw === null ? null : exposureEV(raw, state.ei, state.ec, zone) - state.gear.nd
   const log = useMeterLog()
   const manualLog = useMeterLog(true)
+  const history = selectedMode === 'camera' ? log : manualLog
+  const playback = useRecall(camera ? log : manualLog)
+  const restore = useRef<number>()
+  function chooseMode(next: Mode) {
+    if (tab === 'log') {
+      if (next !== filter) restore.current = undefined
+      setFilter(next)
+    } else if (next !== mode) {
+      playback.recall()
+      switchMode(next)
+    }
+  }
+  const layout = {
+    tab, setTab, playback, restore, history,
+    entries: <MeterLog key={selectedMode} log={history} restore={restore} open={id => {
+      switchMode(selectedMode)
+      playback.recall(id)
+      setTab('meterTab')
+      document.getElementById('tab-meterTab')?.focus({ preventScroll: true })
+    }} />,
+  }
   function combinations(value: number, { gear, priorityF, prioritySS }: Conditions = state) {
     return sortByPriority(applyHighlight(generateCombos(value, gear), priorityF, prioritySS))
   }
@@ -156,11 +182,11 @@ function AppShell() {
 
   const source = (
     <div className={styles.source}>
-      <nav className={styles.modes} aria-label={t.mode}>
-        <button aria-label={t.manual} aria-pressed={mode === 'manual'} onClick={() => switchMode('manual')}>
+      <nav className={styles.modes} aria-label={tab === 'log' ? t.meterLog : t.mode}>
+        <button aria-label={t.manual} aria-pressed={selectedMode === 'manual'} onClick={() => chooseMode('manual')}>
           {t.manualMode}
         </button>
-        <button aria-pressed={camera} onClick={() => switchMode('camera')}>
+        <button aria-pressed={selectedMode === 'camera'} onClick={() => chooseMode('camera')}>
           {t.camera}
         </button>
       </nav>
@@ -206,10 +232,14 @@ function AppShell() {
   )
 }
 
-function ManualPanel({ tab, setTab, log, source, capture, change, clearSelection, children }: {
+function ManualPanel({ tab, setTab, log, playback, restore, history, entries, source, capture, change, clearSelection, children }: {
   tab: MeterTab
   setTab: (tab: MeterTab) => void
   log: ReturnType<typeof useMeterLog>
+  playback: ReturnType<typeof useRecall>
+  history: ReturnType<typeof useMeterLog>
+  restore: React.MutableRefObject<number | undefined>
+  entries: React.ReactNode
   source: React.ReactNode
   capture: Omit<Snapshot, 'id'> & { ev: number }
   change: (ev: number) => void
@@ -218,8 +248,7 @@ function ManualPanel({ tab, setTab, log, source, capture, change, clearSelection
 }) {
   const { t } = useLocale()
   const { flush, setDragging } = useManualHistory(capture, log.update)
-  const { review, recall } = useRecall(log)
-  const restore = useRef<number>()
+  const { review, recall } = playback
   const [dirty, setDirty] = useState(false)
   const [version, setVersion] = useState(0)
   function select(next: MeterTab) {
@@ -242,7 +271,7 @@ function ManualPanel({ tab, setTab, log, source, capture, change, clearSelection
   return (
     <>
       <section className={styles.leftPanel} data-browse={tab !== 'meterTab' || undefined}>
-        <MeterControls review={review} source={source} status={review &&
+        <MeterControls filtering={tab === 'log'} review={review} source={source} status={review &&
           <button className={styles.recalled} onClick={() => recall()}
             aria-label={review.label + ', ' + t.release}>{review.label} ×</button>} />
         {tab === 'meterTab' ? <>
@@ -250,16 +279,13 @@ function ManualPanel({ tab, setTab, log, source, capture, change, clearSelection
             setDragging={setDragging} summary={review?.label} />
           <MeterAdjustment review={review} />
         </> :
-          <BrowseSummary settings={tab === 'settings'} count={log.rows.length} latest={log.rows[0]?.id} />}
+          <BrowseSummary settings={tab === 'settings'} count={history.rows.length} latest={history.rows[0]?.id} />}
       </section>
-      <MeterTabs tab={tab} select={select} latestId={log.rows[0]?.id}
+      <MeterTabs tab={tab} select={select} latestId={history.rows[0]?.id}
         setupRequest={version} cancelSettings={finish}
         settings={<MeterSettings key={version} clearSelection={clearSelection} close={finish}
           inline={{ onDirty: setDirty, editing: false, ready: true, finish, render: () => null }} />}
-        log={<MeterLog log={log} restore={restore} open={id => {
-          recall(id)
-          select('meterTab')
-        }} />}
+        log={entries}
         meterTab={dirty && !review ? (
           <div className={panel.setup}>
             <p>{t.pendingSetup}</p>

@@ -48,11 +48,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;v
 </ol>
 <h2>03 / 요소별 이동과 크기</h2>
 <table><thead><tr><th>요소</th><th>공간이 변할 때</th><th>작업이 변할 때</th></tr></thead><tbody>
-<tr><td>입력 방식과 감도</td><td>입력 상단 양 끝에 붙인다. 중간 상태 문구가 먼저 짧아진다.</td><td>선택값만 갱신한다. 대기 중에도 수동 EV로 복귀할 수 있다.</td></tr>
+<tr><td>입력 방식과 감도</td><td>입력 상단 양 끝에 붙인다. 중간 상태 문구가 먼저 짧아진다.</td><td>기록에서는 감도 편집을 숨기고 입력 선택으로 기록만 거른다. 대기 중에도 수동 EV로 복귀할 수 있다.</td></tr>
 <tr><td>영상과 가이드</td><td>중심을 따라 이동한다. 비율을 유지해 영상 전체를 맞춘다. 남는 공간은 여백으로 둔다.</td><td>노출 복귀 시 구도를 복원한다. 초점거리와 사진 방향에 맞춰 가이드와 평균 측광 범위를 함께 계산한다. 스폿은 영상 내 상대 좌표로 보존한다. 실제 영상 비율이 바뀌면 기존 평균 고정을 해제한다.</td></tr>
 <tr><td>수동 다이얼</td><td>입력 영역 중앙에서 확대와 축소를 멈출 한계를 둔다. 조작점은 최소 44px를 확보한다.</td><td>카메라와 같은 입력 영역을 쓴다. 이전 수동값을 복원한다.</td></tr>
-<tr><td>도구와 보정</td><td>입력 영역 아래에 붙인다. 폭이 줄면 주변 눈금을 줄이고 선택값은 중심에 둔다.</td><td>첫 행만 평균과 스팟, 초점거리 또는 수동 미세 조정으로 교체한다. 보정 위치는 유지한다.</td></tr>
-<tr><td>결과와 실행</td><td>노출 결과는 작업 상단에 둔다. 노출 탭에서만 영상 아래에 측광 버튼을 둔다. 숫자는 열 중심에 맞춘다.</td><td>오류는 이전 숫자를 같은 자리에서 대체한다. 수동 EV는 같은 위치에서 미세 조정한다.</td></tr>
+<tr><td>도구와 보정</td><td>입력 영역 아래에 붙인다. 폭이 줄면 주변 눈금을 줄이고 선택값은 중심에 둔다.</td><td>한 열 카메라는 결과 아래 보정과 측광 순으로 놓는다. 두 열은 영상 아래 측광과 보정 순서를 유지한다.</td></tr>
+<tr><td>결과와 실행</td><td>노출 결과는 작업 상단에 둔다. 한 열에서는 탭 바로 위에 측광 버튼을 둔다. 숫자는 열 중심에 맞춘다.</td><td>오류는 이전 숫자를 같은 자리에서 대체한다. 수동 EV는 같은 위치에서 미세 조정한다.</td></tr>
 <tr><td>목록</td><td>남은 높이를 모두 사용한다. 행 높이 대신 보이는 행 수를 바꾼다.</td><td>설정과 기록은 촬영 도구와 결과를 숨기고 목록을 확장한다. 스크롤 위치는 탭별로 보존한다.</td></tr>
 <tr><td>탭</td><td>스크롤 영역 밖에 전용 행을 두고 1열 화면 하단 또는 2열 작업 하단에 고정한다. 폭은 세 등분한다.</td><td>초기화, 권한 거부, 입력 전환 중에도 위치와 크기를 유지한다.</td></tr>
 </tbody></table>
@@ -63,7 +63,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;v
 <li>왼손 배치는 두 열과 실행 행의 좌우 기능을 교환한다. 노출 결과의 고정 축, 선택 표시와 조작 순서는 양손 모드에서 같다. 원래 창의 크기만 바뀌면 스트림을 다시 요청하거나 기록을 만들지 않는다.</li>
 </ul>
 <h2>05 / 검증 기준</h2>
-<p>같은 크기에서 설정, 노출, 기록을 왕복하고 수동 입력, 카메라 준비, 정상, 실패, 복구를 반복한다. 탭 좌표 변화는 0px, 공통 영역의 각 변 변화는 반올림 오차 1 CSS px 이내로 제한한다. 탭 이동만으로 영상 스트림을 다시 열거나 측광 영역을 바꾸지 않는다.</p>
+<p>같은 크기에서 설정, 노출, 기록을 왕복하고 수동 입력, 카메라 준비, 정상, 실패, 복구를 반복한다. 탭 좌표 변화는 0px, 공통 영역의 각 변 변화는 반올림 오차 1 CSS px 이내로 제한한다. 기록과 일반 설정에서는 카메라를 끄고 노출 복귀 시 한 번만 연결한다.</p>
 <p>폭과 높이를 각각 늘렸다가 줄인다. 열 전환과 최소 높이 경계의 앞뒤 1 CSS px, 경계값과 중간 크기를 검사한다. 같은 열 수에서는 공간이 늘 때 프리뷰와 목록의 가용 공간이 줄지 않아야 한다. 분기 통과 후 선택 탭, 고정 축, 보정, 설정 초안, 영상 내 스팟 위치를 확인한다. 지원 언어와 확대 글자에서 잘림, 겹침, 가로 넘침을 확인하고 버튼과 다이얼의 터치 영역은 최소 44 × 44 CSS px로 유지한다. 실제 접힘과 카메라 재개는 실기기에서 별도로 검증한다.</p>
 </main>
 <script>
@@ -87,12 +87,21 @@ function draw(){
  gridTemplateColumns:two?'1fr 1fr':'1fr',gridTemplateRows:two?'1fr 46px':'1fr '+(expand?H-tabs-2*gap-head:A)+'px 46px'})
  const areas=two?['1/1/3/2','1/2','2/2']:['1/1','2/1','3/1']
  ;['input','work','tabs'].forEach((id,i)=>el(id).style.gridArea=areas[i])
+ const bottom=cam&&!two&&tab===1
+ el('input').style.display=bottom?'contents':'grid'
+ if(bottom){
+  m.style.gridTemplateRows=head+'px '+V+'px '+A+'px '+tools+'px 46px'
+  el('work').style.gridArea='3/1'
+  el('tabs').style.gridArea='5/1'
+ }
+ el('tools').style.gridRow=bottom?'4':''
  el('head').style.flexWrap='wrap'
- el('head').innerHTML='<span>'+(cam?'수동　<b>카메라</b>':'<b>수동</b>　카메라')+'</span><span style="'+(P<280?'order:1;width:100%;text-align:center':'')+'">'+(tab===1&&cam&&!status?'EV₁₀₀ 6.0':'')+'</span><b>ISO 400 ▾</b>'
+ el('head').innerHTML='<span>'+(cam?'수동　<b>카메라</b>':'<b>수동</b>　카메라')+'</span><span style="'+(P<280?'order:1;width:100%;text-align:center':'')+'">'+(tab===1&&cam&&!status?'EV₁₀₀ 6.0':'')+'</span>'+(tab===2?'':'<b>ISO 400 ▾</b>')
  const size=cam?Math.min(P,V*.75):Math.min(P,V,340)
  Object.assign(el('frame').style,{width:size+'px',height:(cam?size*4/3:size)+'px',borderRadius:cam?'0':'50%'})
  el('frame').textContent=cam?'영상':'EV₁₀₀ 12.0'
  el('tools').innerHTML=tab!==1?'<div class="row">'+(tab===0?'필름 감도 ISO 400':'기록 3건')+'</div>':'<div class="row">'+(cam?'평균　스팟　측광　33mm':'−1/3　　　 +1/3')+'</div><div class="row">±　　 −0.3　 0　 +0.3</div>'
+ if(bottom)el('tools').append(el('tools').firstElementChild)
  const rows=tab===0?['ND 필터','장비 범위','측광 보정','필름 관용도','프리셋','앱 설정']:tab===2?['기록 3','기록 2','기록 1']:status?[]:cam?['f/2　　 1/60','f/2.8　　 1/30','f/4　　 1/15','f/5.6　　 1/8']:['f/8　　 1/250','f/11　　 1/125','f/16　　 1/60']
  el('work').innerHTML=(tab===1?'<div class="row" id="result">'+(status?el('state').value:rows[0])+'</div>':'')+'<div id="list">'+rows.map(r=>'<div class="item">'+r+'</div>').join('')+'</div>'
  el('list').hidden=tab===1&&A<84+44

@@ -22,6 +22,15 @@ async function openGroup(page, title) {
   await heading.click()
 }
 
+async function openCalibration(page, label = 'Optional calibration') {
+  const title = page.locator('#panel-settings summary').getByText(label, { exact: true })
+  if (!await title.evaluate(el => el.closest('details').open)) await title.click()
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video')
+    return video?.srcObject && video.readyState >= 2 && !video.paused
+  })
+}
+
 async function meter(t, locale = 'en-US', size = [640, 480]) {
   const context = await browser.newContext({ locale, viewport: { width: 375, height: 667 } })
   const page = await context.newPage()
@@ -381,6 +390,7 @@ test('legacy frame stops stay centered and accessible after scrolling', async t 
   await click('Legacy ISO 160, EC +0.7, 48mm')
   await click(/^Exposure$/)
   const frame = page.getByRole('slider', { name: /Focal length/ })
+  await frame.waitFor()
   assert.deepEqual(await values(), ['ISO 160 ▾', '48', '0.7'])
   assert.equal(await result.count(), 0)
   await frame.evaluate(el => { el.scrollLeft += el.querySelector('button').offsetWidth })
@@ -480,9 +490,10 @@ test('return after track loss reconnects once without losing the held reading or
   await page.evaluate(() => window.lastTrack.stop())
   await setHidden(page, false)
   await setHidden(page, false)
-  await page.waitForFunction(() => window.cameraRequests === 3)
+  assert.equal(await page.evaluate(() => window.cameraRequests), 2)
   assert.equal(await nd.inputValue(), '3')
   await click('Apply & view exposure')
+  await page.waitForFunction(() => window.cameraRequests === 3)
   assert.equal(await ev(), 9)
   await page.getByText(/^Held .*12\.0 EV/).waitFor()
 })
@@ -517,10 +528,11 @@ test('ending a track during resume recovers without resetting the current tab', 
     window.lastTrack.stop()
     window.lastTrack.dispatchEvent(new Event('ended'))
   })
-  await page.waitForFunction(() => window.cameraRequests === 3, null, {timeout:3000})
+  assert.equal(await page.evaluate(() => window.cameraRequests), 2)
   assert.equal(await page.getByRole('tab', {name:'Log', selected:true}).count(), 1)
   assert.equal(await page.locator('video').isVisible(), false)
   await click(/^Exposure$/)
+  await page.waitForFunction(() => window.cameraRequests === 3)
   await page.getByText(/^Held .*12\.0 EV/).waitFor()
 })
 
@@ -849,6 +861,7 @@ test('a reported automatic exposure change invalidates the reference', async t =
   await page.evaluate(() => { window.lastTrack.getSettings = () => ({ iso: 100, exposureTime: 10 }) })
   await click(/^Remeasure$/)
   await click(/^Settings$/)
+  await openCalibration(page)
   await click('Calibrate with known EV')
   await click('Set reference')
   await page.getByRole('spinbutton').fill('13')
@@ -1183,7 +1196,8 @@ test('camera metadata drives live pairs without creating log entries or leaking 
   await page.getByText(/^Live .*stops/).waitFor()
   assert.equal(await result.count(), 0)
   const metadata = settings => page.evaluate(value => {
-    window.lastTrack.getSettings = () => value
+    window.metadata = value
+    window.lastTrack.getSettings = () => window.metadata
   }, settings)
   await metadata({ iso: 100, exposureTime: 100, fNumber: 2 })
   await page.getByRole('tab', { name: 'Exposure', selected: true }).waitFor()
@@ -1197,6 +1211,7 @@ test('camera metadata drives live pairs without creating log entries or leaking 
   await click(/^Log$/)
   assert.equal(await page.locator('dialog li, #panel-log li').count(), 0)
   await click(/^Exposure$/)
+  await result.waitFor()
   await click(/^Meter$/)
   await page.getByText(/^Held /).waitFor()
   await metadata({ iso: 200, exposureTime: 100 })
@@ -1288,14 +1303,19 @@ test('confirmed phone aperture supplements partial metadata only for the open se
   await page.getByText(/^Live .*stops/).waitFor()
   const aperture = page.getByRole('spinbutton', { name: /phone lens aperture/i })
   await click(/^Settings$/)
+  await openCalibration(page)
   assert.equal(await aperture.count(), 0, 'Aperture alone cannot recover missing ISO or duration')
-  await page.evaluate(() => { window.lastTrack.getSettings = () => ({ iso: 100, exposureTime: 100 }) })
+  await page.evaluate(() => {
+    window.metadata = { iso: 100, exposureTime: 100 }
+    window.lastTrack.getSettings = () => window.metadata
+  })
   await aperture.fill('0')
   assert(await page.getByRole('button', { name: 'Apply and meter' }).isDisabled())
   await aperture.fill('2')
   await click(/^Exposure$/)
   assert.equal(await result.count(), 0)
   await click(/^Settings$/)
+  await openCalibration(page)
   assert.equal(await aperture.inputValue(), '2')
   await click('Apply and meter')
   await result.waitFor()
@@ -1304,6 +1324,7 @@ test('confirmed phone aperture supplements partial metadata only for the open se
   await page.evaluate(() => { window.metadata = { iso: 100, exposureTime: 100 } })
   await click(/^Camera$/)
   await click(/^Settings$/)
+  await openCalibration(page)
   assert.equal(await aperture.inputValue(), '')
   assert.equal(await result.count(), 0)
 })
@@ -1362,7 +1383,7 @@ test('language changes translate a camera error and held reference without reope
   await system('en-GB')
   await page.getByText(/^固定 .*12\.0 EV/).waitFor()
   assert.equal(await ev(), 12)
-  assert.deepEqual(await page.evaluate(() => [window.cameraRequests, window.lastTrack.readyState]), [2, 'live'])
+  assert.deepEqual(await page.evaluate(() => [window.cameraRequests, window.lastTrack.readyState]), [3, 'live'])
   await click('履歴')
   const rows = page.locator('dialog li, #panel-log li')
   await rows.getByText(/被写体 12\.0 EV/).waitFor()
@@ -1433,9 +1454,11 @@ test('phone draft survives temporary metadata loss and only the displayed value 
   await click(/^Camera$/)
   await page.getByText(/^Live .*stops/).waitFor()
   await click(/^Settings$/)
+  await openCalibration(page)
   const partial = { iso: 100, exposureTime: 100 }
   const metadata = settings => page.evaluate(value => {
-    window.lastTrack.getSettings = () => value
+    window.metadata = value
+    window.lastTrack.getSettings = () => window.metadata
   }, settings)
   await metadata(partial)
   const input = page.getByRole('spinbutton', { name: /phone lens aperture/i })
@@ -1450,6 +1473,7 @@ test('phone draft survives temporary metadata loss and only the displayed value 
   await page.locator('main output').waitFor()
   assert.equal(await ev(), 8.6)
   await click(/^Settings$/)
+  await openCalibration(page)
   assert.equal(await input.inputValue(), '2')
   await click('Remove f/2')
   assert.equal(await input.inputValue(), '')
@@ -1527,6 +1551,7 @@ test('phone precision, invalid input and a disconnected session stay consistent 
   await click(/^Camera$/)
   await page.getByText(/^Live .*stops/).waitFor()
   await click(/^Settings$/)
+  await openCalibration(page)
   const partial = () => page.evaluate(() => {
     window.lastTrack.getSettings = () => ({ iso: 100, exposureTime: 100 })
   })
@@ -1869,6 +1894,7 @@ test('camera routes the first frame once and keeps drafts across real tabs', asy
   await click(/^Settings$/)
   await selected('Settings')
   assert.equal(await page.getByRole('dialog').count(), 0)
+  await openCalibration(page)
   await click('Freeze frame')
   await page.getByRole('spinbutton').fill('12.5')
   assert(await page.locator('video').isVisible())
@@ -1880,7 +1906,7 @@ test('camera routes the first frame once and keeps drafts across real tabs', asy
   await page.getByRole('spinbutton').press('Enter')
   await selected('Exposure')
   await page.locator('main output').waitFor()
-  assert.equal(await page.evaluate(() => window.cameraRequests), 1)
+  assert.equal(await page.evaluate(() => window.cameraRequests), 3)
 })
 
 test('photo orientation is independent from viewport, persists, and releases only a changed frame', async t => {
@@ -1936,7 +1962,7 @@ test('complete metadata opens pairs immediately and later samples respect tab an
   await preferred.check()
   await click(/^Log$/)
   await page.evaluate(() => { window.metadata = {} })
-  await page.locator('#panel-settings').getByText('Freeze frame').waitFor({ state: 'attached' })
+  assert.equal(await page.evaluate(() => window.lastTrack.readyState), 'ended')
   assert.equal(await page.getByText(/^Live /).count(), 0)
   assert.equal(await page.getByRole('tabpanel', { name: 'Log' }).locator('li').count(), 0)
   await page.getByRole('tab', { name: 'Log', selected: true }).press('Home')
@@ -1959,6 +1985,7 @@ test('a clipped first frame waits for a usable exposure before offering the lens
   await setScene(page, {})
   await click(/^Settings$/)
   await page.getByRole('tab', { name: 'Settings', selected: true }).waitFor()
+  await openCalibration(page)
   await click('Calibrate with known EV')
   assert(await page.locator('video').isVisible())
   await click('Freeze frame')
@@ -1966,6 +1993,7 @@ test('a clipped first frame waits for a usable exposure before offering the lens
   await page.keyboard.press('Enter')
   assert.equal(await ev(), 14)
   await click(/^Settings$/)
+  await openCalibration(page)
   await click(/^Remove$/)
   await page.getByRole('spinbutton', { name: /phone lens aperture/i }).waitFor()
 })
@@ -2008,6 +2036,7 @@ test('camera disconnect brings recovery back into view above a scrolled settings
   const { page, click, retry, button } = await meter(t)
   await retry()
   await click(/^Settings$/)
+  await openCalibration(page)
   await openGroup(page, 'App settings')
   const panel = page.getByRole('tabpanel')
   await panel.evaluate(el => { el.scrollTop = el.scrollHeight })
@@ -2108,7 +2137,7 @@ test('saved exposure pairs survive tab changes, use capture ISO and resume live 
   await click('Resume live')
   await page.getByText(/^Live /).waitFor()
   assert.equal(await ev(), 14)
-  assert.equal(await page.evaluate(() => window.cameraRequests), 2)
+  assert.equal(await page.evaluate(() => window.cameraRequests), 4)
   await page.reload()
   await click(/^Log$/)
   await page.locator('#panel-log li, dialog li').first().click()
@@ -2193,7 +2222,7 @@ test('pair chosen after a hold is recalled without adding or changing the captur
   assert.match(await result.innerText(), /f\/5\.6/)
   await click(/^Log$/)
   await click(/^Exposure$/)
-  assert(await page.getByRole('button', { name: 'Resume live' }).isVisible())
+  await page.getByRole('button', { name: 'Resume live' }).waitFor()
 })
 
 test('automatic camera entry centers the actual compensation before and after tab changes', async t => {
@@ -2258,6 +2287,7 @@ test('camera setup applies ND with the reference and restores the selected pair 
       assert(box.height >= 44 && box.y + box.height <= height)
       await action.click()
     }
+    await openCalibration(page, '측광 보정 (선택)')
     await visibleAction('현재 장면 고정')
     await page.getByRole('spinbutton').fill('12')
     await visibleAction('적용하고 노출 화면으로')
@@ -2289,6 +2319,7 @@ test('applying equipment returns to metering and an unapplied draft never displa
   await page.getByRole('tab', { name: 'Exposure', selected: true }).waitFor()
   await click(/^Settings$/)
   assert.equal(await nd.inputValue(), '2')
+  await openCalibration(page)
   await click('Freeze frame')
   await page.getByRole('spinbutton').fill('12')
   await click('Apply & view exposure')
@@ -2320,6 +2351,7 @@ test('film applies independently while lens limits and ND share a settings draft
   await nd.selectOption('2')
   await openGroup(page, 'Camera gear')
   await page.getByRole('combobox', { name: 'WIDEST', exact: true }).selectOption('8')
+  await openCalibration(page)
   await click('Freeze frame')
   await page.getByRole('spinbutton').fill('12')
   await click('Apply & view exposure')
@@ -2373,6 +2405,7 @@ test('confirming a lens completes the held reading even after the scene changes'
   await page.evaluate(() => { window.metadata.iso = 400 })
   await setScene(page, { light: '#bbb' })
   await click(/^Settings$/)
+  await openCalibration(page)
   await page.getByRole('spinbutton', { name: /phone lens aperture/i }).fill('2')
   await click('Apply and meter')
   await result.waitFor()
@@ -2414,13 +2447,13 @@ test('relative metering continues from setup and log without asking for EV', asy
   await click(/^Settings$/)
   await page.getByRole('combobox', { name: 'ND FILTER' }).selectOption('2')
   await click('APPLY')
-  assert(await button(/^Meter$/).isVisible())
+  await button(/^Meter$/).waitFor()
   await click(/^Meter$/)
   await page.getByText(/^Held /).waitFor()
   await click(/^Log$/)
   assert.equal(await button(/^Remeasure$/).isVisible(),false)
   await click(/^Exposure$/)
-  assert(await button(/^Remeasure$/).isVisible())
+  await button(/^Remeasure$/).waitFor()
   await click(/^Remeasure$/)
   await page.getByText(/^Held /).waitFor()
   assert.equal(await page.getByRole('spinbutton').count(), 0)
@@ -2458,7 +2491,7 @@ test('reference starts from the held EV100 and keeps the applied value when edit
   await iso(400)
   assert.equal(await ev(), 10.6)
   await click(/^Settings$/)
-  await openGroup(page, 'Optional calibration')
+  await openCalibration(page)
   await click('Set reference')
   const input = page.getByRole('spinbutton', { name: /Reference EV/ })
   assert.equal(await input.inputValue(), '8.6')
@@ -2467,7 +2500,7 @@ test('reference starts from the held EV100 and keeps the applied value when edit
   assert.equal(await page.getByRole('button', { name: /^Edit reference/ }).count(), 0)
   assert.doesNotMatch(await page.locator('main').innerText(), /Camera estimate/)
   await click(/^Settings$/)
-  await openGroup(page, 'Optional calibration')
+  await openCalibration(page)
   await click('Set reference')
   await input.fill('11.3')
   await input.press('Enter')
@@ -2524,8 +2557,9 @@ test('native camera uses paired frames and metadata without opening a second web
   await page.getByRole('group', { name: '목표 존' }).getByText('III', { exact: true }).click()
   assert.notEqual(await color(), initial)
   assert.equal(await ev(), 8.6)
-  await click(/^수동 EV$/)
+  await click(/^기록$/)
   await page.waitForFunction(() => window.actions.at(-1)?.[1] === 'stop')
+  await click(/^수동 EV$/)
   assert.deepEqual(await page.evaluate(() => window.actions.filter(([, action]) => action !== 'read')),
     [['MeterCamera', 'start'], ['MeterCamera', 'stop'], ['MeterCamera', 'start'], ['MeterCamera', 'stop']])
   assert.equal(await page.evaluate(() => window.cameraRequests ?? 0), 0)
@@ -2686,7 +2720,7 @@ test('manual and camera share settings tabs, film, ND and draft cancellation', a
   await click(/^Camera$/)
   await page.getByText(/^Live /).waitFor()
   await click(/^Settings$/)
-  assert.deepEqual(await groups(), manual)
+  assert.deepEqual((await groups()).filter(title => title !== 'Optional calibration'), manual)
   assert.equal(await nd.inputValue(), '3')
   await nd.selectOption('6')
   await click(/^Cancel$/i)
@@ -2825,7 +2859,7 @@ test('camera resumes framing, spot and separate pair locks but starts with a new
 
 test('manual edits settle once, skip duplicates and clear independently from camera', async t => {
   const { page, click, retry } = await meter(t)
-  await retry()
+  await retry(true)
   await click(/^Manual EV$/)
   const arc = page.getByRole('slider', { name: /Manual EV/ })
   for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight']) await arc.press(key)
@@ -2845,7 +2879,12 @@ test('manual edits settle once, skip duplicates and clear independently from cam
   assert.equal(await page.getByRole('tab', { name: 'Log', selected: true }).count(), 1)
   assert.equal(await rows.count(), 1)
   await click(/^Exposure$/)
-  await page.getByText(/^Live /).waitFor()
+  await arc.waitFor()
+  await click(/^Log$/)
+  await click(/^Camera$/)
+  await rows.first().getByRole('button').click()
+  await page.getByText(/^Log .*EV/).first().waitFor()
+  await page.getByRole('button', { name: 'Remeasure' }).waitFor()
 })
 
 test('immediate reload saves the final manual value once without waiting for the idle timer', async t => {
@@ -2919,6 +2958,7 @@ test('photo EXIF supplies a reusable aperture, a new reading overrides it, and r
   await page.getByText(/^Live .*EV/).waitFor()
   assert.equal(await ev(), 8.6)
   await click(/^Settings$/)
+  await openCalibration(page)
   await page.getByText('Saved aperture f/2').waitFor()
   await page.evaluate(() => { window.metadata.fNumber = 4 })
   await page.getByText('From camera f/4').waitFor()
@@ -2928,6 +2968,7 @@ test('photo EXIF supplies a reusable aperture, a new reading overrides it, and r
   await page.getByText(/^Live .*EV/).waitFor()
   assert.equal(await ev(), 10.6)
   await click(/^Settings$/)
+  await openCalibration(page)
   await click(/^Remove$/)
   await page.getByRole('spinbutton', { name:/phone lens aperture/i }).waitFor()
   await page.reload()
@@ -3112,7 +3153,8 @@ test('left-handed split mirrors input controls and keeps the film dialog in the 
   await click(/^Settings$/)
   await openGroup(page, 'App settings')
   await page.getByRole('checkbox', { name: /Left-handed/ }).check()
-  await click('Apply & view exposure')
+  await click('APPLY')
+  await page.getByText(/^Live .*EV/).waitFor()
   await page.locator('[data-hand=left]').waitFor()
   const left = await page.locator('main').boundingBox()
   assert(left.x + left.width < 408)
@@ -3259,8 +3301,14 @@ test('shared layout keeps framing and navigation across modes, tabs and light ch
     }), 'whole rows at width ' + width)
     for (const name of ['Settings', 'Log', 'Exposure']) {
       await page.getByRole('tab', { name, exact: true }).click()
-      if (name === 'Exposure') assert.deepEqual(await geometry(), before, width + ' ' + name)
-      else {
+      if (name === 'Exposure') {
+        await page.locator('main output').waitFor()
+        assert.deepEqual(await geometry(), before, width + ' ' + name)
+      } else if (name === 'Log') {
+        const boxes = await geometry()
+        assert.equal(boxes.length, 2)
+        assert.deepEqual(boxes[1], before[4])
+      } else {
         assert.equal(await page.locator('video').isVisible(), false)
         assert.deepEqual(await geometry(), [before[0], before[1], before[4]])
       }
@@ -3272,7 +3320,7 @@ test('shared layout keeps framing and navigation across modes, tabs and light ch
     await page.locator('main output').waitFor()
     assert.deepEqual(await geometry(), before)
   }
-  assert.equal(await page.evaluate(() => window.cameraRequests), 1)
+  assert.equal(await page.evaluate(() => window.cameraRequests), 7)
 })
 
 test('delayed permission and mode changes respect the selected workspace', async t => {
@@ -3288,16 +3336,21 @@ test('delayed permission and mode changes respect the selected workspace', async
   await click(/^Camera$/)
   const selected = () => page.getByRole('tab', { selected: true }).innerText()
   assert.equal(await selected(), 'Settings')
+  assert.equal(await page.evaluate(() => typeof window.grant), 'undefined')
+  await click(/^Exposure$/)
+  await page.waitForFunction(() => window.grant !== undefined)
   await click(/^Log$/)
-  await page.evaluate(() => window.grant())
-  await page.waitForFunction(() => document.querySelector('video').readyState >= 2)
+  await page.evaluate(() => { window.grant(); delete window.grant })
+  await page.waitForFunction(() => window.lastTrack?.readyState === 'ended')
   assert.equal(await page.locator('video').isVisible(), false)
   assert.equal(await page.getByText(/^Live /).count(), 0)
   assert.equal(await selected(), 'Log')
   await click(/^Manual EV$/)
   assert.equal(await selected(), 'Log')
   await click(/^Exposure$/)
-  await page.locator('main output').waitFor()
+  await page.waitForFunction(() => window.grant !== undefined)
+  await page.evaluate(() => window.grant())
+  await page.getByText(/^Live /).waitFor()
 })
 
 test('visible viewport follows the exposed edges across popup and window changes', async t => {
@@ -3421,7 +3474,7 @@ test('browsing expands to the header and restores the finder or dial on return',
       const box = await view.boundingBox()
       const original = await tabs.boundingBox()
       const exposure = await panel.boundingBox()
-      const header = await page.locator('header:has(nav)').boundingBox()
+
       const pairs = await panel.getByRole('radiogroup').boundingBox()
       const value = await view.getAttribute('aria-valuenow')
       for (const name of ['Settings','Log']) {
@@ -3434,13 +3487,14 @@ test('browsing expands to the header and restores the finder or dial on return',
         assert.equal(await steps.count(), 0, scenario)
         assert.equal(await zone.isVisible(), false, scenario)
         assert.equal(await page.getByRole('group', { name: 'Metering pattern' }).isVisible(), false, scenario)
-        assert.equal(await page.locator('header:has(nav) > :nth-child(2)').innerText(), '', scenario)
+        assert.equal(await page.locator('header:has(nav) [role=status]:visible').count(), 0, scenario)
         assert.equal(await page.getByRole('meter').count(), 0)
         const list = await panel.boundingBox()
         assert(list.y+list.height<=original.y)
-        assert.equal(list.y + list.height, exposure.y + exposure.height, scenario)
+        assert(original.y - list.y - list.height <= 11, scenario)
         if (pairs) assert(list.height > pairs.height, scenario)
         if (box.y + box.height <= exposure.y) {
+          const header = await page.locator('header:has(nav)').boundingBox()
           assert(list.y >= header.y + header.height && list.y <= header.y + header.height + 11, scenario)
         } else assert.equal(list.y, exposure.y, scenario)
         if (name === 'Log') {
@@ -3451,6 +3505,7 @@ test('browsing expands to the header and restores the finder or dial on return',
       }
       assert.equal(await page.locator('#panel-log li').count(),0)
       await click(/^Exposure$/)
+      if (camera) await page.getByText(/^Live .*EV/).waitFor()
       await settle()
       assert.deepEqual(await view.boundingBox(),box)
       assert.equal(await view.getAttribute('aria-valuenow'),value)
@@ -3459,7 +3514,7 @@ test('browsing expands to the header and restores the finder or dial on return',
       if (!camera) assert.equal(await view.getAttribute('role'), 'slider', scenario)
     }
   }
-  assert.equal(await page.evaluate(()=>window.cameraRequests),1)
+  assert.equal(await page.evaluate(()=>window.cameraRequests),9)
 })
 
 test('manual gauge groups fine steps and camera recovery centers the action with its heading', async t => {
@@ -3523,5 +3578,59 @@ test('log isolates dark camera and manual inputs from empty history', async t =>
     await click(/^노출$/)
   }
   await page.getByText('너무 어두워 측광 불가').waitFor()
+  assert.equal(await page.evaluate(() => window.cameraRequests), 2)
+})
+
+test('calibration alone starts capture in settings and closing it releases the track', async t => {
+  const { page, click } = await meter(t)
+  await page.evaluate(() => { window.allowed = true })
+  await click(/^Settings$/)
+  await click(/^Camera$/)
+  assert.equal(await page.evaluate(() => window.cameraRequests ?? 0), 0)
+  await openCalibration(page)
+  await openGroup(page, 'Optional calibration')
+  await page.waitForFunction(() => window.lastTrack.readyState === 'ended')
+  await click(/^Log$/)
+  await click(/^Settings$/)
   assert.equal(await page.evaluate(() => window.cameraRequests), 1)
+})
+
+test('log filters never edit film or switch the shooting session', async t => {
+  const {page, click} = await meter(t)
+  await page.evaluate(() => { window.allowed = true; window.metadata = {iso:100,exposureTime:100,fNumber:2} })
+  await click(/^Log$/)
+  assert.equal(await page.getByRole('button',{name:/^Film speed/}).count(),0)
+  await click(/^Camera$/)
+  await click(/^Exposure$/)
+  assert.equal(await page.evaluate(()=>window.cameraRequests ?? 0),0)
+  await click(/^Camera$/)
+  await page.getByText(/^Live .*EV/).waitFor()
+  await click(/^Meter$/)
+  await page.getByText(/^Held /).waitFor()
+  await click(/^Log$/)
+  assert.equal(await page.evaluate(()=>window.lastTrack.readyState),'ended')
+  await click(/^Manual EV$/)
+  await click(/^Camera$/)
+  assert.equal(await page.evaluate(()=>window.cameraRequests),1)
+  await click(/^Exposure$/)
+  await page.getByText(/^Held /).waitFor()
+  assert.equal(await page.evaluate(()=>window.cameraRequests),2)
+})
+
+test('one column places shutter above tabs while split keeps the original tool order', async t => {
+  const {page, click} = await meter(t)
+  await page.evaluate(() => { window.allowed = true; window.metadata = {iso:100,exposureTime:100,fNumber:2} })
+  await click(/^Camera$/)
+  await page.getByText(/^Live .*EV/).waitFor()
+  for(const [width,height] of [[320,332],[320,500],[390,844],[479,716],[480,320],[656,728]]) {
+    await page.setViewportSize({width,height})
+    const measure = await page.locator('[data-shutter]').boundingBox()
+    const ec = await page.getByRole('slider',{name:'Exposure compensation'}).boundingBox()
+    const tabs = await page.getByRole('tablist').boundingBox()
+    const result = await page.locator('main output').boundingBox()
+    if(width < 480) {
+      assert(result.y + result.height <= ec.y && ec.y + ec.height <= measure.y)
+      assert(tabs.y >= measure.y + measure.height && tabs.y - measure.y - measure.height <= 11)
+    } else assert(measure.y + measure.height <= ec.y && measure.x < result.x)
+  }
 })

@@ -1,4 +1,4 @@
-/* Keep the stream attached across tabs, including reference edits. */
+/* Only the calibration step needs a preview outside Exposure. */
 [data-browse] .preview { display: var(--calibration-preview, none); }
 .preview {
   position: relative;
@@ -172,3 +172,9 @@
   .pattern button:lang(en) { font-size: 10px; }
 }
 .reserved { grid-row: 3 / span 2; height: calc(2 * var(--dial-height) + var(--panel-gap)); }
+
+@container meter (width < calc(max(440px, 27.5rem) + 16px)) {
+  .preview { min-height: 0; }
+  .tools { grid-area: 5 / 1; z-index: 1; }
+  .reserved { grid-area: 4 / 1 / 6; }
+}

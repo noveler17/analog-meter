@@ -80,6 +80,11 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' 시안의 전환
     await page.locator('#shade').waitFor({state:'hidden'})
     for (const tab of ['settings','pairs','log']) {
       await click('[data-tab='+tab+']')
+      if (tab === 'log') {
+        assert.equal(await page.locator('#iso').isVisible(), false)
+        await click('[data-tab=pairs]')
+        continue
+      }
       await click('#iso')
       assert.equal(await value('#title'),'필름 감도')
       await page.selectOption('[name=ei]','200')
@@ -156,6 +161,7 @@ for (const engine of [chromium, webkit]) test(engine.name() + ' 시안의 전환
   assert(await page.locator('#log').isVisible())
   assert.deepEqual(await anchors(),beforeScroll)
   for(const source of ['#m','#c']){
+    await click('[data-tab=pairs]')
     await click(source)
     await page.locator('#shade').waitFor({state:'hidden'})
     await click('[data-tab=pairs]')

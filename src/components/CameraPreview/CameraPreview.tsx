@@ -1,5 +1,5 @@
 import type { Conditions } from '../../state/appState'
-import { useRecall } from '../../state/useRecall'
+import type { useRecall } from '../../state/useRecall'
 import type { Messages } from '../../i18n/en'
 import { useLocale } from '../../i18n/context'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -22,7 +22,7 @@ import { Shutter } from './Shutter'
 import { ControlIcon } from '../ControlIcon'
 import { CameraSetup } from './CameraSetup'
 import { BrowseSummary, MeterAdjustment, MeterControls, RecalledPairs } from '../MeterControls'
-import { MeterLog } from '../MeterLog'
+import { Group } from '../ComboPairs/SettingsModal'
 import type { useMeterLog } from '../../state/useMeterLog'
 import app from '../../App.module.css'
 import panel from './CameraTabs.module.css'
@@ -57,6 +57,10 @@ type Props = {
   source: ReactNode
   children: ReactNode
   log: ReturnType<typeof useMeterLog>
+  playback: ReturnType<typeof useRecall>
+  history: ReturnType<typeof useMeterLog>
+  restore: React.MutableRefObject<number | undefined>
+  entries: ReactNode
   clearSelection: () => void
   onRead: (reading: CameraReading | null) => void
   record: (id: number, stops: number, absolute: number | null, source: ReadingSource, mm: number) => Reading['revise']
@@ -85,7 +89,7 @@ function describeSpan(t: Messages, probes: Probe[], latitude: number) {
   return summary + ', ' + (span > latitude ? t.over((span - latitude).toFixed(1)) : t.within)
 }
 
-export function CameraPreview({ tab: activeTab, setTab, current, onRead, record, source, children, log, clearSelection }: Props) {
+export function CameraPreview({ tab: activeTab, setTab, current, onRead, record, source, children, log, playback, restore, history, entries, clearSelection }: Props) {
   const { t } = useLocale()
   const state = useAppState()
   const { zoneSysEnabled: zone, focalLength35mm: requestedMm, device } = state
@@ -112,8 +116,9 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
   const [retryResume, setRetryResume] = useState(false)
   const connection = useRef<ReturnType<typeof watchCamera>>()
   const [error, setError] = useState<CameraError | ''>('')
-  const logReturn = useRef<number | undefined>(undefined)
-  const { recall, review } = useRecall(log)
+  const { recall, review } = playback
+  const [calibrating, setCalibrating] = useState(false)
+  const cameraNeeded = activeTab === 'meterTab' || (activeTab === 'settings' && calibrating)
   const shown = activeTab === 'meterTab' ? review : undefined
   const reviewing = !!shown
   const [transient, setTransient] = useState(false)
@@ -150,13 +155,12 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
     setRetryResume(false)
     resetLens()
     setExpired(false)
-    recall()
     setError(message)
     setReference(null)
-  }, [clearMeasurement, resetLens, recall])
+  }, [clearMeasurement, resetLens])
 
   useEffect(() => {
-    if (error) return
+    if (!cameraNeeded || error) return
     let started = false
     connection.current = watchCamera(video.current!, resize, {
       suspend() {
@@ -187,9 +191,22 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
     })
     return () => {
       connection.current?.dispose()
+      connection.current = undefined
       pending.current = undefined
+      setReady(false)
+      setBusy(false)
+      setSuspended(false)
+      setRetryResume(false)
     }
-  }, [error, endSession, supported])
+  }, [cameraNeeded, error, endSession, supported])
+
+  useLayoutEffect(() => {
+    if (activeTab !== 'settings' && editor !== 'settings') setCalibrating(false)
+    if (!cameraNeeded && !reading) {
+      setNotice('')
+      onRead(null)
+    }
+  }, [activeTab, editor, cameraNeeded, reading, onRead])
 
   useLayoutEffect(() => {
     if (suspended && !reading) onRead(null)
@@ -201,7 +218,7 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
   useLayoutEffect(clearMeasurement, [frame, sourceRatio, aspect, clearMeasurement])
 
   useEffect(() => {
-    if (!ready || suspended || reading || busy) return
+    if (!cameraNeeded || !ready || suspended || reading || busy) return
     let stopped = false
     async function sample() {
       try {
@@ -231,7 +248,7 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
       stopped = true
       clearInterval(timer)
     }
-  }, [ready, suspended, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, observe, lens.aperture, onRead])
+  }, [cameraNeeded, ready, suspended, reading, busy, notice, zoom, aspect, zone, spot, offset, reference, observe, lens.aperture, onRead])
 
   useLayoutEffect(() => {
     if (!compare || !reading?.image || !frozen.current) return
@@ -335,7 +352,7 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
     current ? (current.live ? t.live : t.held) + ' ' + describe(t, current) : t.liveWaiting
   function selectTab(next: MeterTab) {
     if (next === 'log' && review) {
-      logReturn.current = review.id
+      restore.current = review.id
       recall()
     }
     setTab(next)
@@ -397,8 +414,8 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
   function finishSetup() {
     setSettingsVersion(v => v + 1)
     setDirty(false)
-    if (ready) returnToMeter()
-    else openSetup()
+    setCalibrating(false)
+    returnToMeter()
   }
 
   function returnToMeter() {
@@ -434,7 +451,10 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
   function resume() {
     recall()
     clearMeasurement()
-    if (error) openSetup()
+    if (error) {
+      setCalibrating(true)
+      openSetup()
+    }
   }
   function pattern(enabled: boolean) {
     if (reviewing) resume()
@@ -533,8 +553,8 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
   )
   return (
     <>
-      <section className={app.leftPanel} data-browse={browsing || undefined} data-history={reviewing || undefined}>
-        <MeterControls review={shown} zone={displayedZone ? zoneValue : undefined} source={source}
+      <section data-camera className={app.leftPanel} data-browse={browsing || undefined} data-history={reviewing || undefined}>
+        <MeterControls filtering={activeTab === 'log'} review={shown} zone={displayedZone ? zoneValue : undefined} source={source}
           status={!browsing && ((ready && !suspended) || reviewing) ? headerStatus : undefined} />
         <div
           className={styles.preview} data-review={reviewing}
@@ -597,31 +617,30 @@ export function CameraPreview({ tab: activeTab, setTab, current, onRead, record,
             </div>
           )}
         </div>
-        {browsing ? <BrowseSummary settings={activeTab === 'settings'} count={log.rows.length} latest={log.rows[0]?.id} /> :
+        {browsing ? <BrowseSummary settings={activeTab === 'settings'} count={history.rows.length} latest={history.rows[0]?.id} /> :
           ready || reviewing ? adjustments : <div className={styles.reserved} />}
       </section>
-      <MeterTabs latestId={latest?.id}
+      <MeterTabs latestId={history.rows[0]?.id}
         cancelSettings={editor ? undefined : finishSetup} keepMeter={editor === 'meterTab' || !!review}
         setupRequest={setupRequest} error={error} tab={activeTab}
         select={selectTab}
-        log={<MeterLog log={log} restore={logReturn} open={id => {
-          recall(id)
-          selectTab('meterTab')
-        }} />}
+        log={entries}
         settings={<>
-          {activeTab === 'settings' && failure}
+          {activeTab === 'settings' && calibrating && failure}
           <MeterSettings key={settingsVersion} clearSelection={clearSelection} close={finishSetup} inline={{
             onDirty: setDirty,
             editing: editor === 'settings',
             ready: current?.ev != null,
             finish: finishSetup,
-            render: (apply, changed) => ready && (
-              <CameraSetup key={JSON.stringify([offset === null, lens.key, lens.aperture])}
-                current={current} aperture={lens.aperture} automatic={lens.automatic} reported={lens.reported} busy={busy || suspended}
-                recovery={recovery} expired={expired} offset={offset}
-                applyLens={value => applyLens(value, value !== undefined && changed ? apply() : undefined)}
-                freeze={editReference} relative={() => { apply(); returnToMeter() }} reset={() => applyReference(null)}
-                reference={editor === 'settings' && referenceForm(apply, changed)} />
+            render: (apply, changed) => (
+              <Group title={t.calibrate} detail="" expanded={calibrating} onOpenChange={setCalibrating}>
+                {!error && <CameraSetup key={JSON.stringify([offset === null, lens.key, lens.aperture])}
+                  current={current} aperture={lens.aperture} automatic={lens.automatic} reported={lens.reported} busy={busy || suspended || !ready}
+                  recovery={recovery} expired={expired} offset={offset}
+                  applyLens={value => applyLens(value, value !== undefined && changed ? apply() : undefined)}
+                  freeze={editReference} relative={() => { apply(); returnToMeter() }} reset={() => applyReference(null)}
+                  reference={editor === 'settings' && referenceForm(apply, changed)} />}
+              </Group>
             ),
           }} />
         </>}

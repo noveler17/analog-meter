@@ -174,3 +174,19 @@
   .entry { grid-template-columns: 1fr; }
   .panel > section:not([hidden]) { padding-inline: 6px; }
 }
+
+.filter {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+}
+
+@container meter (width < calc(max(440px, 27.5rem) + 16px)) {
+  .filter { max-width: 360px; width: 100%; justify-self: center; }
+  [data-camera]:not([data-browse]) + .panel {
+    grid-area: 3 / 1 / 7;
+    grid-template-rows: minmax(0, 1fr) repeat(2, var(--dial-height)) var(--tab-height);
+  }
+  [data-camera]:not([data-browse]) + .panel .tabs { grid-row: 4; }
+  [data-camera]:not([data-browse]) .lower { grid-area: 4 / 1; z-index: 1; }
+}

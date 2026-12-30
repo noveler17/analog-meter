@@ -1,4 +1,3 @@
-import { Group } from '../ComboPairs/SettingsModal'
 import { useState, type ReactNode } from 'react'
 import { useLocale } from '../../i18n/context'
 import type { CameraReading } from '../../lib/camera'
@@ -79,10 +78,10 @@ export function CameraSetup({ current, aperture, automatic, reported, applyLens,
             <button className={styles.link} onClick={reset}>{t.release}</button>
           </div>}
           {offset === null ? (
-            <Group title={t.calibrate} detail="">
+            <>
               <p>{t.referenceHint}</p>
               <button className={styles.link} onClick={current.live ? () => setExternal(true) : freeze}>{t.reference}</button>
-            </Group>
+            </>
           ) : <button className={styles.link} onClick={current.live ? () => setExternal(true) : freeze}>{t.adjustReference}</button>}
         </>
       ) : (

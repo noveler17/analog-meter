@@ -44,13 +44,15 @@ export function MeterAdjustment({ review, zoneBar }: { review?: Review; zoneBar?
   return <div className={panel.lower}>{zoneBar ?? <Compensation review={review} />}</div>
 }
 
-export function MeterControls({ review, zone, source, status }: {
+export function MeterControls({ filtering, review, zone, source, status }: {
+  filtering: boolean
   review?: Review
   zone?: ZoneIndex
   source: ReactNode
   status?: ReactNode
 }) {
   const state = useAppState()
+  if (filtering) return <header className={panel.filter}>{source}</header>
   const area = review?.capture.area
   const ec = zone !== undefined ? 0 : area && 'ec' in area ? area.ec : state.ec
   return (

@@ -263,15 +263,16 @@ function SettingsForm({
 interface GroupProps {
   title: string
   detail: string
+  expanded?: boolean
   initiallyOpen?: boolean
   onOpenChange?: (open: boolean) => void
   children: ReactNode
 }
 
-export function Group({ title, detail, initiallyOpen, onOpenChange, children }: GroupProps) {
+export function Group({ title, detail, initiallyOpen, expanded, onOpenChange, children }: GroupProps) {
   const [open, setOpen] = useState(initiallyOpen ?? false)
   return (
-    <details className={styles.group} open={open}
+    <details className={styles.group} open={expanded ?? open}
       onToggle={({ currentTarget }) => {
         setOpen(currentTarget.open)
         onOpenChange?.(currentTarget.open)
